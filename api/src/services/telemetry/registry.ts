@@ -3,10 +3,16 @@ import type { CostStore, ObservabilityStore } from '@tkottke90/observability';
 import { registerLlmUsageCollector } from './llm-usage.collector.js';
 import { registerToolCallsCollector } from './tool-calls.collector.js';
 import { registerHarnessDocsSearchesCollector } from './harness-docs-searches.collector.js';
+import { registerLoopGuardCollector } from './loop-guard.collector.js';
+import { registerTaskRunsCollector } from './task-runs.collector.js';
+import type { ThreadStore } from '../thread-store.js';
+import type { WorkspaceStore } from '../workspace-store.js';
 
 export interface TelemetryRegistryDeps {
   getUsageStore: () => CostStore;
   getObservabilityStore: () => ObservabilityStore;
+  getThreadStore: () => ThreadStore;
+  getWorkspaceStore: () => WorkspaceStore;
 }
 
 /**
@@ -21,5 +27,7 @@ export function createTelemetryRegistry(deps: TelemetryRegistryDeps): Registry {
   registerLlmUsageCollector(registry, deps.getUsageStore);
   registerToolCallsCollector(registry, deps.getObservabilityStore);
   registerHarnessDocsSearchesCollector(registry, deps.getObservabilityStore);
+  registerLoopGuardCollector(registry, deps.getThreadStore, deps.getWorkspaceStore);
+  registerTaskRunsCollector(registry, deps.getWorkspaceStore);
   return registry;
 }
