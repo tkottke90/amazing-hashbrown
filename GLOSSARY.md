@@ -202,6 +202,18 @@ _Avoid_: Progress, project status
 Whatever a workspace designates as the owner of a piece of content — a tracker, a repo file, a checklist. Defined per workspace by its own convention, never hard-coded by the harness. The wiki does not mirror it.
 _Avoid_: Source of truth (that's what a wiki's raw sources are)
 
+**Anchor**:
+A page's record of the subject version it was written against — for a git-backed workspace, the repository and commit, optionally the paths the page concerns. Stamped by code at write time, never supplied by the model.
+_Avoid_: Version tag, snapshot, pin
+
+**Subject Drift**:
+The subject of an Anchored page has changed since its Anchor — the paths it concerns differ at the repository's current commit. Evidence that a Fact may now be false, or an Episode no longer relevant; never proof, and never grounds for automatic removal.
+_Avoid_: Outdated, invalidated
+
+**Supersession**:
+A newer page recording that it follows or replaces an older one. The older page is never edited; that it has been superseded is derived from the newer page's record, not stored on the older one.
+_Avoid_: Replacement, deprecation, update
+
 # Wiki References in Chat
 
 How a user explicitly carries an existing wiki page's content into a chat turn, instead of relying on the agent to infer it should search or read the wiki.
