@@ -5,6 +5,11 @@ import { describe, it, beforeEach, afterEach } from 'mocha';
 import { expect } from 'chai';
 import { LlmWiki } from '@tkottke90/llm-wiki';
 import { makeSearchHarnessDocsTool } from './search-harness-docs.tool.js';
+import {
+  ERROR_PREFIX,
+  SEARCH_HARNESS_DOCS_TOOL_NAME,
+  ZERO_RESULT_PREFIX,
+} from './search-harness-docs.constants.js';
 
 enum TestTypes {
   UNIT = '[unit]',
@@ -82,5 +87,30 @@ describe('agents/tools/search-harness-docs', () => {
 
     expect(result).to.include('search_harness_docs failed');
     expect(result).to.include('boom');
+  });
+
+  // Telemetry classifies each call's outcome by these prefixes (see
+  // services/harness-docs-search-stats.ts), so a reworded tool message must
+  // fail here rather than silently reclassify every call.
+  it(`starts its zero-result output with ZERO_RESULT_PREFIX so telemetry can classify it ${TestTypes.UNIT}`, async () => {
+    const tool = makeSearchHarnessDocsTool(async () => wiki);
+    const result = await tool.invoke({ query: 'completely unrelated nonsense query' });
+
+    expect(result).to.satisfy((r: string) => r.startsWith(ZERO_RESULT_PREFIX));
+  });
+
+  it(`starts its error output with ERROR_PREFIX so telemetry can classify it ${TestTypes.UNIT}`, async () => {
+    const tool = makeSearchHarnessDocsTool(async () => {
+      throw new Error('boom');
+    });
+    const result = await tool.invoke({ query: 'anything' });
+
+    expect(result).to.satisfy((r: string) => r.startsWith(ERROR_PREFIX));
+  });
+
+  it(`registers under the name telemetry filters spans by ${TestTypes.UNIT}`, () => {
+    const tool = makeSearchHarnessDocsTool(async () => wiki);
+
+    expect(tool.name).to.equal(SEARCH_HARNESS_DOCS_TOOL_NAME);
   });
 });

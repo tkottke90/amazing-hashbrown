@@ -16,6 +16,11 @@ import { LlmWiki } from '@tkottke90/llm-wiki';
 import { OllamaEmbeddingProvider } from '@tkottke90/llm-wiki/providers';
 import { logger } from '../../config/logger.js';
 import { env } from '../../config/env.js';
+import {
+  ERROR_PREFIX,
+  SEARCH_HARNESS_DOCS_TOOL_NAME,
+  ZERO_RESULT_PREFIX,
+} from './search-harness-docs.constants.js';
 
 const WIKI_PATH = path.resolve(import.meta.dirname, '../../../generated/harness-docs-wiki');
 
@@ -67,7 +72,7 @@ export function makeSearchHarnessDocsTool(getWiki: () => Promise<LlmWiki>) {
         const results = await wiki.semanticSearch(query, { limit: SEARCH_LIMIT });
 
         if (results.length === 0) {
-          return `No harness documentation found matching "${query}".`;
+          return `${ZERO_RESULT_PREFIX} matching "${query}".`;
         }
 
         const parts: string[] = [];
@@ -84,11 +89,11 @@ export function makeSearchHarnessDocsTool(getWiki: () => Promise<LlmWiki>) {
         return parts.join('\n\n');
       } catch (err) {
         logger.error('search_harness_docs failed', { err });
-        return `search_harness_docs failed: ${(err as Error).message}`;
+        return `${ERROR_PREFIX} ${(err as Error).message}`;
       }
     },
     {
-      name: 'search_harness_docs',
+      name: SEARCH_HARNESS_DOCS_TOOL_NAME,
       description: 'Look up a reference/terminology question about how this app itself works.',
       schema: SearchHarnessDocsSchema,
     },
