@@ -188,3 +188,6 @@ temp.sh
 # Brainstorming visual companion mockups
 .superpowers/
 .local
+
+# Local agent scratch worktrees
+.claude/worktrees/
