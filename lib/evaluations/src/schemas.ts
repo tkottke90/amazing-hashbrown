@@ -43,7 +43,12 @@ export const ToolTurnSchema = z
   .object({
     tool: z.string().min(1),
     args: z.record(z.string(), z.unknown()).default({}),
-    result: z.record(z.string(), z.unknown()),
+    // Any JSON value, not just an object: a real tool's result is whatever it
+    // returns (search_skills returns a bare array), and the runner serialises
+    // it with JSON.stringify either way. Seeding the true shape keeps the
+    // model's input identical to production's (issue #454). `args` stays a
+    // record — tool-call arguments are always an object.
+    result: z.json(),
   })
   .strict();
 

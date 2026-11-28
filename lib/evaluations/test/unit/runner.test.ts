@@ -125,6 +125,18 @@ describe('buildTurnMessages', () => {
     assert.equal(toolMsg.content, JSON.stringify({ imageBase64: 'abc' }));
   });
 
+  it('serialises a bare-array tool result exactly as the real tool returns it [unit]', () => {
+    const skills = [{ name: 'ingest-document', slashCommand: '/ingest-document' }];
+    const messages = buildTurnMessages([
+      { user: 'x' },
+      { tool: 'search_skills', args: {}, result: skills },
+    ]);
+
+    const toolMsg = messages[2];
+    assert.ok(toolMsg instanceof ToolMessage);
+    assert.equal(toolMsg.content, JSON.stringify(skills));
+  });
+
   it('chains multiple tool turns in order, each with a distinct tool_call_id', () => {
     const messages = buildTurnMessages([
       { user: 'x' },
@@ -934,7 +946,13 @@ describe('executeScenario — gatedSkill (tool-call/tool-sequence)', () => {
   });
 
   it('is inert when gatedSkill is unset, even with both middlewares present in config', async () => {
-    const scenario = makeToolCallScenario({ input: 'plain text, no skill', gatedSkill: undefined });
+    // `tool` is the always-on tool: a scenario may only expect tools the
+    // catalog offers, and GATED is deliberately absent from config.tools here.
+    const scenario = makeToolCallScenario({
+      input: 'plain text, no skill',
+      gatedSkill: undefined,
+      tool: ALWAYS_ON.name as string,
+    });
     const suite = makeSuite([scenario]);
     const { model, getBoundTools } = makeCapturingBindToolsModel('ask_user');
     const config: RunConfig = {
@@ -2462,5 +2480,82 @@ describe('executeScenario — resilience and transport capture (issue #289)', ()
     assert.equal(result.scenarioStartedAt, undefined);
     assert.equal(result.retryAttempts, undefined);
     assert.equal(result.transport, undefined);
+  });
+});
+
+// Issue #454: a scenario whose expected tool the harness never offers cannot
+// measure model behaviour, and an unoffered tool called anyway must not read
+// as a pass.
+describe('executeScenario — expected tool must be offered (issue #454)', () => {
+  const OFFERED = fakeTool('wiki_search');
+
+  function makeScenario(overrides: Partial<ToolCallScenario> = {}): ToolCallScenario {
+    return {
+      id: 'offered-tc-1',
+      name: 'Expected tool is offered',
+      purpose: 'Testing',
+      type: 'tool-call',
+      input: 'Look something up.',
+      tool: 'wiki_search',
+      minScore: 1,
+      ...overrides,
+    };
+  }
+
+  async function run(scenario: ToolCallScenario, model: BaseChatModel) {
+    return executeScenario(
+      scenario,
+      makeSuite([scenario]),
+      'run-1',
+      { ...makeRunConfig(), model, tools: [OFFERED] },
+      { count: 0, total: 0 },
+    );
+  }
+
+  it('fails a scenario whose expected tool is not in the catalog, even when the model calls that name [unit]', async () => {
+    const scenario = makeScenario({ tool: 'search_harness_docs' });
+
+    const result = await run(scenario, makeReplyingModel('', ['search_harness_docs']));
+
+    assert.equal(result.passed, false);
+    assert.ok(result.actualOutput.includes('search_harness_docs'));
+    assert.ok(result.actualOutput.includes('never offered'));
+  });
+
+  it('fails a negated scenario whose forbidden tool is not in the catalog, instead of passing vacuously [unit]', async () => {
+    const scenario = makeScenario({ tool: '!search_harness_docs' });
+
+    const result = await run(scenario, makeReplyingModel('4'));
+
+    assert.equal(result.passed, false);
+    assert.ok(result.actualOutput.includes('never offered'));
+  });
+
+  it('exempts deliberately fake __-prefixed negated tools [unit]', async () => {
+    const scenario = makeScenario({ tool: '!__never_called__' });
+
+    const result = await run(scenario, makeReplyingModel('done'));
+
+    assert.equal(result.passed, true);
+  });
+
+  it('fails when the model calls a tool outside the catalog instead of the expected one [unit]', async () => {
+    const result = await run(makeScenario(), makeReplyingModel('', ['wiki_serach']));
+
+    assert.equal(result.passed, false);
+    assert.deepEqual(
+      (result.details as { unregisteredToolCalls?: string[] }).unregisteredToolCalls,
+      ['wiki_serach'],
+    );
+  });
+
+  it('passes with a warning when a bogus call accompanies the expected one [unit]', async () => {
+    const result = await run(makeScenario(), makeReplyingModel('', ['wiki_search', 'wiki_serach']));
+
+    assert.equal(result.passed, true);
+    assert.deepEqual(
+      (result.details as { unregisteredToolCalls?: string[] }).unregisteredToolCalls,
+      ['wiki_serach'],
+    );
   });
 });

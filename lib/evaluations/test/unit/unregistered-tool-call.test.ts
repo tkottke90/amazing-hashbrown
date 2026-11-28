@@ -1,6 +1,9 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'mocha';
-import { detectUnregisteredToolCalls } from '../../src/unregistered-tool-call.js';
+import {
+  detectUnregisteredToolCalls,
+  findUnknownExpectedTools,
+} from '../../src/unregistered-tool-call.js';
 
 const CATALOG = ['wiki_locate', 'wiki_orient', 'wiki_search', 'wiki_create_page'];
 
@@ -44,5 +47,35 @@ describe('detectUnregisteredToolCalls', () => {
 
   it('flags nothing when the catalog is empty, since the harness cannot tell [unit]', () => {
     assert.deepEqual(detectUnregisteredToolCalls(['wiki_search'], []), []);
+  });
+});
+
+describe('findUnknownExpectedTools', () => {
+  it('flags an expected tool the catalog never offers [unit]', () => {
+    assert.deepEqual(findUnknownExpectedTools(['search_harness_docs'], CATALOG), [
+      'search_harness_docs',
+    ]);
+  });
+
+  it('flags a negated expected tool the catalog never offers, since "must not call" passes vacuously [unit]', () => {
+    assert.deepEqual(findUnknownExpectedTools(['!search_harness_docs'], CATALOG), [
+      'search_harness_docs',
+    ]);
+  });
+
+  it('returns nothing when every expected tool is offered, negated or not [unit]', () => {
+    assert.deepEqual(findUnknownExpectedTools(['wiki_search', '!wiki_locate'], CATALOG), []);
+  });
+
+  it('exempts deliberately fake __-prefixed names [unit]', () => {
+    assert.deepEqual(findUnknownExpectedTools(['!__never_called__'], CATALOG), []);
+  });
+
+  it('reports a repeated unknown name once [unit]', () => {
+    assert.deepEqual(findUnknownExpectedTools(['nope', '!nope'], CATALOG), ['nope']);
+  });
+
+  it('flags nothing when the catalog is empty, since the harness cannot tell [unit]', () => {
+    assert.deepEqual(findUnknownExpectedTools(['nope'], []), []);
   });
 });
