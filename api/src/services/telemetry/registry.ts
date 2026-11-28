@@ -2,6 +2,7 @@ import { Registry } from '@prometheus-io/client';
 import type { CostStore, ObservabilityStore } from '@tkottke90/observability';
 import { registerLlmUsageCollector } from './llm-usage.collector.js';
 import { registerToolCallsCollector } from './tool-calls.collector.js';
+import { registerHarnessDocsSearchesCollector } from './harness-docs-searches.collector.js';
 
 export interface TelemetryRegistryDeps {
   getUsageStore: () => CostStore;
@@ -19,5 +20,6 @@ export function createTelemetryRegistry(deps: TelemetryRegistryDeps): Registry {
   const registry = new Registry();
   registerLlmUsageCollector(registry, deps.getUsageStore);
   registerToolCallsCollector(registry, deps.getObservabilityStore);
+  registerHarnessDocsSearchesCollector(registry, deps.getObservabilityStore);
   return registry;
 }

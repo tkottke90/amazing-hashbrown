@@ -12,6 +12,8 @@ import { avgRunsToCompleteMetric } from './metrics/avg-runs-to-complete.metric.j
 import { taskNonCompletionRateMetric } from './metrics/task-non-completion-rate.metric.js';
 import { usageByToolMetric } from './metrics/usage-by-tool.metric.js';
 import { failureRateByToolMetric } from './metrics/failure-rate-by-tool.metric.js';
+import { harnessDocsZeroResultRateMetric } from './metrics/harness-docs-zero-result-rate.metric.js';
+import { harnessDocsQueriesMetric } from './metrics/harness-docs-queries.metric.js';
 
 const metrics = new Map<string, Metric>();
 
@@ -42,6 +44,8 @@ registerMetric(avgRunsToCompleteMetric);
 registerMetric(taskNonCompletionRateMetric);
 registerMetric(usageByToolMetric);
 registerMetric(failureRateByToolMetric);
+registerMetric(harnessDocsZeroResultRateMetric);
+registerMetric(harnessDocsQueriesMetric);
 
 /**
  * Resolves a `source: 'system'` widget's live value in place (ADR-0011) —

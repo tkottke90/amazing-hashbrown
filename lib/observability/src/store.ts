@@ -200,6 +200,21 @@ const RawToolCallStatsSchema = z
 
 export type ToolCallStatsRow = z.output<typeof RawToolCallStatsSchema>;
 
+// Used by queryToolCallSpans() — the raw previews of one tool's call spans.
+const RawToolCallSpanSchema = z
+  .object({
+    started_at: z.string(),
+    input_preview: z.string().nullable(),
+    output_preview: z.string().nullable(),
+  })
+  .transform((row) => ({
+    startedAt: row.started_at,
+    inputPreview: row.input_preview,
+    outputPreview: row.output_preview,
+  }));
+
+export type ToolCallSpanRow = z.output<typeof RawToolCallSpanSchema>;
+
 // ---------------------------------------------------------------------------
 // DDL migrations
 // ---------------------------------------------------------------------------
@@ -515,5 +530,23 @@ export class ObservabilityStore extends BaseStore implements IReadDao<TraceSumma
       )
       .all();
     return rows.map((row) => RawToolCallStatsSchema.parse(row));
+  }
+
+  /**
+   * Every `tool-call` span for one tool, newest first, reduced to the fields
+   * needed to read what was asked and what came back. Lets a caller derive
+   * per-call usage (e.g. harness-docs search outcomes) from spans without a
+   * second store.
+   */
+  queryToolCallSpans(name: string): ToolCallSpanRow[] {
+    const rows = this.db
+      .prepare(
+        `SELECT started_at, input_preview, output_preview
+         FROM observability_spans
+         WHERE type = 'tool-call' AND name = ?
+         ORDER BY started_at DESC`,
+      )
+      .all(name);
+    return rows.map((row) => RawToolCallSpanSchema.parse(row));
   }
 }

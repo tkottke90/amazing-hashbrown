@@ -176,15 +176,24 @@ telemetry:
 
 Exposed counters (all cumulative, restart-safe, derived from stored data at scrape time):
 
-| Metric                               | Labels                           |
-| ------------------------------------ | -------------------------------- |
-| `hashbrown_llm_tokens_total`         | `provider`, `model`, `direction` |
-| `hashbrown_llm_cost_usd_total`       | `provider`, `model`              |
-| `hashbrown_tool_calls_total`         | `tool`                           |
-| `hashbrown_tool_call_failures_total` | `tool`                           |
+| Metric                                  | Labels                           |
+| --------------------------------------- | -------------------------------- |
+| `hashbrown_llm_tokens_total`            | `provider`, `model`, `direction` |
+| `hashbrown_llm_cost_usd_total`          | `provider`, `model`              |
+| `hashbrown_tool_calls_total`            | `tool`                           |
+| `hashbrown_tool_call_failures_total`    | `tool`                           |
+| `hashbrown_harness_docs_searches_total` | `outcome`                        |
 
 `direction` is `input` or `output`. Tool failure rate is a query, not a metric:
 `rate(hashbrown_tool_call_failures_total[5m]) / rate(hashbrown_tool_calls_total[5m])`.
+
+`hashbrown_harness_docs_searches_total` counts `search_harness_docs` calls; `outcome` is
+`results`, `zero_results` or `error`. The zero-result rate over a window is also a query
+(errors are excluded):
+`increase(hashbrown_harness_docs_searches_total{outcome="zero_results"}[7d]) / (increase(hashbrown_harness_docs_searches_total{outcome="zero_results"}[7d]) + increase(hashbrown_harness_docs_searches_total{outcome="results"}[7d]))`.
+It reads each call's recorded output, so it needs `observability.spanOutputPreviewChars` to be
+non-zero (the default is 500). The queries themselves are listed by the **Harness Docs Queries**
+dashboard widget, never exposed as labels.
 
 A minimal Prometheus scrape config:
 

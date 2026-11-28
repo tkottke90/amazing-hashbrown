@@ -5,6 +5,7 @@ export type {
   EndTraceParams,
   ModelInputParams,
   ToolCallStatsRow,
+  ToolCallSpanRow,
 } from './store.js';
 
 // Cost store

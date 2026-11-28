@@ -398,4 +398,58 @@ describe('ObservabilityStore', () => {
       assert.equal(gamma.failed, 1);
     });
   });
+
+  describe('queryToolCallSpans', () => {
+    let store: ObservabilityStore;
+    let dir: string;
+
+    before(() => ({ store, dir } = makeStore()));
+    after(() => {
+      store.close();
+      rmSync(dir, { recursive: true });
+    });
+
+    it('returns an empty array when the tool has no spans', () => {
+      assert.deepEqual(store.queryToolCallSpans('missing'), []);
+    });
+
+    it('returns only the named tool-call spans, newest first, with their previews', () => {
+      const traceId = store.startTrace({ provider: 'openai', model: 'gpt-4o' });
+      store.saveSpans([
+        makeSpan({
+          spanId: 's1',
+          traceId,
+          type: 'tool-call',
+          name: 'alpha',
+          startedAt: '2026-01-01T00:00:00.000Z',
+          inputPreview: '{"query":"old"}',
+          outputPreview: 'old out',
+        }),
+        makeSpan({
+          spanId: 's2',
+          traceId,
+          type: 'tool-call',
+          name: 'alpha',
+          startedAt: '2026-01-02T00:00:00.000Z',
+          inputPreview: '{"query":"new"}',
+          outputPreview: null,
+        }),
+        makeSpan({ spanId: 's3', traceId, type: 'tool-call', name: 'beta' }),
+        makeSpan({ spanId: 's4', traceId, type: 'llm-call', name: 'alpha' }),
+      ]);
+
+      assert.deepEqual(store.queryToolCallSpans('alpha'), [
+        {
+          startedAt: '2026-01-02T00:00:00.000Z',
+          inputPreview: '{"query":"new"}',
+          outputPreview: null,
+        },
+        {
+          startedAt: '2026-01-01T00:00:00.000Z',
+          inputPreview: '{"query":"old"}',
+          outputPreview: 'old out',
+        },
+      ]);
+    });
+  });
 });

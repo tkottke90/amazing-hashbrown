@@ -83,6 +83,8 @@ describe('services/metric-registry', () => {
         'task-non-completion-rate',
         'usage-by-tool',
         'failure-rate-by-tool',
+        'harness-docs-zero-result-rate',
+        'harness-docs-queries',
       ]);
     });
   });
