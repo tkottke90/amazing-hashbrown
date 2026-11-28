@@ -15,7 +15,7 @@ A real example: one AfterAgent write produced a single `entities/` page mixing l
 
 - **No kind for experience.** There is nowhere correct to put it.
 - **One page per turn.** The pipeline emits a single page, so mixed content lands in one.
-- **Merge rewrites episodes into facts.** `buildMergePrompt` folds new content into an existing page and drops the time anchor.
+- **Merge rewrites episodes into facts.** `buildMergePrompt` folds new content into an existing page and drops the time reference.
 - **Project State is written at all.** Mutable status belongs in a tracker or the repo, not the wiki.
 - **Staleness is age-only.** The lint `stale` check compares `updated` to a 90-day constant; it knows nothing about the subject changing.
 - **The read side has no vocabulary for experience.** `MEMORY_SECTION` tells the agent the wiki holds "preferences, facts, or history" and to report what it finds as the user's own documented notes. Only `type` and `tags` reach the model, and only from a full page read.
@@ -39,17 +39,17 @@ A real example: one AfterAgent write produced a single `entities/` page mixing l
 
 Defined in `GLOSSARY.md` § Wiki Memory Kinds. In short:
 
-| Term                 | Meaning                                                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **Episode**          | An as-of record of something the agent observed, did or verified in a session. Never false, only less relevant over time. |
-| **Fact**             | A claim read as currently true until contradicted. Can go stale, however stable or volatile its subject.                  |
-| **Runbook**          | A stored, reusable how-to. Created deliberately; never straight from a single episode.                                    |
-| **Lesson**           | A conclusion drawn from an episode. Stays inside it as unconfirmed.                                                       |
-| **Project State**    | Mutable status, checklists, remaining work, counters. Never stored in the wiki.                                           |
-| **System of Record** | Whatever a workspace designates as owner of a piece of content. Defined per workspace; never hard-coded by the harness.   |
-| **Anchor**           | A page's record of the subject version it was written against (git first). Stamped by code.                               |
-| **Subject Drift**    | The subject of an anchored page has changed since its anchor. Evidence, never proof.                                      |
-| **Supersession**     | A newer page recording that it follows or replaces an older one. The older page is never edited.                          |
+| Term                 | Meaning                                                                                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Episode**          | An as-of record of something the agent observed, did or verified in a session. Never false, only less relevant over time.                                               |
+| **Fact**             | A claim read as currently true until contradicted. Can go stale, however stable or volatile its subject.                                                                |
+| **Runbook**          | A stored, reusable how-to. Created deliberately; never straight from a single episode.                                                                                  |
+| **Lesson**           | A conclusion drawn from an episode. Stays inside it as unconfirmed.                                                                                                     |
+| **Project State**    | Mutable status, checklists, remaining work, counters. Never stored in the wiki.                                                                                         |
+| **System of Record** | Whatever a workspace designates as owner of a piece of content. Defined per workspace; never hard-coded by the harness.                                                 |
+| **Git Anchor**       | A page's record of the repository, commit and file paths it was written against. Commit stamped by code; paths named by the agent and kept only if git recognizes them. |
+| **Subject Drift**    | The paths in a page's Git Anchor have changed since its commit. Evidence, never proof.                                                                                  |
+| **Supersession**     | A newer page recording that it follows or replaces an older one. The older page is never edited.                                                                        |
 
 The classification test is applied **per claim, not per turn**. An episode cannot be restated as a present-tense claim without losing the event; a fact can. Staleness is orthogonal to the split: facts about fast-moving subjects go stale too.
 
@@ -98,36 +98,38 @@ Task Files stay separate and are not a home for episodes. A Task File is the per
 
 ## 5. Frontmatter and the write path
 
-Three new optional frontmatter fields. **Code stamps all three; the model never writes a SHA, a date or a validated path.** Local models are unreliable at exact SHAs and dates, and a wrong anchor is worse than none.
+Three new optional frontmatter fields. **Code stamps the dates, the commit and the links; the model never writes a SHA or a date.** The model only _proposes_ file paths and older pages, and code keeps only what it can validate. Local models are unreliable at exact SHAs and dates, and a wrong Git Anchor is worse than none.
 
-| Field        | Type                      | Meaning                                                                                                                                     |
-| ------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `as_of`      | ISO date                  | When the recorded event happened: turn end or run settle, not the time the page is written. Distinct from `created`, the write time.        |
-| `anchor`     | typed discriminated union | `git` is the only type at launch: the repository's identity and HEAD commit, plus optional `paths`. Other types can register in later.      |
-| `supersedes` | `string[]`                | Wiki-relative paths of older pages this page follows or replaces. Mirrors the existing typed `contradictions` list. Valid on any page kind. |
+| Field        | Type                             | Meaning                                                                                                                                                                                                                      |
+| ------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `as_of`      | ISO date                         | When the recorded event happened: turn end or run settle, not the time the page is written. Distinct from `created`, the write time.                                                                                         |
+| `git`        | object `{ repo, commit, paths }` | The Git Anchor. `repo` and `commit` are stamped by code (the repository's identity and its HEAD commit when the page is written). `paths` (default `[]`) are repository files the page is about, named by the writing agent. |
+| `supersedes` | `string[]`                       | Wiki-relative paths of older pages this page follows or replaces. Mirrors the existing typed `contradictions` list. Valid on any page kind.                                                                                  |
 
-- **Anchor.** The harness always stamps the repository identity and HEAD commit when the writing thread's workspace is git-backed. Paths are optional and recorded only when the model named files it actually touched; the harness drops any path that does not exist at the anchor commit. It is never a generic metadata bag.
+- **Git Anchor.** When the writing thread's workspace is git-backed, code stamps `repo` and `commit`. **The extract prompt for every kind (episode, fact and runbook) asks for the repository files the claim is about.** Code keeps only paths git recognizes (tracked files plus untracked files that are not ignored, i.e. `git ls-files --cached --others --exclude-standard`, at stamping time) and silently ignores the rest. A weak model that names none, or wrong ones, yields `paths: []`: the page then gets a commit-only annotation and is never flagged, so the system degrades to quieter, never to wrong. `git` is a plain object, not a generic metadata bag; a second kind of anchor, if one is ever needed, would be a sibling field.
+- **Untracked files.** A file that was untracked when stamped and is committed later shows as changed since `git.commit`, so its page is flagged once. That is conservative and accepted.
+- **On update.** `wiki_update_page` in `replace` mode (the default; a full rewrite) re-stamps `git` to the current HEAD, because the agent reconsidered the page against the current subject. `append` mode leaves the existing `git` untouched, so a one-line append cannot erase a legitimate flag. An episode is immutable, so its `git` is stamped once.
 - **Supersession is recorded on the newer page only.** "Superseded by" is computed from inbound `supersedes`; the older page is never edited. Plain body wikilinks stay plain, so "see also" is never mistaken for supersession.
 - **`wiki-write.ts` rebuilds frontmatter from a fixed field list today and drops unknown keys on the next edit.** The three fields must be added to that list and to the create and update paths.
-- Pages about subjects outside git simply have no anchor. Only supersession, contradiction and age apply to them.
+- A workspace that is not git-backed has no repository to check against, so its pages have no `git` field (equivalent to empty paths). Only supersession, contradiction and age apply to them.
 
 ## 6. Validity
 
 ### 6.1 Signals
 
-| Signal            | Applies to                     | Evidence                                                                                    |
-| ----------------- | ------------------------------ | ------------------------------------------------------------------------------------------- |
-| **Supersession**  | any page                       | A newer page's `supersedes` names it. Flagged whatever its age.                             |
-| **Subject drift** | anchored pages                 | With `paths`: those paths changed between the anchor commit and HEAD. Flags.                |
-| **Commits since** | anchored pages without `paths` | Count of commits since the anchor. Annotation only; never flags on its own.                 |
-| **Age**           | facts and runbooks only        | The existing 90-day constant. Used only when a page has neither supersession nor an anchor. |
-| **Contradiction** | any page                       | The existing `contradictions` field. Unchanged.                                             |
+| Signal            | Applies to                         | Evidence                                                                                        |
+| ----------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Supersession**  | any page                           | A newer page's `supersedes` names it. Flagged whatever its age.                                 |
+| **Subject drift** | pages with `git.paths`             | Those paths changed between `git.commit` and HEAD. Flags.                                       |
+| **Commits since** | pages with a `git` and `paths: []` | Count of commits since `git.commit`. Annotation only; never flags on its own.                   |
+| **Age**           | facts and runbooks only            | The existing 90-day constant. Used only when a page has neither supersession nor a `git` field. |
+| **Contradiction** | any page                           | The existing `contradictions` field. Unchanged.                                                 |
 
-Episodes are exempt from age-only flags: an old episode with no anchor and no successor is just history.
+Episodes are exempt from age-only flags: an old episode with no Git Anchor and no successor is just history.
 
 ### 6.2 When it is computed
 
-- **Subject drift at read time**, for anchored pages, using the existing `workspace-git.ts` helpers (`getHeadCommit`, `getChangedFiles`, `getCommitsBetween`). The anchor carries its own repository identity, so a page read from a thread with no originating workspace can still be checked.
+- **Subject drift at read time**, for pages with a Git Anchor, using the existing `workspace-git.ts` helpers (`getHeadCommit`, `getChangedFiles`, `getCommitsBetween`). The Git Anchor carries its own repository identity, so a page read from a thread with no originating workspace can still be checked.
 - **Supersession and age cleanup lists in lint**, which only runs when invoked.
 - If the repository is unreachable, the page is annotated "unverified", never treated as fresh.
 
@@ -140,7 +142,7 @@ Episodes are exempt from age-only flags: an old episode with no anchor and no su
 
 ### 6.4 Limit
 
-A git anchor covers repo-resident subjects only. Anything else (a service, a preference, an external system) has only supersession, contradiction and age. No second anchor type is designed here.
+A Git Anchor covers repo-resident subjects only. Anything else (a service, a preference, an external system) has only supersession, contradiction and age. No second kind of anchor is designed here.
 
 ## 7. AfterAgent pipeline
 
@@ -225,7 +227,7 @@ Freshness: <text>      (only when flagged for drift, unverified, or superseded)
 Superseded by: <path>  (only when it applies)
 ```
 
-The date line is always present, including for legacy pages, which at least show `Updated:`. Unanchored, unsuperseded pages show no freshness line.
+The date line is always present, including for legacy pages, which at least show `Updated:`. Pages with no Git Anchor and no successor show no freshness line.
 
 ### 8.2 Search
 
@@ -279,9 +281,10 @@ Per the EDD rules, evals are written failing-first. **An agent session has no pa
 
 - `[orchestration]` The run-settled event fires for every public store method that ends a run, including the paused-run detach and the crash-recovery give-up, exactly once per run id.
 - `[unit]` A Review Band episode is dropped and creates no Placement Review Task.
-- `[unit]` The write path stamps `as_of` and the anchor, drops anchor paths that do not exist at the anchor commit, and rejects an unknown `supersedes` path.
+- `[unit]` The write path stamps `as_of`, `git.repo` and `git.commit`; keeps only `git.paths` that git recognizes (tracked, or untracked and not ignored) and ignores the rest; produces no `git` field for a non-git workspace; and rejects an unknown `supersedes` path.
+- `[unit]` On update, `replace` mode re-stamps `git` to the current HEAD and `append` mode leaves it untouched.
 - `[unit]` The kind mapping, the episode filename builder, the shared header formatter and the `kind` filter.
-- `[unit]` Freshness: a path-changed anchor flags, a commit-only anchor annotates without flagging, an unreachable repository reads "unverified".
+- `[unit]` Freshness: a path-changed Git Anchor flags, a commit-only one (`paths: []`) annotates without flagging, an unreachable repository reads "unverified".
 
 ## 11. Deferred, out of scope, follow-ups
 
@@ -302,7 +305,8 @@ Per the EDD rules, evals are written failing-first. **An agent session has no pa
 
 - **The prompt rule is the riskiest change.** `MEMORY_SECTION` and `WIKI_NAVIGATION_SECTION` are eval-tuned across several models with measured sampling variance. Mitigation: the signal lives in tool output, the rule is short, and it ships last behind evals.
 - **Structured output on local models.** Classify `kinds` and per-kind extraction depend on schema-constrained output. Per-kind prompts keep each simple; item 1–3 and 6 of § 10 exist to catch regressions.
-- **The git anchor covers repo-resident subjects only**, and its check needs the repository reachable on the server at read time.
+- **The Git Anchor covers repo-resident subjects only**, and its check needs the repository reachable on the server at read time.
+- **Weak models may name no paths.** Many pages will then carry `paths: []`, so drift flags fire on fewer pages than they could. This degrades to quieter, never to wrong.
 - **Legacy pages** have no kind-specific fields and some mix kinds. They show only the `Updated:` date line until reclassified, which is out of scope.
 - **The audit of run-ending paths is a point-in-time grep** of the writers of `task_queue.status`. The single-method requirement and the exactly-once test in § 10 are what keep it true.
 
@@ -310,6 +314,7 @@ Per the EDD rules, evals are written failing-first. **An agent session has no pa
 
 These were not decided in the grilling sessions. Defaults are given; please confirm or change them.
 
-1. **Re-stamping the anchor on update.** When a fact or runbook is updated in place, the anchor is re-stamped to the current HEAD (the claims were rewritten against the current subject). Default: re-stamp.
-2. **Exact shape of the repository identity in the `git` anchor.** Default: the workspace's `location` and, when present, its `remoteUrl`, as the harness already records them.
-3. **Which stage owns the lint changes.** The Stage 1 list in § 9 includes them; say if you want them split out.
+1. **Exact shape of `git.repo`.** Default: the workspace's `location` and, when present, its `remoteUrl`, as the harness already records them.
+2. **Which stage owns the lint changes.** The Stage 1 list in § 9 includes them; say if you want them split out.
+
+Settled after the first draft of this spec: the anchor is named **Git Anchor** and stored as a plain `git` object (not a typed union), every extract prompt asks for paths and git validates them, and `replace` re-stamps while `append` does not (§ 5).

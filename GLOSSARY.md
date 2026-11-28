@@ -202,12 +202,12 @@ _Avoid_: Progress, project status
 Whatever a workspace designates as the owner of a piece of content — a tracker, a repo file, a checklist. Defined per workspace by its own convention, never hard-coded by the harness. The wiki does not mirror it.
 _Avoid_: Source of truth (that's what a wiki's raw sources are)
 
-**Anchor**:
-A page's record of the subject version it was written against — for a git-backed workspace, the repository and commit, optionally the paths the page concerns. Stamped by code at write time, never supplied by the model.
-_Avoid_: Version tag, snapshot, pin
+**Git Anchor**:
+A page's record of the git repository, commit and file paths it was written against, so a later reader can tell whether those paths have changed since. The repository and commit are stamped by code at write time; the paths are named by the writing agent and kept only if git recognizes them. A page about something outside git has none.
+_Avoid_: Anchor (too vague), version tag, snapshot, pin
 
 **Subject Drift**:
-The subject of an Anchored page has changed since its Anchor — the paths it concerns differ at the repository's current commit. Evidence that a Fact may now be false, or an Episode no longer relevant; never proof, and never grounds for automatic removal.
+The paths in a page's Git Anchor have changed since its commit. Evidence that a Fact may now be false, or an Episode no longer relevant; never proof, and never grounds for automatic removal.
 _Avoid_: Outdated, invalidated
 
 **Supersession**:
