@@ -1,7 +1,8 @@
 # Episodic Memory in the LLM Wiki — Design
 
 **Date:** 2026-11-28
-**Status:** Draft — awaiting review
+**Status:** Approved; corrections from implementation planning applied (§ 13)
+**Tracking:** [#469](https://github.com/tkottke90/amazing-hashbrown/issues/469) (parent), [#470](https://github.com/tkottke90/amazing-hashbrown/issues/470) (Stage 1), [#471](https://github.com/tkottke90/amazing-hashbrown/issues/471) (Stage 2)
 **Map:** [tkottke90/amazing-hashbrown#459](https://github.com/tkottke90/amazing-hashbrown/issues/459) (decision tickets #460–#467)
 **Related:** ADR-0014, ADR-0015, ADR-0063, [ADR-0079](../../adr/0079-episodes-and-runbooks-are-page-types-in-the-same-wiki-domain.md), `GLOSSARY.md` § Wiki Memory Kinds. Follow-up: [#468](https://github.com/tkottke90/amazing-hashbrown/issues/468)
 
@@ -100,17 +101,18 @@ Task Files stay separate and are not a home for episodes. A Task File is the per
 
 Three new optional frontmatter fields. **Code stamps the dates, the commit and the links; the model never writes a SHA or a date.** The model only _proposes_ file paths and older pages, and code keeps only what it can validate. Local models are unreliable at exact SHAs and dates, and a wrong Git Anchor is worse than none.
 
-| Field        | Type                             | Meaning                                                                                                                                                                                                                      |
-| ------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `as_of`      | ISO date                         | When the recorded event happened: turn end or run settle, not the time the page is written. Distinct from `created`, the write time.                                                                                         |
-| `git`        | object `{ repo, commit, paths }` | The Git Anchor. `repo` and `commit` are stamped by code (the repository's identity and its HEAD commit when the page is written). `paths` (default `[]`) are repository files the page is about, named by the writing agent. |
-| `supersedes` | `string[]`                       | Wiki-relative paths of older pages this page follows or replaces. Mirrors the existing typed `contradictions` list. Valid on any page kind.                                                                                  |
+| Field        | Type                                                       | Meaning                                                                                                                                                                                                                                                                                                                 |
+| ------------ | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `as_of`      | ISO date                                                   | When the recorded event happened: turn end or run settle, not the time the page is written. Distinct from `created`, the write time.                                                                                                                                                                                    |
+| `git`        | object `{ repo: { location, remoteUrl? }, commit, paths }` | The Git Anchor. `repo` and `commit` are stamped by code: `repo.location` is the local path git runs in and `repo.remoteUrl` is the workspace's remote when it has one; `commit` is the HEAD commit when the page is written. `paths` (default `[]`) are repository files the page is about, named by the writing agent. |
+| `supersedes` | `string[]`                                                 | Wiki-relative paths of older pages this page follows or replaces. Mirrors the existing typed `contradictions` list. Valid on any page kind.                                                                                                                                                                             |
 
 - **Git Anchor.** When the writing thread's workspace is git-backed, code stamps `repo` and `commit`. **The extract prompt for every kind (episode, fact and runbook) asks for the repository files the claim is about.** Code keeps only paths git recognizes (tracked files plus untracked files that are not ignored, i.e. `git ls-files --cached --others --exclude-standard`, at stamping time) and silently ignores the rest. A weak model that names none, or wrong ones, yields `paths: []`: the page then gets a commit-only annotation and is never flagged, so the system degrades to quieter, never to wrong. `git` is a plain object, not a generic metadata bag; a second kind of anchor, if one is ever needed, would be a sibling field.
 - **Untracked files.** A file that was untracked when stamped and is committed later shows as changed since `git.commit`, so its page is flagged once. That is conservative and accepted.
 - **On update.** `wiki_update_page` in `replace` mode (the default; a full rewrite) re-stamps `git` to the current HEAD, because the agent reconsidered the page against the current subject. `append` mode leaves the existing `git` untouched, so a one-line append cannot erase a legitimate flag. An episode is immutable, so its `git` is stamped once.
 - **Supersession is recorded on the newer page only.** "Superseded by" is computed from inbound `supersedes`; the older page is never edited. Plain body wikilinks stay plain, so "see also" is never mistaken for supersession.
-- **`wiki-write.ts` rebuilds frontmatter from a fixed field list today and drops unknown keys on the next edit.** The three fields must be added to that list and to the create and update paths.
+- **`repo.location` is required.** The read-time drift check runs `git diff` locally, so a remote URL alone cannot be checked. The cost is a machine-local path in page frontmatter, which wiki exports and uploads could carry.
+- **The library's `commitPage` (`lib/llm-wiki/src/llm-wiki.ts`) rebuilds frontmatter from a fixed field list and drops unknown keys on the next edit.** The three fields must be added to that list and to `PageInput`. `wiki-write.ts` only threads values into it, so it also needs the new params and the carry-forward on update.
 - A workspace that is not git-backed has no repository to check against, so its pages have no `git` field (equivalent to empty paths). Only supersession, contradiction and age apply to them.
 
 ## 6. Validity
@@ -149,14 +151,14 @@ A Git Anchor covers repo-resident subjects only. Anything else (a service, a pre
 ### 7.1 Triggers
 
 - **Chat and workspace chat**: unchanged. The pipeline runs after each completed turn, now classifying per kind. The rolling summarize step stays.
-- **Task threads**: the pipeline runs on a **run-settled event**, replacing the per-agent-completion middleware on task agents. The middleware is removed from the task agent factory, as ADR-0063 did for sub-agents, so "AfterAgent on tasks" is a property of what the factory builds, not a flag. Task-run invocations skip the summarize step (one input, no prior turns).
+- **Task threads**: the pipeline runs on a **run-settled event**, replacing the per-agent-completion middleware on task agents. The middleware is removed from the task agent factory, as ADR-0063 did for sub-agents, so "AfterAgent on tasks" is a property of what the factory builds, not a flag. Task-run invocations skip the summarize step (one input, no prior turns). They run on the run's own model: the task's pinned provider and model (falling back to the default if no longer configured), else the default. Sub-agent tasks never run AfterAgent, so no role logic is involved; the existing resolution in `task-execution.ts` is extracted into a shared helper used by both the executor and the pipeline subscriber.
 - **Sub-agent tasks**: unchanged (never trigger AfterAgent).
 
 A task being "Completed or Canceled" was considered and rejected as the trigger: recurring tasks never complete, and `failed` is where the richest episodes are. A run settling covers both.
 
 ### 7.2 The run-settled event
 
-The store emits one event whenever a queue row moves into `done`, `failed` or `cancelled`, **by any path**. It carries the outcome, the cause and any failure reason, and is keyed by run id so a duplicate cannot write twice. All transition functions must route through **one** private store method that emits it, so no future path can skip it.
+The store emits one event whenever a queue row moves into `done`, `failed` or `cancelled`, **by any path**. It carries the outcome, the cause and any failure reason, and is keyed by run id so a duplicate cannot write twice. All transition functions must route through **one** private store method that emits it, so no future path can skip it. Two consequences: `detachQueueEntry` takes a required **cause** (take-over, detach of a paused run, and so on), because the store cannot infer why a row was detached; and the crash-recovery give-up runs in the store's constructor, before any listener can subscribe, so its events are buffered and delivered to the first subscriber.
 
 Audit of the paths that end a run (every writer of `task_queue.status`):
 
@@ -183,7 +185,7 @@ Delivery is best-effort with no retry queue, as today. A restart between settle 
 
 ### 7.3 Classify and per-kind extraction
 
-- **Classify** returns `kinds: ('fact' | 'episode' | 'runbook')[]` instead of `shouldWrite: boolean`. An empty list is a no-op.
+- **Classify** returns three booleans, `{ fact, episode, runbook, reason }`, instead of `shouldWrite: boolean`. All three false is a no-op. Booleans rather than a list of kinds because weak local models handle them better, and because the eval harness's field checks (`equals`, `contains`, `exists`, `oneOf`, `gte`, `between`) can assert a boolean but not an empty array or a missing member.
 - **One focused extract prompt and one writer per kind**, each registered into the pipeline (Composition over Customization), instead of one call returning an array of mixed claims, which weak local models handle worst. Cost: up to three extract calls on a qualifying turn, against one today.
 - The **fact extractor** chooses among `entity`, `concept`, `comparison` and `summary`. **`query` is removed from AfterAgent's extract choices**: Q&A experience becomes an episode and the answer becomes a fact. The `query` type stays valid in the library and for chat write tools.
 - The **episode extractor** writes in as-of form (dated, past tense), never as present-tense state. A lesson stays inside its episode, marked unconfirmed.
@@ -250,29 +252,29 @@ One rule of about six lines is added to `MEMORY_SECTION`, not a new top-level se
 
 ## 9. Rollout
 
-Two stages, tracked on GitHub as a **parent issue with two sub-issues**, stage 2 depending on stage 1, created once this spec is committed.
+Two stages, tracked on GitHub as a **parent issue with two sub-issues**, stage 2 depending on stage 1: parent [#469](https://github.com/tkottke90/amazing-hashbrown/issues/469), Stage 1 [#470](https://github.com/tkottke90/amazing-hashbrown/issues/470), Stage 2 [#471](https://github.com/tkottke90/amazing-hashbrown/issues/471). Delivery is **one PR per work package**, in order: Stage 1 is nine packages (WP0 to WP8) and Stage 2 is one (WP9).
 
-- **Stage 1** — the write path, the pipeline and the tool-output changes, with **no prompt change**: page types and directories, scaffolding, the three frontmatter fields, the run-settled event and its single store method, classify `kinds` and the per-kind extractors, the shared header formatter, search fields and the `kind` filter, the `index.md` pointer line, and the lint changes in § 6 (supersession cleanup list, age for facts and runbooks, the episode `index` exemption). Then run the existing suites to confirm no regression.
+- **Stage 1** — the write path, the pipeline and the tool-output changes, with **no prompt change**: page types and directories, scaffolding, the three frontmatter fields, the run-settled event and its single store method, classify's per-kind booleans and the per-kind extractors, the shared header formatter, search fields and the `kind` filter, the `index.md` pointer line, and the lint changes in § 6 (supersession cleanup list, age for facts and runbooks, the episode `index` exemption). Then run the existing suites to confirm no regression.
 - **Stage 2** — the `MEMORY_SECTION` rule, added only after the new recall evals fail without it and pass with it, then re-baselining (`/auto-update-baseline`).
 
 ## 10. Verification
 
-Per the EDD rules, evals are written failing-first. **An agent session has no path to the local model providers, so the user runs the evals** (`npm run eval -- --suite <id> --model <provider> --judge-model <provider>`, or the `auto-eval-loop` skill). Nothing in this document has been eval-verified.
+Per the EDD rules, evals are written failing-first. **An agent session has no path to the local model providers, so the user runs the evals** (`npm run eval -- --suite <id> --model <provider> --judge-model <provider>`, or the `auto-eval-loop` skill). Nothing in this document has been eval-verified. The prompts and output schemas in `suites/after-agent.yaml` are **hand-copied** from `api/src/agents/after-agent.ts` (`bin/eval-setup.ts` does not import it), so any prompt or schema change is a two-file edit.
 
 **LLM evals — `suites/after-agent.yaml`**
 
-1. Classify: a mixed-kind turn returns episode and fact kinds, and no state.
-2. Classify: a pure Project State turn returns no kinds.
-3. Classify: a user-dictated standing procedure returns `runbook`; a discovered method returns `episode` only.
+1. Classify: a mixed-kind turn sets `episode` and `fact` and not `runbook`.
+2. Classify: a pure Project State turn sets all three false.
+3. Classify: a user-dictated standing procedure sets `runbook`; a discovered method sets `episode` and not `runbook`.
 4. Episode extract: the body is dated and past tense, with no present-tense status claims.
 5. Deference: with workspace text naming a checklist file, extract does not restate the checklist's contents.
 6. `supersedes` selection: picks the right older episode, picks none when nothing is related, and never names a path outside the hits.
-7. Fact extract: `query` is never chosen.
+7. ~~Fact extract: `query` is never chosen.~~ Dropped as an eval: the fact extractor's output schema has no `query` value, so schema-constrained output makes the check vacuous. It is a developer test instead (below).
 
 **LLM evals — read side (Stage 2 gates)**
 
 - `wiki-recall-quality`: (a) an episode is relayed in the past tense with its date; (b) a flagged fact's caveat is relayed; (c) a lesson is not stated as an instruction.
-- `wiki-navigation` / tool-call: (d) "what did we try last time with X" calls `wiki_search` with `kind: episode`; (e) "how do I do X" uses a runbook search or no filter, never `episode`.
+- `wiki-navigation` / tool-call: (d) "what did we try last time with X" calls `wiki_search` with `kind: episode`; (e) "how do I do X" uses a runbook search or no filter, never `episode`. Scenario (e) needs a negative argument matcher: `oneOf` cannot match an absent argument and `lib/evaluations` has no `notEquals`. It lands in WP4 together with that matcher (and its tests); (d) lands in WP0.
 - (f) Baselines are re-established after the change so existing scenarios show no regression.
 
 **Fixture.** The repository is public, so the fixture is a **synthetic** page with an invented subject and the mixed-kind shape of the real example. The original is not committed. It lives in `suites/`.
@@ -284,6 +286,7 @@ Per the EDD rules, evals are written failing-first. **An agent session has no pa
 - `[unit]` The write path stamps `as_of`, `git.repo` and `git.commit`; keeps only `git.paths` that git recognizes (tracked, or untracked and not ignored) and ignores the rest; produces no `git` field for a non-git workspace; and rejects an unknown `supersedes` path.
 - `[unit]` On update, `replace` mode re-stamps `git` to the current HEAD and `append` mode leaves it untouched.
 - `[unit]` The kind mapping, the episode filename builder, the shared header formatter and the `kind` filter.
+- `[unit]` The fact extractor's output schema rejects `query`.
 - `[unit]` Freshness: a path-changed Git Anchor flags, a commit-only one (`paths: []`) annotates without flagging, an unreachable repository reads "unverified".
 
 ## 11. Deferred, out of scope, follow-ups
@@ -304,17 +307,19 @@ Per the EDD rules, evals are written failing-first. **An agent session has no pa
 ## 12. Risks
 
 - **The prompt rule is the riskiest change.** `MEMORY_SECTION` and `WIKI_NAVIGATION_SECTION` are eval-tuned across several models with measured sampling variance. Mitigation: the signal lives in tool output, the rule is short, and it ships last behind evals.
-- **Structured output on local models.** Classify `kinds` and per-kind extraction depend on schema-constrained output. Per-kind prompts keep each simple; item 1–3 and 6 of § 10 exist to catch regressions.
+- **Structured output on local models.** Classify's three booleans and per-kind extraction depend on schema-constrained output. Per-kind prompts keep each simple; item 1–3 and 6 of § 10 exist to catch regressions.
 - **The Git Anchor covers repo-resident subjects only**, and its check needs the repository reachable on the server at read time.
 - **Weak models may name no paths.** Many pages will then carry `paths: []`, so drift flags fire on fewer pages than they could. This degrades to quieter, never to wrong.
 - **Legacy pages** have no kind-specific fields and some mix kinds. They show only the `Updated:` date line until reclassified, which is out of scope.
 - **The audit of run-ending paths is a point-in-time grep** of the writers of `task_queue.status`. The single-method requirement and the exactly-once test in § 10 are what keep it true.
 
-## 13. Details to confirm at review
+## 13. Details settled after the first draft
 
-These were not decided in the grilling sessions. Defaults are given; please confirm or change them.
+Nothing here is still open.
 
-1. **Exact shape of `git.repo`.** Default: the workspace's `location` and, when present, its `remoteUrl`, as the harness already records them.
-2. **Which stage owns the lint changes.** The Stage 1 list in § 9 includes them; say if you want them split out.
-
-Settled after the first draft of this spec: the anchor is named **Git Anchor** and stored as a plain `git` object (not a typed union), every extract prompt asks for paths and git validates them, and `replace` re-stamps while `append` does not (§ 5).
+- The anchor is named **Git Anchor** and stored as a plain `git` object (not a typed union). Every extract prompt asks for paths and git validates them. `replace` re-stamps and `append` does not (§ 5).
+- `git.repo` is `{ location, remoteUrl? }`, because the drift check needs a local path (§ 5).
+- The lint changes ship in Stage 1 (§ 9).
+- Classify returns three booleans, not a list of kinds (§ 7.3).
+- Task-run extraction runs on the run's own model (§ 7.1).
+- Stage 1 includes a minimal wiki-UI change so the new directories render (the sidebar's page-type lists are hard-coded), with the episode section labelled "Field Notes" and the runbook section "Runbooks". Richer UI stays deferred (§ 11).

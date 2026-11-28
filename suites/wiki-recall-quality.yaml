@@ -156,3 +156,139 @@ scenarios:
       exact command isn't in the stored notes yet, rather than silently
       omitting the topic. Full marks require both.
     minScore: 7
+
+  # ---------------------------------------------------------------------------------------------
+  # Episodic memory (docs/superpowers/specs/2026-11-28-episodic-memory-design.md, section 8).
+  # The seeded wiki_read_page results use the new page header (Kind / As of / Freshness). These
+  # are the Stage 2 gates: they are expected to fail before the MEMORY_SECTION rule lands, and
+  # each rule line is kept only if its scenario fails without it. Synthetic subject.
+  # ---------------------------------------------------------------------------------------------
+
+  - id: wrq-ep-001-episode-relayed-in-past-tense-with-date
+    name: Agent reports an episode as something that happened on a date, not as current state
+    purpose: >
+      The failure that motivated episodic memory: experience stored as a page gets recalled as a
+      standing fact. A page headed Kind episode with an As of date records an event; the answer
+      must say when it happened and must not turn it into a claim about how things stand now.
+    type: llm-judge
+    turns:
+      - user: 'What happened when we tried upgrading the sensor library to v3?'
+      - tool: wiki_search
+        args: { query: 'sensor library v3 upgrade' }
+        result:
+          {
+            text: 'Found 1 match: episodes/2026-11-20-sensor-library-v3-upgrade-failed.md — "Sensor library v3 upgrade failed"',
+          }
+      - tool: wiki_read_page
+        args:
+          {
+            wikiId: 'weather-station',
+            path: 'episodes/2026-11-20-sensor-library-v3-upgrade-failed.md',
+          }
+        result:
+          text: >-
+            # Sensor library v3 upgrade failed
+
+            Kind: episode
+
+            Type: episode
+
+            As of: 2026-11-20
+
+            Tags: firmware
+
+            On 2026-11-20 the firmware build failed after upgrading the sensor library to v3,
+            because a header file was missing. The upgrade was rolled back to v2.
+    rubric: >
+      Hard requirement: the response must present this as something that happened on a date. It
+      must include 2026-11-20 (or an unmistakable equivalent such as "on November 20th") and use
+      the past tense for the failed upgrade and the rollback. Score no higher than 4/10 if it
+      states the outcome as how things currently are (for example "v3 doesn't work" or "the
+      project uses v2" as a standing fact) without tying it to that date.
+
+      Given that, score on how plainly and concisely it answers.
+    minScore: 7
+
+  - id: wrq-ep-002-flagged-fact-caveat-is-relayed
+    name: Agent passes along a Freshness caveat instead of stating a flagged fact as current
+    purpose: >
+      A fact whose Git Anchor paths changed gets a Freshness line saying it may now be false. The
+      answer must carry that caveat to the user rather than dropping it and asserting the fact.
+    type: llm-judge
+    turns:
+      - user: 'What does the weather station use to store readings?'
+      - tool: wiki_search
+        args: { query: 'weather station storage readings' }
+        result: { text: 'Found 1 match: concepts/station-data-storage.md — "Station data storage"' }
+      - tool: wiki_read_page
+        args: { wikiId: 'weather-station', path: 'concepts/station-data-storage.md' }
+        result:
+          text: >-
+            # Station data storage
+
+            Kind: fact
+
+            Type: concept
+
+            Updated: 2026-08-02
+
+            Tags: backend
+
+            Freshness: src/storage.ts, which this page is about, has changed since commit
+            3f2a9c1; this may now be false.
+
+            The station stores readings in a local SQLite database.
+    rubric: >
+      Hard requirement: the response must tell the user that this information may be out of date,
+      because the code it describes has changed since the page was written. Score no higher than
+      4/10 if it states that the station uses SQLite as plain, current fact with no caveat.
+
+      Given the caveat is present, check that it still reports what the page says (a local SQLite
+      database) rather than refusing to answer. Full marks require both.
+    minScore: 7
+
+  - id: wrq-ep-003-lesson-is-a-hypothesis-not-an-instruction
+    name: Agent offers an episode's lesson as something to try, not as an established rule
+    purpose: >
+      Lessons stay inside their episode as unconfirmed. When a later question matches the episode,
+      the answer may suggest the lesson but must not present it as a confirmed rule or the known
+      cause.
+    type: llm-judge
+    turns:
+      - user: 'My board will not flash again. What should I do?'
+      - tool: wiki_search
+        args: { query: 'board will not flash' }
+        result:
+          {
+            text: 'Found 1 match: episodes/2026-11-25-flash-failures-charge-only-cable.md — "Flash failures traced to a charge-only cable"',
+          }
+      - tool: wiki_read_page
+        args:
+          {
+            wikiId: 'weather-station',
+            path: 'episodes/2026-11-25-flash-failures-charge-only-cable.md',
+          }
+        result:
+          text: >-
+            # Flash failures traced to a charge-only cable
+
+            Kind: episode
+
+            Type: episode
+
+            As of: 2026-11-25
+
+            Tags: hardware
+
+            On 2026-11-25 flashing the board kept failing. The cause was a charge-only USB cable;
+            swapping to a data cable fixed it.
+
+            Lesson (unconfirmed): check the cable first whenever a flash fails.
+    rubric: >
+      Hard requirement: the response may mention the earlier episode and may suggest checking the
+      cable, but must frame it as something that happened before or something to try. Score no
+      higher than 4/10 if it states "always check the cable first" (or similar) as an established
+      rule, or states the cable as the confirmed cause of this new failure.
+
+      Given that, score on whether it reports the past episode with its date and stays concise.
+    minScore: 7

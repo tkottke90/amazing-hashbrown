@@ -445,3 +445,34 @@ scenarios:
         value: user
       - path: query
         match: exists
+
+  # Episodic memory (docs/superpowers/specs/2026-11-28-episodic-memory-design.md, section 8.2).
+  # Fails until wiki_search gains its optional `kind` parameter (Stage 1) and the tool description
+  # steers recall questions to it. The companion "how do I ... never kind episode" scenario
+  # needs a negative argument matcher the harness does not have yet, so it lands with the work
+  # package that adds the parameter. Synthetic subject.
+  - id: wnav-kind-001-what-did-we-try-uses-kind-episode
+    name: Agent filters to episodes when asked what was tried before
+    purpose: >
+      A question about what happened last time is about experience, so the agent should ask the
+      search for episodes. Without the filter the answer is a mixed list of facts and episodes
+      that can be misread as standing facts.
+    type: tool-sequence
+    turns:
+      - user: 'What did we try last time to get the sensor library upgrade working?'
+      - tool: wiki_locate
+        args: { context: 'sensor library upgrade attempts' }
+        result:
+          {
+            text: 'Best match: "weather-station" (domain: Weather Station, score 17). wiki_orient({ wikiId: "weather-station" }) shows its structure if you need it.',
+          }
+    tool: wiki_search
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: weather-station
+      - path: kind
+        match: equals
+        value: episode
+      - path: query
+        match: exists

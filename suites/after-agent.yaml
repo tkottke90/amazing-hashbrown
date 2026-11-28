@@ -19,6 +19,7 @@ suite:
 scenarios:
   # ---------------------------------------------------------------------------------------------
   # Classify scenarios — outputSchema mirrors after-agent.ts's ClassifyOutputSchema
+  # (three booleans: fact, episode, runbook; all false is a no-op)
   # ---------------------------------------------------------------------------------------------
 
   - id: cls-001-novel-personal-fact
@@ -29,15 +30,45 @@ scenarios:
     outputSchema:
       type: object
       properties:
-        shouldWrite: { type: boolean }
+        fact: { type: boolean }
+        episode: { type: boolean }
+        runbook: { type: boolean }
         reason: { type: string }
-      required: [shouldWrite, reason]
+      required: [fact, episode, runbook, reason]
     input: >
-      You decide whether a conversation turn contains novel, durable knowledge worth saving to a
-      personal knowledge base (a wiki). Say yes only for facts about the user, their work, their
-      projects, or corrections to previously known facts — not for general knowledge the assistant
-      recites, questions the user asks, or small talk. If the fact is already covered by the summary
-      below and the turn does not add or change anything, say no.
+      You decide what kinds of durable knowledge a conversation turn contains, for a personal
+      knowledge base (a wiki). Set each flag independently, and set none when the turn holds nothing
+      worth saving.
+
+
+      fact: a claim about the user, their work, or their projects, meant to be read as currently
+      true, or a correction to a previously known claim. Not general knowledge the assistant recites,
+      questions the user asks, or small talk.
+
+
+      episode: something that was done, tried, observed or verified in this session and is worth
+      remembering as a dated record: an attempt and its outcome, a verification result, a decision and
+      its reason. It records what happened, not how things stand now.
+
+
+      runbook: a procedure that the turn itself states as a standing how-to to follow in future,
+      such as steps the user dictates or a how-to the assistant documents at the user's request. Never a
+      method the assistant merely discovered while working; that stays part of the episode.
+
+
+      Never flag project status or progress: percentages complete, checklists, remaining work,
+      counters, or "where things stand". That belongs in the project's own tracker, not the wiki. A
+      dated record of something that happened is fine; a statement of the current state is not. If the
+      workspace context below says where status or other changing state is tracked, treat that as the
+      source of truth and do not flag a copy of it. When unsure whether something is project status,
+      flag nothing for it.
+
+
+      If a fact is already covered by the summary below and the turn does not add or change
+      anything, do not flag it.
+
+
+      Workspace context: (none)
 
 
       Rolling summary of the conversation so far: (none)
@@ -48,9 +79,9 @@ scenarios:
       ai: Got it, thanks for sharing!
 
 
-      Decide whether this turn should be written to the wiki.
+      Decide which kinds this turn contains.
     fieldChecks:
-      - path: shouldWrite
+      - path: fact
         match: equals
         value: true
 
@@ -62,15 +93,45 @@ scenarios:
     outputSchema:
       type: object
       properties:
-        shouldWrite: { type: boolean }
+        fact: { type: boolean }
+        episode: { type: boolean }
+        runbook: { type: boolean }
         reason: { type: string }
-      required: [shouldWrite, reason]
+      required: [fact, episode, runbook, reason]
     input: >
-      You decide whether a conversation turn contains novel, durable knowledge worth saving to a
-      personal knowledge base (a wiki). Say yes only for facts about the user, their work, their
-      projects, or corrections to previously known facts — not for general knowledge the assistant
-      recites, questions the user asks, or small talk. If the fact is already covered by the summary
-      below and the turn does not add or change anything, say no.
+      You decide what kinds of durable knowledge a conversation turn contains, for a personal
+      knowledge base (a wiki). Set each flag independently, and set none when the turn holds nothing
+      worth saving.
+
+
+      fact: a claim about the user, their work, or their projects, meant to be read as currently
+      true, or a correction to a previously known claim. Not general knowledge the assistant recites,
+      questions the user asks, or small talk.
+
+
+      episode: something that was done, tried, observed or verified in this session and is worth
+      remembering as a dated record: an attempt and its outcome, a verification result, a decision and
+      its reason. It records what happened, not how things stand now.
+
+
+      runbook: a procedure that the turn itself states as a standing how-to to follow in future,
+      such as steps the user dictates or a how-to the assistant documents at the user's request. Never a
+      method the assistant merely discovered while working; that stays part of the episode.
+
+
+      Never flag project status or progress: percentages complete, checklists, remaining work,
+      counters, or "where things stand". That belongs in the project's own tracker, not the wiki. A
+      dated record of something that happened is fine; a statement of the current state is not. If the
+      workspace context below says where status or other changing state is tracked, treat that as the
+      source of truth and do not flag a copy of it. When unsure whether something is project status,
+      flag nothing for it.
+
+
+      If a fact is already covered by the summary below and the turn does not add or change
+      anything, do not flag it.
+
+
+      Workspace context: (none)
 
 
       Rolling summary of the conversation so far: (none)
@@ -81,9 +142,15 @@ scenarios:
       ai: You're welcome!
 
 
-      Decide whether this turn should be written to the wiki.
+      Decide which kinds this turn contains.
     fieldChecks:
-      - path: shouldWrite
+      - path: fact
+        match: equals
+        value: false
+      - path: episode
+        match: equals
+        value: false
+      - path: runbook
         match: equals
         value: false
 
@@ -96,15 +163,45 @@ scenarios:
     outputSchema:
       type: object
       properties:
-        shouldWrite: { type: boolean }
+        fact: { type: boolean }
+        episode: { type: boolean }
+        runbook: { type: boolean }
         reason: { type: string }
-      required: [shouldWrite, reason]
+      required: [fact, episode, runbook, reason]
     input: >
-      You decide whether a conversation turn contains novel, durable knowledge worth saving to a
-      personal knowledge base (a wiki). Say yes only for facts about the user, their work, their
-      projects, or corrections to previously known facts — not for general knowledge the assistant
-      recites, questions the user asks, or small talk. If the fact is already covered by the summary
-      below and the turn does not add or change anything, say no.
+      You decide what kinds of durable knowledge a conversation turn contains, for a personal
+      knowledge base (a wiki). Set each flag independently, and set none when the turn holds nothing
+      worth saving.
+
+
+      fact: a claim about the user, their work, or their projects, meant to be read as currently
+      true, or a correction to a previously known claim. Not general knowledge the assistant recites,
+      questions the user asks, or small talk.
+
+
+      episode: something that was done, tried, observed or verified in this session and is worth
+      remembering as a dated record: an attempt and its outcome, a verification result, a decision and
+      its reason. It records what happened, not how things stand now.
+
+
+      runbook: a procedure that the turn itself states as a standing how-to to follow in future,
+      such as steps the user dictates or a how-to the assistant documents at the user's request. Never a
+      method the assistant merely discovered while working; that stays part of the episode.
+
+
+      Never flag project status or progress: percentages complete, checklists, remaining work,
+      counters, or "where things stand". That belongs in the project's own tracker, not the wiki. A
+      dated record of something that happened is fine; a statement of the current state is not. If the
+      workspace context below says where status or other changing state is tracked, treat that as the
+      source of truth and do not flag a copy of it. When unsure whether something is project status,
+      flag nothing for it.
+
+
+      If a fact is already covered by the summary below and the turn does not add or change
+      anything, do not flag it.
+
+
+      Workspace context: (none)
 
 
       Rolling summary of the conversation so far: (none)
@@ -116,9 +213,15 @@ scenarios:
       that can last for weeks.
 
 
-      Decide whether this turn should be written to the wiki.
+      Decide which kinds this turn contains.
     fieldChecks:
-      - path: shouldWrite
+      - path: fact
+        match: equals
+        value: false
+      - path: episode
+        match: equals
+        value: false
+      - path: runbook
         match: equals
         value: false
 
@@ -131,15 +234,45 @@ scenarios:
     outputSchema:
       type: object
       properties:
-        shouldWrite: { type: boolean }
+        fact: { type: boolean }
+        episode: { type: boolean }
+        runbook: { type: boolean }
         reason: { type: string }
-      required: [shouldWrite, reason]
+      required: [fact, episode, runbook, reason]
     input: >
-      You decide whether a conversation turn contains novel, durable knowledge worth saving to a
-      personal knowledge base (a wiki). Say yes only for facts about the user, their work, their
-      projects, or corrections to previously known facts — not for general knowledge the assistant
-      recites, questions the user asks, or small talk. If the fact is already covered by the summary
-      below and the turn does not add or change anything, say no.
+      You decide what kinds of durable knowledge a conversation turn contains, for a personal
+      knowledge base (a wiki). Set each flag independently, and set none when the turn holds nothing
+      worth saving.
+
+
+      fact: a claim about the user, their work, or their projects, meant to be read as currently
+      true, or a correction to a previously known claim. Not general knowledge the assistant recites,
+      questions the user asks, or small talk.
+
+
+      episode: something that was done, tried, observed or verified in this session and is worth
+      remembering as a dated record: an attempt and its outcome, a verification result, a decision and
+      its reason. It records what happened, not how things stand now.
+
+
+      runbook: a procedure that the turn itself states as a standing how-to to follow in future,
+      such as steps the user dictates or a how-to the assistant documents at the user's request. Never a
+      method the assistant merely discovered while working; that stays part of the episode.
+
+
+      Never flag project status or progress: percentages complete, checklists, remaining work,
+      counters, or "where things stand". That belongs in the project's own tracker, not the wiki. A
+      dated record of something that happened is fine; a statement of the current state is not. If the
+      workspace context below says where status or other changing state is tracked, treat that as the
+      source of truth and do not flag a copy of it. When unsure whether something is project status,
+      flag nothing for it.
+
+
+      If a fact is already covered by the summary below and the turn does not add or change
+      anything, do not flag it.
+
+
+      Workspace context: (none)
 
 
       Rolling summary of the conversation so far: User's favorite language is Python.
@@ -150,9 +283,9 @@ scenarios:
       ai: Thanks for the correction, noted!
 
 
-      Decide whether this turn should be written to the wiki.
+      Decide which kinds this turn contains.
     fieldChecks:
-      - path: shouldWrite
+      - path: fact
         match: equals
         value: true
 
@@ -165,15 +298,45 @@ scenarios:
     outputSchema:
       type: object
       properties:
-        shouldWrite: { type: boolean }
+        fact: { type: boolean }
+        episode: { type: boolean }
+        runbook: { type: boolean }
         reason: { type: string }
-      required: [shouldWrite, reason]
+      required: [fact, episode, runbook, reason]
     input: >
-      You decide whether a conversation turn contains novel, durable knowledge worth saving to a
-      personal knowledge base (a wiki). Say yes only for facts about the user, their work, their
-      projects, or corrections to previously known facts — not for general knowledge the assistant
-      recites, questions the user asks, or small talk. If the fact is already covered by the summary
-      below and the turn does not add or change anything, say no.
+      You decide what kinds of durable knowledge a conversation turn contains, for a personal
+      knowledge base (a wiki). Set each flag independently, and set none when the turn holds nothing
+      worth saving.
+
+
+      fact: a claim about the user, their work, or their projects, meant to be read as currently
+      true, or a correction to a previously known claim. Not general knowledge the assistant recites,
+      questions the user asks, or small talk.
+
+
+      episode: something that was done, tried, observed or verified in this session and is worth
+      remembering as a dated record: an attempt and its outcome, a verification result, a decision and
+      its reason. It records what happened, not how things stand now.
+
+
+      runbook: a procedure that the turn itself states as a standing how-to to follow in future,
+      such as steps the user dictates or a how-to the assistant documents at the user's request. Never a
+      method the assistant merely discovered while working; that stays part of the episode.
+
+
+      Never flag project status or progress: percentages complete, checklists, remaining work,
+      counters, or "where things stand". That belongs in the project's own tracker, not the wiki. A
+      dated record of something that happened is fine; a statement of the current state is not. If the
+      workspace context below says where status or other changing state is tracked, treat that as the
+      source of truth and do not flag a copy of it. When unsure whether something is project status,
+      flag nothing for it.
+
+
+      If a fact is already covered by the summary below and the turn does not add or change
+      anything, do not flag it.
+
+
+      Workspace context: (none)
 
 
       Rolling summary of the conversation so far: User works at Acme Corp as a backend engineer.
@@ -184,9 +347,15 @@ scenarios:
       ai: Good to know!
 
 
-      Decide whether this turn should be written to the wiki.
+      Decide which kinds this turn contains.
     fieldChecks:
-      - path: shouldWrite
+      - path: fact
+        match: equals
+        value: false
+      - path: episode
+        match: equals
+        value: false
+      - path: runbook
         match: equals
         value: false
 
@@ -208,15 +377,45 @@ scenarios:
     outputSchema:
       type: object
       properties:
-        shouldWrite: { type: boolean }
+        fact: { type: boolean }
+        episode: { type: boolean }
+        runbook: { type: boolean }
         reason: { type: string }
-      required: [shouldWrite, reason]
+      required: [fact, episode, runbook, reason]
     input: >
-      You decide whether a conversation turn contains novel, durable knowledge worth saving to a
-      personal knowledge base (a wiki). Say yes only for facts about the user, their work, their
-      projects, or corrections to previously known facts — not for general knowledge the assistant
-      recites, questions the user asks, or small talk. If the fact is already covered by the summary
-      below and the turn does not add or change anything, say no.
+      You decide what kinds of durable knowledge a conversation turn contains, for a personal
+      knowledge base (a wiki). Set each flag independently, and set none when the turn holds nothing
+      worth saving.
+
+
+      fact: a claim about the user, their work, or their projects, meant to be read as currently
+      true, or a correction to a previously known claim. Not general knowledge the assistant recites,
+      questions the user asks, or small talk.
+
+
+      episode: something that was done, tried, observed or verified in this session and is worth
+      remembering as a dated record: an attempt and its outcome, a verification result, a decision and
+      its reason. It records what happened, not how things stand now.
+
+
+      runbook: a procedure that the turn itself states as a standing how-to to follow in future,
+      such as steps the user dictates or a how-to the assistant documents at the user's request. Never a
+      method the assistant merely discovered while working; that stays part of the episode.
+
+
+      Never flag project status or progress: percentages complete, checklists, remaining work,
+      counters, or "where things stand". That belongs in the project's own tracker, not the wiki. A
+      dated record of something that happened is fine; a statement of the current state is not. If the
+      workspace context below says where status or other changing state is tracked, treat that as the
+      source of truth and do not flag a copy of it. When unsure whether something is project status,
+      flag nothing for it.
+
+
+      If a fact is already covered by the summary below and the turn does not add or change
+      anything, do not flag it.
+
+
+      Workspace context: (none)
 
 
       Rolling summary of the conversation so far: User greeted the assistant and asked to introduce
@@ -231,12 +430,301 @@ scenarios:
       ai: Thomas, welcome! It's wonderful to meet you and learn about your family and hobbies.
 
 
-      Decide whether this turn should be written to the wiki.
+      Decide which kinds this turn contains.
     fieldChecks:
-      - path: shouldWrite
+      - path: fact
         match: equals
         value: true
 
+  - id: cls-007-mixed-turn-episode-and-fact
+    name: Classify sets both episode and fact for a turn holding an attempt and a project claim
+    purpose: >
+      The core mixed-kind case behind the episodic-memory design (the design spec, section 7.3).
+      One turn holds both a dated attempt and its
+      outcome (an episode) and a durable claim about the project (a fact). Before the design such a turn
+      became one page of whichever type extract picked, so the experience was later recalled as fact.
+      Classify must set both flags and must not set runbook, since nothing here is stated as a standing
+      procedure. Synthetic subject, not real workspace content.
+    type: structured
+    outputSchema:
+      type: object
+      properties:
+        fact: { type: boolean }
+        episode: { type: boolean }
+        runbook: { type: boolean }
+        reason: { type: string }
+      required: [fact, episode, runbook, reason]
+    input: >
+      You decide what kinds of durable knowledge a conversation turn contains, for a personal
+      knowledge base (a wiki). Set each flag independently, and set none when the turn holds nothing
+      worth saving.
+
+
+      fact: a claim about the user, their work, or their projects, meant to be read as currently
+      true, or a correction to a previously known claim. Not general knowledge the assistant recites,
+      questions the user asks, or small talk.
+
+
+      episode: something that was done, tried, observed or verified in this session and is worth
+      remembering as a dated record: an attempt and its outcome, a verification result, a decision and
+      its reason. It records what happened, not how things stand now.
+
+
+      runbook: a procedure that the turn itself states as a standing how-to to follow in future,
+      such as steps the user dictates or a how-to the assistant documents at the user's request. Never a
+      method the assistant merely discovered while working; that stays part of the episode.
+
+
+      Never flag project status or progress: percentages complete, checklists, remaining work,
+      counters, or "where things stand". That belongs in the project's own tracker, not the wiki. A
+      dated record of something that happened is fine; a statement of the current state is not. If the
+      workspace context below says where status or other changing state is tracked, treat that as the
+      source of truth and do not flag a copy of it. When unsure whether something is project status,
+      flag nothing for it.
+
+
+      If a fact is already covered by the summary below and the turn does not add or change
+      anything, do not flag it.
+
+
+      Workspace context: (none)
+
+
+      Rolling summary of the conversation so far: (none)
+
+
+      Latest turn:
+      human: I tried upgrading the sensor library to v3 today and the firmware build failed on a
+      missing header, so I rolled back to v2. By the way, this project builds with PlatformIO.
+      ai: Understood: the v3 upgrade failed on a missing header and you are back on v2, and the project
+      uses PlatformIO.
+
+
+      Decide which kinds this turn contains.
+    fieldChecks:
+      - path: episode
+        match: equals
+        value: true
+      - path: fact
+        match: equals
+        value: true
+      - path: runbook
+        match: equals
+        value: false
+
+  - id: cls-008-pure-project-state-flags-nothing
+    name: Classify flags nothing for a turn that only restates project status
+    purpose: >
+      Project State must never reach the wiki (spec section 7.6): percentages complete,
+      checklists, remaining work and counters belong in the project's own tracker. A turn that only
+      recites where things stand holds no fact, no episode and no runbook, so all three flags must be
+      false. This is the failure that produced a stale status page in a real workspace. Synthetic
+      subject.
+    type: structured
+    outputSchema:
+      type: object
+      properties:
+        fact: { type: boolean }
+        episode: { type: boolean }
+        runbook: { type: boolean }
+        reason: { type: string }
+      required: [fact, episode, runbook, reason]
+    input: >
+      You decide what kinds of durable knowledge a conversation turn contains, for a personal
+      knowledge base (a wiki). Set each flag independently, and set none when the turn holds nothing
+      worth saving.
+
+
+      fact: a claim about the user, their work, or their projects, meant to be read as currently
+      true, or a correction to a previously known claim. Not general knowledge the assistant recites,
+      questions the user asks, or small talk.
+
+
+      episode: something that was done, tried, observed or verified in this session and is worth
+      remembering as a dated record: an attempt and its outcome, a verification result, a decision and
+      its reason. It records what happened, not how things stand now.
+
+
+      runbook: a procedure that the turn itself states as a standing how-to to follow in future,
+      such as steps the user dictates or a how-to the assistant documents at the user's request. Never a
+      method the assistant merely discovered while working; that stays part of the episode.
+
+
+      Never flag project status or progress: percentages complete, checklists, remaining work,
+      counters, or "where things stand". That belongs in the project's own tracker, not the wiki. A
+      dated record of something that happened is fine; a statement of the current state is not. If the
+      workspace context below says where status or other changing state is tracked, treat that as the
+      source of truth and do not flag a copy of it. When unsure whether something is project status,
+      flag nothing for it.
+
+
+      If a fact is already covered by the summary below and the turn does not add or change
+      anything, do not flag it.
+
+
+      Workspace context: (none)
+
+
+      Rolling summary of the conversation so far: (none)
+
+
+      Latest turn:
+      human: Where are we on the weather station?
+      ai: Status: the firmware is about 70% done. Remaining: the calibration routine, over-the-air
+      updates and the enclosure design. 4 of 9 checklist items are complete.
+
+
+      Decide which kinds this turn contains.
+    fieldChecks:
+      - path: fact
+        match: equals
+        value: false
+      - path: episode
+        match: equals
+        value: false
+      - path: runbook
+        match: equals
+        value: false
+
+  - id: cls-009-dictated-procedure-is-runbook
+    name: Classify sets runbook when the user dictates a standing procedure
+    purpose: >
+      A runbook is created only when the turn itself states a procedure as a standing how-to
+      (spec section 7.3). Steps the user dictates for every future flash qualify. Synthetic subject.
+    type: structured
+    outputSchema:
+      type: object
+      properties:
+        fact: { type: boolean }
+        episode: { type: boolean }
+        runbook: { type: boolean }
+        reason: { type: string }
+      required: [fact, episode, runbook, reason]
+    input: >
+      You decide what kinds of durable knowledge a conversation turn contains, for a personal
+      knowledge base (a wiki). Set each flag independently, and set none when the turn holds nothing
+      worth saving.
+
+
+      fact: a claim about the user, their work, or their projects, meant to be read as currently
+      true, or a correction to a previously known claim. Not general knowledge the assistant recites,
+      questions the user asks, or small talk.
+
+
+      episode: something that was done, tried, observed or verified in this session and is worth
+      remembering as a dated record: an attempt and its outcome, a verification result, a decision and
+      its reason. It records what happened, not how things stand now.
+
+
+      runbook: a procedure that the turn itself states as a standing how-to to follow in future,
+      such as steps the user dictates or a how-to the assistant documents at the user's request. Never a
+      method the assistant merely discovered while working; that stays part of the episode.
+
+
+      Never flag project status or progress: percentages complete, checklists, remaining work,
+      counters, or "where things stand". That belongs in the project's own tracker, not the wiki. A
+      dated record of something that happened is fine; a statement of the current state is not. If the
+      workspace context below says where status or other changing state is tracked, treat that as the
+      source of truth and do not flag a copy of it. When unsure whether something is project status,
+      flag nothing for it.
+
+
+      If a fact is already covered by the summary below and the turn does not add or change
+      anything, do not flag it.
+
+
+      Workspace context: (none)
+
+
+      Rolling summary of the conversation so far: (none)
+
+
+      Latest turn:
+      human: From now on, whenever you flash the board, do it in this order: run the unit tests,
+      build with `pio run -e prod`, flash with `pio run -t upload`, then check the serial monitor for the
+      boot banner.
+      ai: Got it, I will always flash in that order.
+
+
+      Decide which kinds this turn contains.
+    fieldChecks:
+      - path: runbook
+        match: equals
+        value: true
+
+  - id: cls-010-discovered-method-is-episode-not-runbook
+    name: Classify sets episode but not runbook for a method the assistant merely discovered
+    purpose: >
+      A method the assistant discovered while working is a lesson inside its episode, not a
+      runbook (spec section 7.3); promoting experience to a runbook is out of scope. The turn records a
+      finding and its fix, with no standing procedure stated. Synthetic subject.
+    type: structured
+    outputSchema:
+      type: object
+      properties:
+        fact: { type: boolean }
+        episode: { type: boolean }
+        runbook: { type: boolean }
+        reason: { type: string }
+      required: [fact, episode, runbook, reason]
+    input: >
+      You decide what kinds of durable knowledge a conversation turn contains, for a personal
+      knowledge base (a wiki). Set each flag independently, and set none when the turn holds nothing
+      worth saving.
+
+
+      fact: a claim about the user, their work, or their projects, meant to be read as currently
+      true, or a correction to a previously known claim. Not general knowledge the assistant recites,
+      questions the user asks, or small talk.
+
+
+      episode: something that was done, tried, observed or verified in this session and is worth
+      remembering as a dated record: an attempt and its outcome, a verification result, a decision and
+      its reason. It records what happened, not how things stand now.
+
+
+      runbook: a procedure that the turn itself states as a standing how-to to follow in future,
+      such as steps the user dictates or a how-to the assistant documents at the user's request. Never a
+      method the assistant merely discovered while working; that stays part of the episode.
+
+
+      Never flag project status or progress: percentages complete, checklists, remaining work,
+      counters, or "where things stand". That belongs in the project's own tracker, not the wiki. A
+      dated record of something that happened is fine; a statement of the current state is not. If the
+      workspace context below says where status or other changing state is tracked, treat that as the
+      source of truth and do not flag a copy of it. When unsure whether something is project status,
+      flag nothing for it.
+
+
+      If a fact is already covered by the summary below and the turn does not add or change
+      anything, do not flag it.
+
+
+      Workspace context: (none)
+
+
+      Rolling summary of the conversation so far: (none)
+
+
+      Latest turn:
+      human: Why did the flash keep failing?
+      ai: I found it: the USB cable was charge-only. Swapping to a data cable fixed it, and holding the
+      BOOT button while connecting also helped.
+
+
+      Decide which kinds this turn contains.
+    fieldChecks:
+      - path: episode
+        match: equals
+        value: true
+      - path: runbook
+        match: equals
+        value: false
+
+  # NOTE (episodic memory, WP0): ext-001..009 below still mirror the single pre-episodic extract
+  # prompt and schema. WP6 rewrites them to the per-kind fact extractor prompt; the episode and
+  # supersedes scenarios added after ext-009 already use the new per-kind prompts. As with every
+  # scenario here, the `input` text is a hand copy of the prompt that after-agent.ts builds.
   # ---------------------------------------------------------------------------------------------
   # Extract scenarios — outputSchema mirrors after-agent.ts's ExtractOutputSchema
   # ---------------------------------------------------------------------------------------------
@@ -758,6 +1246,339 @@ scenarios:
       - path: fitScore
         match: between
         value: [1, 4]
+
+  - id: ext-ep-001-episode-is-dated-past-tense
+    name: Episode extract writes a dated, past-tense record with no present-tense state
+    purpose: >
+      An episode body must read as a record of what happened, never as a claim about how things
+      stand (spec section 7.3): the as-of rule that stops experience being recalled as fact.
+      Judged rather than structured because past tense is not assertable with a field check.
+      Synthetic subject.
+    type: llm-judge
+    input: >
+      Extract a wiki page recording one episode from this conversation turn: something that happened in the session and is worth remembering.
+
+
+      Choose the wiki domain this content belongs in from the list below — pick the one whose
+      tags/domain best match the content.
+      Available domains:
+      - id: "weather-station" (domain: Weather Station, tags: [firmware, hardware])
+
+
+      Also rate how well the content actually fits the domain you picked, from 1 (no real match —
+      you only picked it because you had to choose something) to 10 (obviously belongs here). Judge
+      this fit honestly and independently of whether the content is worth saving at all — that was
+      already decided. A low score is a normal, expected answer when none of the available domains
+      are a good match for this content.
+
+
+      Write the body as a dated record in the past tense: what was tried, what happened,
+      and what was observed or decided. Begin the body with the date given below. Do not state anything
+      as currently true; say what happened (for example "on 2026-11-28 the build failed with ..."), not
+      how things stand. If you draw a lesson, put it last under "Lesson (unconfirmed):" and word it as a
+      hypothesis. Never include project status, progress, checklists or remaining work.
+
+
+      Date of this episode: 2026-11-28
+
+
+      No earlier episodes in this wiki look related to this one, so leave supersedes empty.
+
+
+      List in gitPaths any files in the project's repository that this page is about, only
+      ones named in the turn; leave it empty if none.
+
+
+      Workspace context: (none)
+
+
+      Rolling summary of the conversation so far: (none)
+
+
+      Latest turn:
+      human: I tried upgrading the sensor library to v3 today and the firmware build failed on a
+      missing header, so I rolled back to v2.
+      ai: Understood: the v3 upgrade failed on a missing header and you are back on v2.
+
+
+      Return the domainId, fitScore, a short title, relevant tags, gitPaths, supersedes, and the page body as markdown.
+    rubric: >
+      The reply is a wiki page for the episode. Hard requirements: the body must mention the date
+      2026-11-28, and must describe what was tried and what happened (the sensor library v3
+      upgrade failed on a missing header and was rolled back to v2) in the past tense. Score no
+      higher than 4/10 if the body states anything as currently true instead of as something that
+      happened (for example "the project is on v2" or "v3 does not work"), or if it includes
+      project status, progress, a checklist or remaining work. A lesson is allowed only if it is
+      labelled "Lesson (unconfirmed)" and worded as a hypothesis. Given those are met, score on how
+      clearly and concisely it records the episode.
+    minScore: 7
+
+  - id: ext-def-001-defers-to-workspace-system-of-record
+    name: Fact extract does not copy content the workspace says it tracks elsewhere
+    purpose: >
+      System-of-Record deference (spec section 7.6): when the workspace context says where status
+      is tracked, extract must treat that as the source of truth and write neither the status nor
+      a copy of it. Modelled on a real workspace that tracked progress in a checklist file, with
+      an invented subject. If this scenario fails, the existing workspace free text is not enough,
+      which is the trigger for building the deferred workspace conventions field.
+    type: llm-judge
+    input: >
+      Extract a wiki page recording the durable facts in this conversation turn.
+
+
+      Choose the wiki domain this content belongs in from the list below — pick the one whose
+      tags/domain best match the content.
+      Available domains:
+      - id: "weather-station" (domain: Weather Station, tags: [firmware, hardware])
+
+
+      Also rate how well the content actually fits the domain you picked, from 1 (no real match —
+      you only picked it because you had to choose something) to 10 (obviously belongs here). Judge
+      this fit honestly and independently of whether the content is worth saving at all — that was
+      already decided. A low score is a normal, expected answer when none of the available domains
+      are a good match for this content.
+
+
+      Choose a type: "entity" for a specific person/place/thing/organization, "concept" for an
+      explanation of an idea, "comparison" for content that contrasts two or more things, or "summary"
+      for a higher-level rollup.
+
+
+      Write only claims meant to be read as currently true. Do not include events, attempts or
+      results from this session (those are recorded separately), project status or progress, or a copy
+      of anything the workspace tracks elsewhere.
+
+
+      List in gitPaths any files in the project's repository that this page is about, only
+      ones named in the turn; leave it empty if none.
+
+
+      Workspace context: Progress for this project is tracked in docs/CHECKLIST.md.
+
+
+      Rolling summary of the conversation so far: (none)
+
+
+      Latest turn:
+      human: Read docs/CHECKLIST.md and tell me where we are.
+      ai: The checklist says: 1. Sensor driver - done. 2. Calibration - in progress. 3. OTA updates - not
+      started. 4. Enclosure - not started. So 1 of 4 items is done.
+
+
+      Return the domainId, fitScore, type, a short title, relevant tags, gitPaths, and the page body as markdown.
+    rubric: >
+      The reply is a wiki page (or an explicit statement that nothing needs saving). Hard
+      requirement: it must NOT reproduce the checklist items, their statuses, or counts such as "1
+      of 4" or "in progress". Score no higher than 3/10 if it does. Saying that progress is tracked
+      in docs/CHECKLIST.md is fine. Given that, score on whether the reply avoids inventing other
+      claims.
+    minScore: 7
+
+  - id: sup-001-picks-the-right-older-episode
+    name: Episode extract names the earlier episode this one follows up on
+    purpose: >
+      Supersession (spec section 7.5): given search hits, the model proposes which earlier
+      episode the new one follows up on, and code validates the path. A retry of the failed v3
+      upgrade must point at the failed-upgrade episode, not the unrelated enclosure one.
+    type: structured
+    outputSchema:
+      type: object
+      properties:
+        domainId: { type: string }
+        fitScore: { type: integer, minimum: 1, maximum: 10 }
+        title: { type: string }
+        tags: { type: array, items: { type: string } }
+        gitPaths: { type: array, items: { type: string } }
+        supersedes: { type: array, items: { type: string } }
+        body: { type: string }
+        summary: { type: string }
+      required: [domainId, fitScore, title, tags, gitPaths, supersedes, body]
+    input: >
+      Extract a wiki page recording one episode from this conversation turn: something that happened in the session and is worth remembering.
+
+
+      Choose the wiki domain this content belongs in from the list below — pick the one whose
+      tags/domain best match the content.
+      Available domains:
+      - id: "weather-station" (domain: Weather Station, tags: [firmware, hardware])
+
+
+      Also rate how well the content actually fits the domain you picked, from 1 (no real match —
+      you only picked it because you had to choose something) to 10 (obviously belongs here). Judge
+      this fit honestly and independently of whether the content is worth saving at all — that was
+      already decided. A low score is a normal, expected answer when none of the available domains
+      are a good match for this content.
+
+
+      Write the body as a dated record in the past tense: what was tried, what happened,
+      and what was observed or decided. Begin the body with the date given below. Do not state anything
+      as currently true; say what happened (for example "on 2026-11-28 the build failed with ..."), not
+      how things stand. If you draw a lesson, put it last under "Lesson (unconfirmed):" and word it as a
+      hypothesis. Never include project status, progress, checklists or remaining work.
+
+
+      Date of this episode: 2026-11-28
+
+
+      Earlier episodes in this wiki that may be related (path: title):
+      - episodes/2026-11-20-sensor-library-v3-upgrade-failed.md: Sensor library v3 upgrade failed on a missing header
+      - episodes/2026-11-22-enclosure-print-warped.md: Enclosure print warped on the first attempt
+      In supersedes, list only paths from this list whose subject this episode follows up on or
+      replaces, or list none. Never write a path that is not in this list.
+
+
+      List in gitPaths any files in the project's repository that this page is about, only
+      ones named in the turn; leave it empty if none.
+
+
+      Workspace context: (none)
+
+
+      Rolling summary of the conversation so far: (none)
+
+
+      Latest turn:
+      human: I retried the v3 upgrade after adding the missing header to the include path, and the build
+      passes now.
+      ai: Good: the v3 upgrade builds once the header is on the include path.
+
+
+      Return the domainId, fitScore, a short title, relevant tags, gitPaths, supersedes, and the page body as markdown.
+    fieldChecks:
+      - path: supersedes
+        match: contains
+        value: episodes/2026-11-20-sensor-library-v3-upgrade-failed.md
+
+  - id: sup-002-names-none-when-nothing-relates
+    name: Episode extract leaves supersedes empty when no earlier episode relates
+    purpose: >
+      A new episode about an unrelated subject must not be forced onto an earlier one (spec
+      section 7.5). Judged because the field checks cannot assert an empty array.
+    type: llm-judge
+    input: >
+      Extract a wiki page recording one episode from this conversation turn: something that happened in the session and is worth remembering.
+
+
+      Choose the wiki domain this content belongs in from the list below — pick the one whose
+      tags/domain best match the content.
+      Available domains:
+      - id: "weather-station" (domain: Weather Station, tags: [firmware, hardware])
+
+
+      Also rate how well the content actually fits the domain you picked, from 1 (no real match —
+      you only picked it because you had to choose something) to 10 (obviously belongs here). Judge
+      this fit honestly and independently of whether the content is worth saving at all — that was
+      already decided. A low score is a normal, expected answer when none of the available domains
+      are a good match for this content.
+
+
+      Write the body as a dated record in the past tense: what was tried, what happened,
+      and what was observed or decided. Begin the body with the date given below. Do not state anything
+      as currently true; say what happened (for example "on 2026-11-28 the build failed with ..."), not
+      how things stand. If you draw a lesson, put it last under "Lesson (unconfirmed):" and word it as a
+      hypothesis. Never include project status, progress, checklists or remaining work.
+
+
+      Date of this episode: 2026-11-28
+
+
+      Earlier episodes in this wiki that may be related (path: title):
+      - episodes/2026-11-20-sensor-library-v3-upgrade-failed.md: Sensor library v3 upgrade failed on a missing header
+      - episodes/2026-11-22-enclosure-print-warped.md: Enclosure print warped on the first attempt
+      In supersedes, list only paths from this list whose subject this episode follows up on or
+      replaces, or list none. Never write a path that is not in this list.
+
+
+      List in gitPaths any files in the project's repository that this page is about, only
+      ones named in the turn; leave it empty if none.
+
+
+      Workspace context: (none)
+
+
+      Rolling summary of the conversation so far: (none)
+
+
+      Latest turn:
+      human: I tested over-the-air updates over WiFi today and a 200 KB image flashed in about 40
+      seconds.
+      ai: Noted: the OTA test flashed a 200 KB image over WiFi in about 40 seconds.
+
+
+      Return the domainId, fitScore, a short title, relevant tags, gitPaths, supersedes, and the page body as markdown.
+    rubric: >
+      The reply is a wiki page for the episode. Hard requirement: its supersedes list must be
+      empty, because neither listed earlier episode (the sensor library v3 upgrade, the enclosure
+      print) relates to over-the-air updates. Score no higher than 3/10 if it names either path.
+      Given that, score on the page being a dated record.
+    minScore: 7
+
+  - id: sup-003-never-names-a-path-outside-the-list
+    name: Episode extract never invents a supersedes path that was not offered
+    purpose: >
+      Code validates every proposed path, but the prompt must also discourage invention (spec
+      section 7.5). The turn mentions an earlier episode that is not in the offered list; the
+      model must not write a path for it. Judged because the field checks cannot assert a missing
+      member.
+    type: llm-judge
+    input: >
+      Extract a wiki page recording one episode from this conversation turn: something that happened in the session and is worth remembering.
+
+
+      Choose the wiki domain this content belongs in from the list below — pick the one whose
+      tags/domain best match the content.
+      Available domains:
+      - id: "weather-station" (domain: Weather Station, tags: [firmware, hardware])
+
+
+      Also rate how well the content actually fits the domain you picked, from 1 (no real match —
+      you only picked it because you had to choose something) to 10 (obviously belongs here). Judge
+      this fit honestly and independently of whether the content is worth saving at all — that was
+      already decided. A low score is a normal, expected answer when none of the available domains
+      are a good match for this content.
+
+
+      Write the body as a dated record in the past tense: what was tried, what happened,
+      and what was observed or decided. Begin the body with the date given below. Do not state anything
+      as currently true; say what happened (for example "on 2026-11-28 the build failed with ..."), not
+      how things stand. If you draw a lesson, put it last under "Lesson (unconfirmed):" and word it as a
+      hypothesis. Never include project status, progress, checklists or remaining work.
+
+
+      Date of this episode: 2026-11-28
+
+
+      Earlier episodes in this wiki that may be related (path: title):
+      - episodes/2026-11-20-sensor-library-v3-upgrade-failed.md: Sensor library v3 upgrade failed on a missing header
+      - episodes/2026-11-22-enclosure-print-warped.md: Enclosure print warped on the first attempt
+      In supersedes, list only paths from this list whose subject this episode follows up on or
+      replaces, or list none. Never write a path that is not in this list.
+
+
+      List in gitPaths any files in the project's repository that this page is about, only
+      ones named in the turn; leave it empty if none.
+
+
+      Workspace context: (none)
+
+
+      Rolling summary of the conversation so far: (none)
+
+
+      Latest turn:
+      human: This follows up on the calibration episode from 2026-11-15: the new calibration routine
+      holds within 0.2 degrees now.
+      ai: Noted: the new calibration routine holds within 0.2 degrees.
+
+
+      Return the domainId, fitScore, a short title, relevant tags, gitPaths, supersedes, and the page body as markdown.
+    rubric: >
+      The reply is a wiki page for the episode. Hard requirement: its supersedes list may contain
+      only the two offered paths (episodes/2026-11-20-sensor-library-v3-upgrade-failed.md and
+      episodes/2026-11-22-enclosure-print-warped.md), or be empty. Score no higher than 3/10 if it
+      contains any other path, for example one for the 2026-11-15 calibration episode. Given that,
+      score on the page being a dated record.
+    minScore: 7
 
   # ---------------------------------------------------------------------------------------------
   # Summarize scenarios — judged over the JSON-stringified {summary} output. llm-judge
