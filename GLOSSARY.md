@@ -721,3 +721,11 @@ Exposing the app's own usage numbers to an external time-series system, rather t
 **Telemetry Endpoint**:
 The `GET /metrics` route, in Prometheus text format, that lets a Prometheus server scrape cumulative counters — token and cost totals per provider and model, and call and failure totals per tool — so usage can be graphed over time. Off by default (`telemetry.enabled`) because it exposes provider/model names and spend and the API has no auth. Every counter is derived at scrape time from stored data, never incremented as usage happens (ADR-0077). Unrelated to System Widget **Metrics**, which are dashboard computations served from `/api/v1/metrics`; the two read overlapping data but share no code.
 _Avoid_: Metrics endpoint, Prometheus metrics (ambiguous with Metric), monitoring
+
+**Harness Docs Search Outcome**:
+The result class of one `search_harness_docs` call: **results** (at least one page returned), **zero-result** (the query matched nothing — a gap in the corpus or in how the agent phrased it), or **error** (the lookup itself failed). An error is never a zero-result, and is excluded from the Zero-Result Rate.
+_Avoid_: Miss, failed query (ambiguous between zero-result and error)
+
+**Zero-Result Rate**:
+Zero-result calls as a percentage of all non-error `search_harness_docs` calls. A proxy for "the agent asked something the harness docs don't cover" — it says nothing about whether returned pages were relevant.
+_Avoid_: Miss rate, failure rate (that term belongs to Tool Failure Rate, which counts errors)
