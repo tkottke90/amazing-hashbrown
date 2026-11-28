@@ -172,6 +172,36 @@ _Avoid_: Review queue, triage task, staging item
 The `identified` AfterAgent outcome's own record of what actually happened to the knowledge it found: `written` (landed in the Write Band) or `review` (handed to a Placement Review Task). Distinct from the outcome itself — `identified` always means "worth saving," Disposition says where it ended up.
 _Avoid_: Result, status, action
 
+# Wiki Memory Kinds
+
+What kind of thing a piece of remembered knowledge is, independent of which wiki domain it lands in. Telling the kinds apart is what keeps the agent's recalled experience from being read back as standing documentation.
+
+## Language
+
+**Episode**:
+A record, always written as of a moment ("On 11-28 the live gate verified 4/4 hosts"), of something the agent observed, did, or verified in a session — an event, an outcome, or a status as it stood then. Never becomes false, only less relevant as its subject changes; the test is that it cannot be restated as a present-tense claim without losing the event.
+_Avoid_: Experience note, session note, log entry, memory
+
+**Fact**:
+A claim about a subject meant to be read as currently true until contradicted. Can go stale when its subject changes, however stable or volatile that subject is.
+_Avoid_: Knowledge (too broad), note
+
+**Runbook**:
+A stored, reusable how-to: ordered steps to operate or accomplish something. Created deliberately by a person or a later promotion step — never straight from a single Episode.
+_Avoid_: Procedure, guide, how-to, instructions
+
+**Lesson**:
+A conclusion the agent drew from an Episode ("when X happens, do Y"). Stays inside its Episode as unconfirmed; it is not a Runbook.
+_Avoid_: Takeaway, learning
+
+**Project State**:
+The mutable record of where a piece of work currently stands — status, checklists, remaining work, counters. Owned by a System of Record and never stored in the wiki; an Episode may record what it was as of a moment, but never present it as current.
+_Avoid_: Progress, project status
+
+**System of Record**:
+Whatever a workspace designates as the owner of a piece of content — a tracker, a repo file, a checklist. Defined per workspace by its own convention, never hard-coded by the harness. The wiki does not mirror it.
+_Avoid_: Source of truth (that's what a wiki's raw sources are)
+
 # Wiki References in Chat
 
 How a user explicitly carries an existing wiki page's content into a chat turn, instead of relying on the agent to infer it should search or read the wiki.
