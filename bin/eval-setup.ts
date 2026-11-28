@@ -16,6 +16,12 @@ import { webFetchTool } from '../api/src/agents/tools/web-fetch.tool.js';
 import { makeGetToolKeyTool } from '../api/src/agents/tools/get-tool-key.tool.js';
 import { searchSkillsTool } from '../api/src/agents/tools/search-skills.tool.js';
 import { useSkillTool } from '../api/src/agents/tools/use-skill.tool.js';
+import { searchHarnessDocsTool } from '../api/src/agents/tools/search-harness-docs.tool.js';
+import { rlmQueryTool } from '../api/src/agents/tools/rlm-query.tool.js';
+import { searchThreadsTool } from '../api/src/agents/tools/search-threads.tool.js';
+import { makeUpdateWidgetContentTool } from '../api/src/agents/tools/update-widget-content.tool.js';
+import { makeHandOffTaskTool } from '../api/src/agents/tools/hand-off-task.tool.js';
+import { makeBlockOnUserActionTool } from '../api/src/agents/tools/block-on-user-action.tool.js';
 import { makeSearchMcpToolsTool } from '../api/src/agents/tools/search-mcp-tools.tool.js';
 import { makeUseMcpToolsTool } from '../api/src/agents/tools/use-mcp-tools.tool.js';
 import { makeCreateWorkspaceTool } from '../api/src/agents/tools/create-workspace.tool.js';
@@ -121,6 +127,29 @@ export const evalTools = [
   // runner only inspects response.tool_calls, so the global-singleton
   // instance is enough for suites/tool-calling.yaml's use_skill scenarios.
   useSkillTool,
+  // Part of STATIC_CHAT_TOOLS in production but missing here until issue #454:
+  // suites/tool-calling.yaml's tools-006/tools-007 asked the model to call (or
+  // not call) a tool it was never offered, so three of four models fell back
+  // to search_mcp_tools/search_conversation/wiki_locate and the "no call"
+  // scenario passed vacuously. Same "flat superset, never executed" reasoning
+  // as searchSkillsTool above.
+  searchHarnessDocsTool,
+  // The remaining STATIC_CHAT_TOOLS entries that were missing (issue #454
+  // catalog audit; api/src/agents/eval-catalog-parity.test.ts now guards
+  // this). suites/rlm.yaml references rlm_query; search_threads and
+  // update_dashboard_widget_content are unreferenced today but are offered in
+  // production chat, so a model choosing between tools should see them too.
+  rlmQueryTool,
+  searchThreadsTool,
+  makeUpdateWidgetContentTool(),
+  // Task-run-only in production (buildTaskAgent in chat-agent.ts), closed over
+  // the running task's id — 'eval-task' is a placeholder, same as
+  // makeUpdatePlanTool below. suites/task-hand-off.yaml references both;
+  // before issue #454 they were never offered, so its scenarios could only
+  // pass vacuously. disable_recurrence (buildTaskRecurrenceTools, bound only
+  // for cron_repeat tasks) is deliberately left out: no suite references it.
+  makeHandOffTaskTool('eval-task'),
+  makeBlockOnUserActionTool('eval-task'),
   // Also part of STATIC_CHAT_TOOLS in production but never bound here
   // before issue #276's tool-catalog cross-reference found the gap — no
   // suite could offer either as an option. Safe to include unconditionally,

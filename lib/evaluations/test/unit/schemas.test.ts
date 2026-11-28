@@ -444,6 +444,48 @@ describe('ToolSequenceScenarioSchema', () => {
     });
   });
 
+  it('accepts a bare array as a seeded tool result, matching tools like search_skills [unit]', () => {
+    const result = ToolSequenceScenarioSchema.parse({
+      id: 'x',
+      name: 'x',
+      purpose: 'x',
+      type: 'tool-sequence',
+      turns: [{ user: 'x' }, { tool: 'search_skills', result: [{ name: 'ingest-document' }] }],
+      tool: 'use_skill',
+    });
+    assert.deepEqual(result.turns[1], {
+      tool: 'search_skills',
+      args: {},
+      result: [{ name: 'ingest-document' }],
+    });
+  });
+
+  it('accepts a string or null as a seeded tool result [unit]', () => {
+    for (const seeded of ['ok', null]) {
+      const parsed = ToolSequenceScenarioSchema.safeParse({
+        id: 'x',
+        name: 'x',
+        purpose: 'x',
+        type: 'tool-sequence',
+        turns: [{ user: 'x' }, { tool: 'tool_a', result: seeded }],
+        tool: 'tool_b',
+      });
+      assert.equal(parsed.success, true, `result ${JSON.stringify(seeded)} should be accepted`);
+    }
+  });
+
+  it('still requires a seeded tool result to be present [unit]', () => {
+    const parsed = ToolSequenceScenarioSchema.safeParse({
+      id: 'x',
+      name: 'x',
+      purpose: 'x',
+      type: 'tool-sequence',
+      turns: [{ user: 'x' }, { tool: 'tool_a' }],
+      tool: 'tool_b',
+    });
+    assert.equal(parsed.success, false);
+  });
+
   it('accepts explicit tool-turn args and multiple chained turns [unit]', () => {
     const result = ToolSequenceScenarioSchema.parse({
       id: 'x',

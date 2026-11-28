@@ -65,3 +65,15 @@ Touch points: `lib/evaluations/src/runner.ts` (tool-call and tool-sequence branc
 - Changing the scenarios' prompts or adding new scenarios.
 - Changing how other suites handle unregistered calls beyond the shared runner behaviour in D2.
 - Renumbering scenario ids.
+
+## Implementation notes
+
+Findings from implementing against the code; these refine the decisions above.
+
+- **D2 rules 2 and 3 already held.** A hallucinated tool name is never the scenario's expected `tool`, so the runner already fails the scenario when the expected call is missing, and already passes with `unregisteredToolCalls` recorded when a bogus call accompanies the right one. No pass/fail logic changed; regression tests now lock both behaviours in.
+- **D2 rule 1 is enforced at run time, not load time.** The loader has no access to the tool catalog, so `executeScenario` (tool-call and tool-sequence branches) throws before the model call; the runner reports it as a failed scenario naming the missing tool. Expected tools include `steps[].assert.tool`. The catalog is `config.tools` ∪ tools bound for the call ∪ the scenario's own `gatedMcpTools` (an admin-disabled MCP tool, as in `mtd-004`, exists but is unbound). Names starting with `__` are exempt (`loop-guard.yaml` uses `__never_called__`). Negated tools are validated too, so `!x` cannot pass vacuously.
+- **Registering the real tools was required.** Rule 1 would otherwise fail `rlm.yaml` (`rlm_query`) and `task-hand-off.yaml` (`hand_off_task`, `block_on_user_action`). `evalTools` now also offers `search_harness_docs`, `search_threads` and `update_dashboard_widget_content`. `disable_recurrence` is left out (no suite references it). All 46 bundled suites were checked against the new rule with zero offenders.
+- **Catalog parity test** lives at `api/src/agents/eval-catalog-parity.test.ts` (the `api` mocha config picks it up; `bin/` has no test runner). It covers `STATIC_CHAT_TOOLS` and `WAKEUP_TOOLS` and rejects duplicate names.
+- **No CLI category-count change.** The `⚠` category line in `bin/eval.ts` is intentionally a warning count across passing and failing scenarios (see the `unregisteredToolCalls` schema comment), so it was left as is.
+- **D3:** the seeded payload became `ZHJhZ29u` and the `equals` check was kept.
+- **D4:** `ToolTurnSchema.result` is now `z.json()`. `trace-scenario-source.ts` stops wrapping non-object results in `{ value }` (args are still wrapped). `userTurn`'s `mocks` stay object-only; out of scope.

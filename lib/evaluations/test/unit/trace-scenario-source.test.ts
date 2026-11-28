@@ -157,7 +157,7 @@ describe('buildScenarioSource', () => {
     const toolTurn = result.turns[1] as ScenarioToolTurnSeed;
     assert.equal(toolTurn.tool, 'shell_exec');
     assert.deepEqual(toolTurn.args, { command: 'ls' });
-    assert.deepEqual(toolTurn.result, { value: 'file1\nfile2' });
+    assert.deepEqual(toolTurn.result, 'file1\nfile2');
     assert.equal(result.incomplete, true);
     assert.match(result.incompleteReason ?? '', /no matching thread message/);
   });
@@ -185,7 +185,7 @@ describe('buildScenarioSource', () => {
     const result = buildScenarioSource(trace, messages);
 
     const toolTurn = result.turns[1] as ScenarioToolTurnSeed;
-    assert.deepEqual(toolTurn.result, { value: 'fetch timed out after 10s' });
+    assert.deepEqual(toolTurn.result, 'fetch timed out after 10s');
     assert.equal(result.incomplete, true);
     assert.match(result.incompleteReason ?? '', /errored/);
   });

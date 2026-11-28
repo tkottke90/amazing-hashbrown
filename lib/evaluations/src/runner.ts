@@ -21,7 +21,7 @@ import {
   detectMalformedToolCall,
   detectProseQuestion,
 } from './malformed-tool-call.js';
-import { detectUnregisteredToolCalls } from './unregistered-tool-call.js';
+import { detectUnregisteredToolCalls, findUnknownExpectedTools } from './unregistered-tool-call.js';
 import { runHumanSkipped, runHumanPending, runHumanInteractive } from './executors/human.js';
 import type {
   EvalRun,
@@ -752,6 +752,38 @@ function toolName(t: BindToolsInput): string {
   return typeof t === 'object' && t !== null && 'name' in t ? (t as { name: string }).name : '';
 }
 
+// Throws when a tool-call/tool-sequence scenario references a tool that is in
+// neither the full harness catalog nor the tools bound for this call (the
+// union covers gatedMcpTools-only tools — see the unregisteredToolCalls
+// comment in executeScenario). A suite misconfiguration, not a model result;
+// issue #454.
+//
+// gatedMcpTools-declared names count as known even when the tool ends up
+// unbound (an admin-disabled one, as in mcp-tool-discovery.yaml mtd-004): the
+// scenario itself declares that tool exists, and "it must NOT be called" is
+// exactly what such a scenario tests.
+function assertExpectedToolsExist(
+  scenarioId: string,
+  expectedToolNames: string[],
+  config: RunConfig,
+  toolsForCall: BindToolsInput[],
+  declaredMcpToolIds: string[] = [],
+): void {
+  const unknown = findUnknownExpectedTools(expectedToolNames, [
+    ...new Set([
+      ...(config.tools ?? []).map(toolName),
+      ...toolsForCall.map(toolName),
+      ...declaredMcpToolIds.map(toBoundName),
+    ]),
+  ]);
+  if (unknown.length > 0) {
+    throw new Error(
+      `scenario "${scenarioId}" expects tool(s) never offered to the model: ${unknown.join(', ')}. ` +
+        'Register them in the harness tool catalog (bin/eval-setup.ts evalTools) or fix the scenario.',
+    );
+  }
+}
+
 // Resolves the #tool-name ids (issue #172) a scenario is requesting, for
 // either shape a scenario can take:
 //
@@ -1091,6 +1123,13 @@ export async function executeScenario(
           );
         }
       }
+      assertExpectedToolsExist(
+        s.id,
+        [s.tool],
+        config,
+        toolsForCall,
+        (s.gatedMcpTools ?? []).map((t) => t.toolId),
+      );
       const effectiveSystemPrompt =
         config.filterHarnessSections && config.systemPrompt
           ? config.filterHarnessSections(config.systemPrompt, new Set(toolsForCall.map(toolName)))
@@ -1265,6 +1304,13 @@ export async function executeScenario(
           );
         }
       }
+      assertExpectedToolsExist(
+        s.id,
+        [s.tool, ...(s.steps ?? []).flatMap((step) => (step.assert ? [step.assert.tool] : []))],
+        config,
+        toolsForCall,
+        (s.gatedMcpTools ?? []).map((t) => t.toolId),
+      );
       const effectiveSystemPrompt =
         config.filterHarnessSections && config.systemPrompt
           ? config.filterHarnessSections(config.systemPrompt, new Set(toolsForCall.map(toolName)))

@@ -19,7 +19,9 @@ export interface ScenarioUserTurnSeed {
 export interface ScenarioToolTurnSeed {
   tool: string;
   args: Record<string, unknown>;
-  result: Record<string, unknown>;
+  // Any JSON value — kept in the tool's real shape rather than wrapped, now
+  // that ToolTurnSchema.result accepts non-objects (issue #454).
+  result: unknown;
 }
 
 export type ScenarioTurnSeed = ScenarioUserTurnSeed | ScenarioToolTurnSeed;
@@ -59,10 +61,9 @@ function parsePreview(text: string | null | undefined): unknown {
   return tryParseJson(text);
 }
 
-// ToolTurnSchema requires args/result to be plain objects — a tool whose
-// actual output is a string or array (e.g. a search-results list) gets
-// wrapped so the draft still validates; a human reviewing the scaffold will
-// see the real content either way.
+// ToolTurnSchema requires `args` to be a plain object — a non-object value
+// gets wrapped so the draft still validates. `result` is not wrapped: it
+// accepts any JSON value, so a string or array result is seeded as-is.
 function asRecord(value: unknown): Record<string, unknown> {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     return value as Record<string, unknown>;
@@ -155,7 +156,7 @@ export function buildScenarioSource(
       turns.push({
         tool: span.name,
         args: asRecord(parsePreview(span.inputPreview)),
-        result: asRecord(parsePreview(span.outputPreview)),
+        result: parsePreview(span.outputPreview),
       });
       incompleteReasons.push(
         `no matching thread message found for tool call "${span.name}" — used the trace's truncated preview`,
@@ -173,13 +174,13 @@ export function buildScenarioSource(
       turns.push({
         tool: payload.toolName,
         args: asRecord(payload.inputs),
-        result: asRecord(payload.outputs),
+        result: payload.outputs,
       });
     } else {
       turns.push({
         tool: payload.toolName,
         args: asRecord(payload.inputs),
-        result: asRecord(span.error ?? parsePreview(span.outputPreview)),
+        result: span.error ?? parsePreview(span.outputPreview),
       });
       incompleteReasons.push(
         `tool call "${span.name}" has no recorded result in the thread (${

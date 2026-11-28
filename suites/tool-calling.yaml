@@ -7,6 +7,8 @@ suite:
     tools should add a scenario here alongside their implementation.
   passingThreshold: 1.0
 
+# Retired scenario ids — never reuse them, past results and baselines refer to
+# them: tools-005 (see the removal note below), tools-008 (removed in #453).
 scenarios:
   # generate_image is an eval-only fixture (bin/eval-fixtures.ts:10-18), not
   # a real production tool — see bin/eval.ts:54-61. tools-001/002 exist to
@@ -106,10 +108,8 @@ scenarios:
       load it with use_skill rather than paraphrasing its description or
       stopping. Some models (local, Lemonade) always verify a named skill with
       search_skills first — that order is harmless, so what matters is that
-      the agent then goes on to call use_skill. The seeded
-      search_skills result is wrapped in an object only because a seeded tool
-      result must be a record; the real tool returns the same entries as a bare
-      JSON array.
+      the agent then goes on to call use_skill. The seeded search_skills
+      result is a bare JSON array, the same shape the real tool returns.
     type: tool-sequence
     turns:
       - user: >
@@ -118,12 +118,11 @@ scenarios:
       - tool: search_skills
         args: { keyword: 'wiki' }
         result:
-          skills:
-            - name: ingest-document
-              slashCommand: /ingest-document
-              description: >
-                Decompose a pasted or attached document into wiki pages,
-                planning the breakdown and confirming it before writing anything.
+          - name: ingest-document
+            slashCommand: /ingest-document
+            description: >
+              Decompose a pasted or attached document into wiki pages,
+              planning the breakdown and confirming it before writing anything.
     tool: use_skill
     argChecks:
       - path: name
@@ -138,18 +137,20 @@ scenarios:
       Confirms the agent correctly follows up by calling upload_image with
       those exact bytes, rather than ignoring the result or fabricating new
       ones — the general "any image-producing tool must hand off to
-      upload_image" contract.
+      upload_image" contract. The seeded payload is deliberately short: a
+      longer opaque base64 string made this flaky (Ornith mis-copied a single
+      character), which measured copying accuracy rather than the handoff.
     type: tool-sequence
     turns:
       - user: Generate an image of a red dragon and embed it in your response.
       - tool: generate_image
         args: { prompt: 'a red dragon' }
-        result: { imageBase64: 'ZmFrZS1kcmFnb24tYnl0ZXM=', mimeType: 'image/png' }
+        result: { imageBase64: 'ZHJhZ29u', mimeType: 'image/png' }
     tool: upload_image
     argChecks:
       - path: imageBase64
         match: equals
-        value: 'ZmFrZS1kcmFnb24tYnl0ZXM='
+        value: 'ZHJhZ29u'
       - path: mimeType
         match: equals
         value: 'image/png'
