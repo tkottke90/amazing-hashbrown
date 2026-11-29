@@ -20,6 +20,7 @@ const CHECK_FNS: Record<LintCheckId, (ctx: LintContext) => LintFinding[]> = {
   contradictions: checks.checkContradictions,
   registry_sync: checks.checkRegistrySync,
   cross_wiki_links: checks.checkCrossWikiLinks,
+  superseded: checks.checkSuperseded,
 };
 
 export const ALL_CHECKS = Object.keys(CHECK_FNS) as LintCheckId[];

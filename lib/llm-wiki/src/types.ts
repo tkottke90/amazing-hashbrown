@@ -189,7 +189,8 @@ export type LintCheckId =
   | 'quality'
   | 'contradictions'
   | 'registry_sync'
-  | 'cross_wiki_links';
+  | 'cross_wiki_links'
+  | 'superseded';
 
 export type LintSeverity = 'error' | 'warn' | 'info';
 
@@ -244,6 +245,10 @@ export interface RankedResult {
   path: string;
   score: number;
   title: string;
+  /** What the page is for (fact, episode or runbook), derived from its type. */
+  kind?: PageKind;
+  /** `YYYY-MM-DD`: `as_of` for an episode (when it happened), `updated` for any other page. */
+  date?: string;
 }
 
 /** Options for {@link LlmWiki.semanticSearch}. */
@@ -257,4 +262,10 @@ export interface SemanticSearchOptions {
    * - `'hybrid'`: both fused with Reciprocal Rank Fusion — default
    */
   mode?: 'semantic' | 'keyword' | 'hybrid';
+  /**
+   * Restrict results to pages of this kind. Applied to the candidate set before
+   * ranking and before `limit`, so a filtered search still returns up to `limit`
+   * pages of that kind. Omit for every kind, ranked together.
+   */
+  kind?: PageKind;
 }
