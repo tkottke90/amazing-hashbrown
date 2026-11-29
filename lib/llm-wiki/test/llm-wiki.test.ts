@@ -774,3 +774,157 @@ describe('LlmWiki.archive', () => {
     expect(schema).to.contain('infrastructure and services');
   });
 });
+
+describe('LlmWiki episodes and runbooks', () => {
+  const episode = (over: Partial<Parameters<LlmWiki['commitPage']>[0]> = {}) => ({
+    type: 'episode' as const,
+    title: 'Sensor upgrade failed',
+    tags: [],
+    sources: [],
+    body: 'On 2026-11-28 the build failed on a missing header. [[a]] [[b]]',
+    asOf: '2026-11-28',
+    ...over,
+  });
+
+  it('scaffolds episodes/ and runbooks/ in a new wiki [orchestration]', async () => {
+    const wiki = await newWiki();
+    for (const rel of ['episodes', 'runbooks']) {
+      await fs.access(path.join(wiki.basePath, rel)); // throws if missing
+    }
+  });
+
+  it('writes an episode under a date-prefixed path and records as_of [orchestration]', async () => {
+    const wiki = await newWiki();
+    const result = await wiki.commitPage(episode());
+    expect(result.path).to.equal('episodes/2026-11-28-sensor-upgrade-failed.md');
+
+    const page = await wiki.readPage(result.path);
+    expect(page.frontmatter.type).to.equal('episode');
+    expect(page.frontmatter.as_of).to.equal('2026-11-28');
+  });
+
+  it('defaults an episode to today when no as-of is given [orchestration]', async () => {
+    const wiki = await newWiki();
+    const today = new Date().toISOString().slice(0, 10);
+    const result = await wiki.commitPage(episode({ asOf: undefined }));
+    expect(result.path).to.match(/^episodes\/\d{4}-\d{2}-\d{2}-sensor-upgrade-failed\.md$/);
+    const page = await wiki.readPage(result.path);
+    expect(page.frontmatter.as_of).to.match(/^\d{4}-\d{2}-\d{2}$/);
+    // Allow a midnight rollover between the two clock reads.
+    expect([today, new Date().toISOString().slice(0, 10)]).to.include(page.frontmatter.as_of);
+  });
+
+  it('rejects an as-of that is not a date [unit]', async () => {
+    const wiki = await newWiki();
+    let message = '';
+    try {
+      await wiki.commitPage(episode({ asOf: 'last tuesday' }));
+    } catch (err) {
+      message = String(err);
+    }
+    expect(message).to.contain('asOf must be an ISO date');
+  });
+
+  it('round-trips as_of, git and supersedes through a commit [orchestration]', async () => {
+    const wiki = await newWiki();
+    const git = {
+      repo: { location: '/work/weather-station', remoteUrl: 'https://example.com/ws.git' },
+      commit: '3f2a9c1d4e5b6a7988990011223344556677889a',
+      paths: ['src/storage.ts', 'platformio.ini'],
+    };
+    const result = await wiki.commitPage(
+      episode({ git, supersedes: ['episodes/2026-11-20-sensor-library-v3-upgrade-failed.md'] }),
+    );
+    const page = await wiki.readPage(result.path);
+    expect(page.frontmatter.git).to.deep.equal(git);
+    expect(page.frontmatter.supersedes).to.deep.equal([
+      'episodes/2026-11-20-sensor-library-v3-upgrade-failed.md',
+    ]);
+  });
+
+  it('keeps as_of a string when a hand-written page leaves the date unquoted [unit]', async () => {
+    const wiki = await newWiki();
+    await fs.mkdir(path.join(wiki.basePath, 'episodes'), { recursive: true });
+    await fs.writeFile(
+      path.join(wiki.basePath, 'episodes/2026-11-28-by-hand.md'),
+      '---\ntitle: By hand\ncreated: 2026-11-28\nupdated: 2026-11-28\ntype: episode\ntags: []\nsources: []\nas_of: 2026-11-28\n---\nOn 2026-11-28 something happened.\n',
+    );
+    const page = await wiki.readPage('episodes/2026-11-28-by-hand.md');
+    expect(page.frontmatter.as_of).to.equal('2026-11-28');
+    expect(typeof page.frontmatter.as_of).to.equal('string');
+  });
+
+  it('keeps created a date string when re-committing a hand-written page [unit]', async () => {
+    const wiki = await newWiki();
+    await fs.writeFile(
+      path.join(wiki.basePath, 'entities/old.md'),
+      '---\ntitle: Old\ncreated: 2026-01-02\nupdated: 2026-01-02\ntype: entity\ntags: []\nsources: []\n---\nBody. [[a]] [[b]]\n',
+    );
+    await wiki.commitPage({
+      type: 'entity',
+      title: 'Old',
+      tags: [],
+      sources: [],
+      body: 'New body. [[a]] [[b]]',
+      relPath: 'entities/old.md',
+    });
+    const page = await wiki.readPage('entities/old.md');
+    expect(page.frontmatter.created).to.equal('2026-01-02');
+  });
+
+  it('creates episodes/ lazily in a wiki that predates it [orchestration]', async () => {
+    const wiki = await newWiki();
+    await fs.rm(path.join(wiki.basePath, 'episodes'), { recursive: true, force: true });
+    await fs.rm(path.join(wiki.basePath, 'runbooks'), { recursive: true, force: true });
+
+    await wiki.commitPage(episode());
+    await fs.access(path.join(wiki.basePath, 'episodes/2026-11-28-sensor-upgrade-failed.md'));
+  });
+
+  it('lists episodes as one pointer line, not a bullet each [orchestration]', async () => {
+    const wiki = await newWiki();
+    await wiki.commitPage(episode({ title: 'First', asOf: '2026-11-01' }));
+    await wiki.commitPage(episode({ title: 'Second', asOf: '2026-11-02' }));
+    await wiki.commitPage(episode({ title: 'Third', asOf: '2026-11-03' }));
+    await wiki.commitPage(episode({ title: 'Fourth', asOf: '2026-11-04' }));
+
+    const { index } = await wiki.orient();
+    expect(index).to.contain('**Episodes:** 4 recorded');
+    // The three newest are named; the oldest is counted but not listed.
+    expect(index).to.contain('2026-11-04 Fourth');
+    expect(index).to.contain('2026-11-03 Third');
+    expect(index).to.contain('2026-11-02 Second');
+    expect(index).to.not.contain('2026-11-01 First');
+    // No per-page bullet for any episode.
+    expect(index).to.not.contain('— Fourth');
+    expect(index.match(/\*\*Episodes:\*\*/g)).to.have.length(1);
+    expect(index).to.contain('Total pages: 4');
+  });
+
+  it('places the episode pointer above every section so truncation keeps it [orchestration]', async () => {
+    const wiki = await newWiki();
+    await wiki.commitPage(episode());
+    const { index } = await wiki.orient();
+    const pointerAt = index.indexOf('**Episodes:**');
+    expect(pointerAt).to.be.greaterThan(-1);
+    expect(pointerAt).to.be.lessThan(index.indexOf('## '));
+  });
+
+  it('lists a runbook one bullet per page under Runbooks [orchestration]', async () => {
+    const wiki = await newWiki();
+    const result = await wiki.commitPage({
+      type: 'runbook',
+      title: 'Flash the board',
+      tags: [],
+      sources: [],
+      summary: 'standing flash procedure',
+      body: '1. Run the unit tests. 2. Flash. [[a]] [[b]]',
+    });
+    expect(result.path).to.equal('runbooks/flash-the-board.md');
+    const { index } = await wiki.orient();
+    expect(index).to.contain(
+      '## Runbooks\n- [[runbooks/flash-the-board|Flash the board]] — standing flash procedure',
+    );
+    expect(index).to.not.contain('**Episodes:**');
+  });
+});

@@ -14,7 +14,34 @@ export interface Logger {
 }
 
 /** The `type` a wiki page (or special file) can be assigned. */
-export type PageType = 'entity' | 'concept' | 'comparison' | 'query' | 'summary' | 'index' | 'log';
+export type PageType =
+  | 'entity'
+  | 'concept'
+  | 'comparison'
+  | 'query'
+  | 'summary'
+  | 'episode'
+  | 'runbook'
+  | 'index'
+  | 'log';
+
+/**
+ * What a page is *for*, independent of its type: a `fact` is a claim read as
+ * currently true, an `episode` is an as-of record of something that happened,
+ * a `runbook` is a stored how-to. Derived from the type, never stored.
+ */
+export type PageKind = 'fact' | 'episode' | 'runbook';
+
+/**
+ * Where a page's subject lived when the page was written: the git repository,
+ * the commit, and the repository files the page is about. `repo.location` is a
+ * local path (a later drift check runs `git` there); `paths` may be empty.
+ */
+export interface GitAnchor {
+  repo: { location: string; remoteUrl?: string };
+  commit: string;
+  paths: string[];
+}
 
 /** Frontmatter as parsed/validated from a wiki page. */
 export interface PageFrontmatter {
@@ -31,6 +58,12 @@ export interface PageFrontmatter {
   contested?: boolean;
   /** Page slugs/paths this page contradicts. */
   contradictions?: string[];
+  /** ISO date (YYYY-MM-DD) the recorded event happened. Distinct from `created`, the write time. */
+  as_of?: string;
+  /** The git repository, commit and paths this page was written against. */
+  git?: GitAnchor;
+  /** Wiki-relative paths of older pages this page follows or replaces. */
+  supersedes?: string[];
   /** Any additional frontmatter keys are preserved on round-trip. */
   [key: string]: unknown;
 }
@@ -61,6 +94,13 @@ export interface PageInput {
   confidence?: PageFrontmatter['confidence'];
   contested?: boolean;
   contradictions?: string[];
+  /**
+   * ISO date (YYYY-MM-DD) the recorded event happened; written as `as_of`.
+   * Episodes default to today when omitted and lead their filename with it.
+   */
+  asOf?: string;
+  git?: GitAnchor;
+  supersedes?: string[];
   /** One-line summary for the index entry. Derived from `title` when omitted. */
   summary?: string;
   /**

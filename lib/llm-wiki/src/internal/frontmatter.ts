@@ -2,6 +2,7 @@
 
 import matter from 'gray-matter';
 import type { PageFrontmatter, PageType } from '../types.js';
+import { normalizeDate } from './dates.js';
 
 /** Frontmatter fields every content page must define. */
 export const REQUIRED_FRONTMATTER = [
@@ -42,7 +43,8 @@ export function missingRequired(data: Record<string, unknown>): string[] {
 
 /** Coerce parsed data into a typed PageFrontmatter (best-effort). */
 export function toFrontmatter(data: Record<string, unknown>): PageFrontmatter {
-  return {
+  const asOf = normalizeDate(data.as_of);
+  const result: PageFrontmatter = {
     ...data,
     title: String(data.title ?? ''),
     created: String(data.created ?? ''),
@@ -51,6 +53,10 @@ export function toFrontmatter(data: Record<string, unknown>): PageFrontmatter {
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
     sources: Array.isArray(data.sources) ? data.sources.map(String) : [],
   };
+  // An unquoted `as_of: 2026-11-28` is parsed to a Date; hand callers a string.
+  if (asOf !== undefined) result.as_of = asOf;
+  else delete result.as_of;
+  return result;
 }
 
 /**

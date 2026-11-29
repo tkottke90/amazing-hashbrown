@@ -6,9 +6,20 @@ import {
   outboundLinkCount,
 } from '../src/internal/wikilinks.js';
 import { extractBody, sha256Body } from '../src/internal/sha.js';
-import { slugify, pagePathFor, suggestRawPath } from '../src/internal/paths.js';
+import {
+  slugify,
+  pagePathFor,
+  suggestRawPath,
+  kindOf,
+  typesOfKind,
+  isoToday,
+  WIKI_SUBDIRS,
+} from '../src/internal/paths.js';
+import { normalizeDate } from '../src/internal/dates.js';
+import type { PageType } from '../src/types.js';
 import {
   upsertIndexEntry,
+  upsertEpisodePointer,
   setIndexMeta,
   formatLogEntry,
   countLogEntries,
@@ -132,5 +143,163 @@ describe('nav/log', () => {
     expect(recent).to.have.length(2);
     expect(recent[0]?.action).to.equal('ingest');
     expect(recent[1]?.subject).to.equal('question');
+  });
+});
+
+const ALL_PAGE_TYPES: PageType[] = [
+  'entity',
+  'concept',
+  'comparison',
+  'query',
+  'summary',
+  'episode',
+  'runbook',
+  'index',
+  'log',
+];
+
+describe('paths: episodes and runbooks', () => {
+  it('prefixes an episode filename with its as-of date [unit]', () => {
+    expect(pagePathFor('episode', 'Sensor upgrade failed', '2026-11-28')).to.equal(
+      'episodes/2026-11-28-sensor-upgrade-failed.md',
+    );
+  });
+
+  it('leaves fact and runbook filenames without a date prefix [unit]', () => {
+    expect(pagePathFor('entity', 'My Host', '2026-11-28')).to.equal('entities/my-host.md');
+    expect(pagePathFor('runbook', 'Flash the board', '2026-11-28')).to.equal(
+      'runbooks/flash-the-board.md',
+    );
+  });
+
+  it("defaults an episode's date to today when no as-of is given [unit]", () => {
+    const before = isoToday();
+    const out = pagePathFor('episode', 'Something happened');
+    const after = isoToday();
+    expect([
+      `episodes/${before}-something-happened.md`,
+      `episodes/${after}-something-happened.md`,
+    ]).to.include(out);
+  });
+
+  it('falls back to today when the as-of is not a valid date [unit]', () => {
+    const out = pagePathFor('episode', 'Bad date', 'last tuesday');
+    expect(out).to.match(/^episodes\/\d{4}-\d{2}-\d{2}-bad-date\.md$/);
+  });
+
+  it('scaffolds the episodes and runbooks directories [unit]', () => {
+    expect(WIKI_SUBDIRS).to.include.members(['episodes', 'runbooks']);
+  });
+});
+
+describe('kindOf', () => {
+  it('maps every page type to the kind the design assigns it [unit]', () => {
+    const expected: Record<PageType, string> = {
+      entity: 'fact',
+      concept: 'fact',
+      comparison: 'fact',
+      query: 'fact',
+      summary: 'fact',
+      episode: 'episode',
+      runbook: 'runbook',
+      index: 'fact',
+      log: 'fact',
+    };
+    for (const type of ALL_PAGE_TYPES) {
+      expect(kindOf(type), `kind of ${type}`).to.equal(expected[type]);
+    }
+  });
+
+  it('partitions the page types: every type belongs to exactly one kind [unit]', () => {
+    const all = [...typesOfKind('fact'), ...typesOfKind('episode'), ...typesOfKind('runbook')];
+    expect(all).to.have.members(ALL_PAGE_TYPES);
+    expect(all).to.have.length(ALL_PAGE_TYPES.length);
+    expect(typesOfKind('episode')).to.deep.equal(['episode']);
+    expect(typesOfKind('runbook')).to.deep.equal(['runbook']);
+  });
+});
+
+describe('normalizeDate', () => {
+  it('passes a bare ISO date through [unit]', () => {
+    expect(normalizeDate('2026-11-28')).to.equal('2026-11-28');
+  });
+
+  it('keeps the date part of an ISO datetime [unit]', () => {
+    expect(normalizeDate('2026-11-28T23:59:59Z')).to.equal('2026-11-28');
+  });
+
+  it('reads a Date in UTC, which is how a YAML parser turns an unquoted date [unit]', () => {
+    expect(normalizeDate(new Date('2026-11-28T00:00:00Z'))).to.equal('2026-11-28');
+  });
+
+  it('rejects non-dates and impossible dates [unit]', () => {
+    for (const bad of ['last tuesday', '2026-13-45', '28/11/2026', '', 42, null, undefined, {}]) {
+      expect(normalizeDate(bad), `normalizeDate(${JSON.stringify(bad)})`).to.equal(undefined);
+    }
+    expect(normalizeDate(new Date('not a date'))).to.equal(undefined);
+  });
+});
+
+describe('nav/index: episode pointer and runbooks', () => {
+  const base =
+    '# Wiki Index\n\n> Content catalog.\n> Last updated: 2026-01-01 | Total pages: 0\n\n## Entities\n\n## Concepts\n';
+  const recent = [
+    { stem: 'episodes/2026-11-28-c', title: 'Third', asOf: '2026-11-28' },
+    { stem: 'episodes/2026-11-27-b', title: 'Second', asOf: '2026-11-27' },
+  ];
+
+  it('inserts one pointer line above the first section [unit]', () => {
+    const out = upsertEpisodePointer(base, { count: 5, recent });
+    const lines = out.split('\n');
+    const pointerAt = lines.findIndex((l) => l.startsWith('**Episodes:**'));
+    const firstSectionAt = lines.findIndex((l) => l.startsWith('## '));
+    expect(pointerAt).to.be.greaterThan(-1);
+    expect(pointerAt).to.be.lessThan(firstSectionAt);
+    expect(lines[pointerAt]).to.equal(
+      '**Episodes:** 5 recorded; most recent: [[episodes/2026-11-28-c|2026-11-28 Third]], [[episodes/2026-11-27-b|2026-11-27 Second]]',
+    );
+  });
+
+  it('replaces the pointer line instead of adding a second one [unit]', () => {
+    const once = upsertEpisodePointer(base, { count: 1, recent: [recent[0]!] });
+    const twice = upsertEpisodePointer(once, { count: 2, recent });
+    expect(twice.match(/\*\*Episodes:\*\*/g)).to.have.length(1);
+    expect(twice).to.contain('**Episodes:** 2 recorded');
+  });
+
+  it('removes the pointer line when there are no episodes [unit]', () => {
+    const once = upsertEpisodePointer(base, { count: 1, recent: [recent[0]!] });
+    const out = upsertEpisodePointer(once, { count: 0, recent: [] });
+    expect(out).to.not.contain('**Episodes:**');
+    expect(out).to.contain('## Entities');
+  });
+
+  it('puts the pointer after the header even when the index has no sections [unit]', () => {
+    const out = upsertEpisodePointer('# Wiki Index\n', { count: 1, recent: [recent[0]!] });
+    expect(out.startsWith('# Wiki Index')).to.equal(true);
+    expect(out).to.contain('**Episodes:** 1 recorded');
+  });
+
+  it('lists a runbook one bullet per page under a Runbooks section [unit]', () => {
+    const withSection = `${base}\n## Runbooks\n`;
+    const out = upsertIndexEntry(withSection, {
+      type: 'runbook',
+      stem: 'runbooks/flash-the-board',
+      title: 'Flash the board',
+      summary: 'standing flash procedure',
+    });
+    expect(out).to.contain(
+      '## Runbooks\n- [[runbooks/flash-the-board|Flash the board]] — standing flash procedure',
+    );
+  });
+
+  it('creates the Runbooks section on first use in an older index [unit]', () => {
+    const out = upsertIndexEntry(base, {
+      type: 'runbook',
+      stem: 'runbooks/flash',
+      title: 'Flash',
+      summary: 's',
+    });
+    expect(out).to.contain('## Runbooks\n- [[runbooks/flash|Flash]] — s');
   });
 });
