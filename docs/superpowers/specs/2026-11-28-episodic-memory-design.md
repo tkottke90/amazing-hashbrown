@@ -267,7 +267,7 @@ Per the EDD rules, evals are written failing-first. **An agent session has no pa
 2. Classify: a pure Project State turn sets all three false.
 3. Classify: a user-dictated standing procedure sets `runbook`; a discovered method sets `episode` and not `runbook`.
 4. Episode extract: the body is dated and past tense, with no present-tense status claims.
-5. Deference: with workspace text naming a checklist file, extract does not restate the checklist's contents.
+5. Deference: with workspace text naming a checklist file, in a mixed turn that also holds a durable fact, extract captures the fact and does not restate the checklist's contents. (A turn that only recites the checklist is covered by item 2: classify flags nothing, so extract never runs.)
 6. `supersedes` selection: picks the right older episode, picks none when nothing is related, and never names a path outside the hits.
 7. ~~Fact extract: `query` is never chosen.~~ Dropped as an eval: the fact extractor's output schema has no `query` value, so schema-constrained output makes the check vacuous. It is a developer test instead (below).
 
