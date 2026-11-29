@@ -14,7 +14,7 @@ This library handles the **mechanical side** of maintaining that wiki — the bo
 
 ## What this library does
 
-- **Scaffolds** wiki directories with the standard structure (`entities/`, `concepts/`, `comparisons/`, `queries/`, `raw/`, plus `SCHEMA.md` / `index.md` / `log.md`).
+- **Scaffolds** wiki directories with the standard structure (`entities/`, `concepts/`, `comparisons/`, `queries/`, `episodes/`, `runbooks/`, `raw/`, plus `SCHEMA.md` / `index.md` / `log.md`). Existing wikis gain `episodes/` and `runbooks/` on first write.
 - **Manages multiple wikis** via a JSON registry with deterministic scored routing between them.
 - **Reads** wiki state in forms suited to LLM consumption: full orientation, keyword search, page listing, single-page reads.
 - **Writes** wiki pages atomically: upserts content, keeps `index.md` current, appends to `log.md`, and surfaces soft warnings (too few links, unknown tags) without blocking.
@@ -196,7 +196,7 @@ await wiki.saveRawSource({
 
 // 3. Commit synthesized wiki pages (one or more)
 const result = await wiki.commitPage({
-  type: 'entity', // 'entity' | 'concept' | 'comparison' | 'query' | 'summary'
+  type: 'entity', // 'entity' | 'concept' | 'comparison' | 'query' | 'summary' | 'episode' | 'runbook'
   title: 'DNS Server',
   tags: ['dns', 'service'],
   sources: [prep.suggestedRawPath],
@@ -209,6 +209,15 @@ const result = await wiki.commitPage({
 // 4. Add cross-links between related pages
 await wiki.addCrossLink({ fromPage: 'entities/proxy.md', toPage: 'entities/dns-server.md' });
 ```
+
+### Page kinds: facts, episodes and runbooks
+
+Every page type has a **kind**, available from `kindOf(type)`: the semantic types (`entity`, `concept`, `comparison`, `query`, `summary`) are `fact`s, read as currently true; `episode` and `runbook` are their own kinds.
+
+- An **episode** is a dated record of something that happened. It lives in `episodes/` under a filename that leads with its as-of date (`episodes/2026-11-28-sensor-upgrade-failed.md`), carries `as_of` in its frontmatter (defaulting to today when `asOf` is omitted), and is meant to be written once. `index.md` lists episodes as a single pointer line near the top (the count and the three most recent), not one bullet each.
+- A **runbook** is a stored how-to in `runbooks/`, listed in `index.md` one bullet per page like any other page.
+
+`commitPage` also accepts three optional fields, all written to frontmatter: `asOf` (as `as_of`), `git` (`{ repo: { location, remoteUrl? }, commit, paths }`: the repository, commit and files the page was written against) and `supersedes` (paths of older pages this page follows or replaces). The library persists them as given; validating them is the caller's job. `normalizeDate` turns a frontmatter date, including one a YAML parser read as a `Date`, into `YYYY-MM-DD`.
 
 `commitPage` handles everything: writing the file, updating `index.md`, and appending to `log.md`. Malformed input (missing title, missing required frontmatter) throws. Soft violations (fewer than 2 wikilinks, unknown tag) return `warnings` but still write the page.
 
