@@ -122,7 +122,15 @@ async function validateStructure(extractedDir: string): Promise<string | null> {
   }
 
   // At least one content directory must exist
-  const contentDirs = ['entities', 'concepts', 'comparisons', 'queries', 'raw'];
+  const contentDirs = [
+    'entities',
+    'concepts',
+    'comparisons',
+    'queries',
+    'episodes',
+    'runbooks',
+    'raw',
+  ];
   let hasContent = false;
   for (const d of contentDirs) {
     try {

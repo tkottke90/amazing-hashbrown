@@ -20,7 +20,7 @@ export * from './types.js';
 
 // Page kind (fact | episode | runbook) for a page type, and date normalisation for
 // frontmatter dates that a YAML parser may have turned into a Date.
-export { kindOf, typesOfKind } from './internal/paths.js';
+export { kindOf, typesOfKind, WIKI_SUBDIRS } from './internal/paths.js';
 export { normalizeDate } from './internal/dates.js';
 
 // Cross-wiki reference parsing ("<wiki-id>:<path>"), used by callers that
