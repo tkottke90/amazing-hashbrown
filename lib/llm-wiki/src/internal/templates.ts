@@ -32,13 +32,28 @@ ${ctx.domain}
 title: Page Title
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
-type: entity | concept | comparison | query | summary
+type: entity | concept | comparison | query | summary | episode | runbook
 tags: [from taxonomy below]
 sources: [raw/articles/source-name.md]
 confidence: high | medium | low
 contested: true   # optional — set when page has unresolved contradictions
+as_of: YYYY-MM-DD   # episodes — the date the recorded event happened
+supersedes: [episodes/older-page.md]   # optional — older pages this one follows or replaces
 ---
 \`\`\`
+
+Pages may also carry a "git:" block (repository, commit and file paths the page was
+written against). The harness stamps it; do not write it by hand.
+
+## Page Kinds
+- **Facts** (entities, concepts, comparisons, queries, summaries) are claims read as
+  currently true. They are updated in place when they change.
+- **Episodes** ("episodes/") are dated records of something that happened: what was
+  tried, what resulted, what was verified. Write them in the past tense, one page per
+  event, named "YYYY-MM-DD-<slug>.md". Never edit one; write a newer episode that
+  lists the older page under "supersedes". Never record current status or progress.
+- **Runbooks** ("runbooks/") are standing how-tos: ordered steps to operate or do
+  something. Create one only when the steps are stated as a standing procedure.
 
 ## Tag Taxonomy
 ${ctx.tags.length ? ctx.tags.map((t) => `- ${t}`).join('\n') : '- (define 10-20 tags for this domain, grouped, before using them on pages)'}
@@ -76,6 +91,8 @@ export function indexTemplate(ctx: ScaffoldContext): string {
 ## Comparisons
 
 ## Queries
+
+## Runbooks
 `;
 }
 

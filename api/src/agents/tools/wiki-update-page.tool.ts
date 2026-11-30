@@ -187,6 +187,7 @@ export function makeWikiUpdatePageTool(
           contradictions,
           summary,
           dryRun,
+          workspaceId: config?.configurable?.workspaceId as string | undefined,
         },
         registry,
         resolveToolWriteScope(config, { workspaceStore: store, threadStore }),

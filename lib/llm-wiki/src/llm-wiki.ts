@@ -26,13 +26,16 @@ import type {
 } from './types.js';
 import * as fm from './internal/frontmatter.js';
 import * as nav from './internal/nav.js';
+import { normalizeDate } from './internal/dates.js';
 import {
+  EPISODES_DIR,
   INDEX_FILE,
   LOG_FILE,
   SCHEMA_FILE,
   WIKI_DIRS,
   WIKI_SUBDIRS,
   isoToday,
+  kindOfPage,
   pagePathFor,
   slugify,
   suggestRawPath,
@@ -365,15 +368,26 @@ export class LlmWiki {
   async semanticSearch(query: string, opts: SemanticSearchOptions = {}): Promise<RankedResult[]> {
     const limit = opts.limit ?? 10;
     const mode = opts.mode ?? (this.embeddingProvider ? 'hybrid' : 'keyword');
-    const contentPaths = await this.listContentPaths();
+    const allPaths = await this.listContentPaths();
 
-    if (contentPaths.length === 0) return [];
+    if (allPaths.length === 0) return [];
 
     // Build page text map once (needed for keyword + semantic refresh).
     const pageTexts: Map<string, string> = new Map();
-    for (const rel of contentPaths) {
+    for (const rel of allPaths) {
       pageTexts.set(rel, await readFileOr(this.abs(rel), ''));
     }
+
+    // The kind filter narrows the candidate set up front, so ranking, the RRF
+    // fallback rank and `limit` all see only pages of that kind. Filtering the
+    // ranked list afterwards would let other kinds crowd the limit.
+    const contentPaths = opts.kind
+      ? allPaths.filter(
+          (rel) => kindOfPage(rel, fm.parse(pageTexts.get(rel) ?? '').data.type) === opts.kind,
+        )
+      : allPaths;
+    if (contentPaths.length === 0) return [];
+    const candidates = new Set(contentPaths);
 
     // Helper: build a rank map from scored results (lower rank = better).
     const rankMap = (results: Array<{ path: string; score: number }>): Map<string, number> => {
@@ -417,10 +431,15 @@ export class LlmWiki {
       }
 
       const [queryVec] = await provider.embed([query]);
-      const semanticScores = index.getAll().map(({ relPath, vec }) => ({
-        path: relPath,
-        score: cosineSimilarity(queryVec ?? [], vec),
-      }));
+      // The embedding index holds every page ever embedded (including removed
+      // ones), so restrict it to this search's candidates.
+      const semanticScores = index
+        .getAll()
+        .filter(({ relPath }) => candidates.has(relPath))
+        .map(({ relPath, vec }) => ({
+          path: relPath,
+          score: cosineSimilarity(queryVec ?? [], vec),
+        }));
       semanticRanks = rankMap(semanticScores);
     }
 
@@ -457,7 +476,13 @@ export class LlmWiki {
         const raw = pageTexts.get(rel) ?? '';
         const { data } = fm.parse(raw);
         const title = String(data.title ?? pageStem(rel));
-        return { path: rel, score, title };
+        const kind = kindOfPage(rel, data.type);
+        const date =
+          kind === 'episode'
+            ? (normalizeDate(data.as_of) ??
+              /^(\d{4}-\d{2}-\d{2})-/.exec(path.posix.basename(rel))?.[1])
+            : normalizeDate(data.updated);
+        return { path: rel, score, title, kind, ...(date ? { date } : {}) };
       }),
     );
   }
@@ -670,7 +695,20 @@ export class LlmWiki {
       throw new Error('commitPage: page.title is required.');
     }
     const today = isoToday();
-    const rel = page.relPath ?? pagePathFor(page.type, page.title);
+
+    // `as_of` is when the recorded event happened. Episodes always have one
+    // (defaulting to today) because their filename leads with it; other types
+    // carry it only when the caller supplies it.
+    let asOf: string | undefined;
+    if (page.asOf !== undefined) {
+      asOf = normalizeDate(page.asOf);
+      if (asOf === undefined) {
+        throw new Error(`commitPage: asOf must be an ISO date (YYYY-MM-DD), got "${page.asOf}".`);
+      }
+    } else if (page.type === 'episode') {
+      asOf = today;
+    }
+    const rel = page.relPath ?? pagePathFor(page.type, page.title, asOf);
 
     const existing = await this.readRawOrNull(rel);
     const created = existing === null;
@@ -679,7 +717,7 @@ export class LlmWiki {
     const mergedSources = unique([...asStringArray(priorData.sources), ...page.sources]);
     const frontmatter = pruneUndefined({
       title: page.title,
-      created: created ? today : String(priorData.created ?? today),
+      created: created ? today : (normalizeDate(priorData.created) ?? today),
       updated: today,
       type: page.type,
       tags: page.tags,
@@ -687,6 +725,9 @@ export class LlmWiki {
       confidence: page.confidence,
       contested: page.contested,
       contradictions: page.contradictions,
+      as_of: asOf,
+      git: page.git,
+      supersedes: page.supersedes,
     });
 
     const missing = fm.missingRequired(frontmatter);
@@ -700,12 +741,17 @@ export class LlmWiki {
     const paths = await this.listContentPaths();
     const summary = page.summary?.trim() || page.title;
     let index = await readFileOr(this.abs(INDEX_FILE), '');
-    index = nav.upsertIndexEntry(index, {
-      type: page.type,
-      stem: pageStem(rel),
-      title: page.title,
-      summary,
-    });
+    if (page.type === 'episode') {
+      // Episodes are many and small: one pointer line, not a bullet each.
+      index = nav.upsertEpisodePointer(index, await this.episodePointer(paths));
+    } else {
+      index = nav.upsertIndexEntry(index, {
+        type: page.type,
+        stem: pageStem(rel),
+        title: page.title,
+        summary,
+      });
+    }
     index = nav.setIndexMeta(index, { today, totalPages: paths.length });
     await this.writeFileRel(INDEX_FILE, index);
 
@@ -730,6 +776,33 @@ export class LlmWiki {
     }
 
     return { path: rel, created, warnings: this.pageWarnings(page, paths) };
+  }
+
+  /**
+   * The episode count and the three most recent, for the index pointer line.
+   * Episode filenames lead with their as-of date, so a descending sort by path
+   * is newest first.
+   */
+  private async episodePointer(
+    contentPaths: string[],
+  ): Promise<{ count: number; recent: nav.EpisodePointerEntry[] }> {
+    const episodes = contentPaths
+      .filter((p) => p.startsWith(`${EPISODES_DIR}/`))
+      .sort()
+      .reverse();
+    const recent: nav.EpisodePointerEntry[] = [];
+    for (const rel of episodes.slice(0, 3)) {
+      const raw = await this.readRawOrNull(rel);
+      if (raw === null) continue;
+      const data = fm.parse(raw).data;
+      const datePrefix = /^(\d{4}-\d{2}-\d{2})-/.exec(path.posix.basename(rel))?.[1];
+      recent.push({
+        stem: pageStem(rel),
+        title: String(data.title ?? pageStem(rel)),
+        asOf: normalizeDate(data.as_of) ?? datePrefix ?? '',
+      });
+    }
+    return { count: episodes.length, recent };
   }
 
   /** Insert a `[[wikilink]]` to `toPage` under `fromPage`'s Related Pages. */
