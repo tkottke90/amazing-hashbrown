@@ -14,6 +14,8 @@ import {
   pageBasename,
 } from '../wikilinks.js';
 import { missingRequired } from '../frontmatter.js';
+import { normalizeDate } from '../dates.js';
+import { kindOfPage } from '../paths.js';
 
 /** A content page, preloaded for linting. */
 export interface LintPage {
@@ -64,6 +66,41 @@ function pagePaths(ctx: LintContext): string[] {
   return ctx.pages.map((p) => p.relPath);
 }
 
+/** Episodes are immutable records: nothing is expected to link to them, list them or age them out. */
+function isEpisode(page: LintPage): boolean {
+  return kindOfPage(page.relPath, page.frontmatter.type) === 'episode';
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+}
+
+/** Resolve a `supersedes` entry to a page in this wiki, with or without the `.md`. */
+function resolveSupersedes(target: string, paths: Set<string>): string | null {
+  if (paths.has(target)) return target;
+  if (paths.has(`${target}.md`)) return `${target}.md`;
+  return null;
+}
+
+/**
+ * Older page -> the pages that supersede it, read from each page's `supersedes`.
+ * The older page itself is never edited, so this is the only place that fact lives.
+ * Cross-wiki references and self-references are ignored.
+ */
+function successorsByPage(ctx: LintContext): Map<string, string[]> {
+  const paths = new Set(pagePaths(ctx));
+  const successors = new Map<string, string[]>();
+  for (const page of ctx.pages) {
+    for (const target of stringList(page.frontmatter.supersedes)) {
+      if (parseExternalRef(normalizeLink(target))) continue;
+      const older = resolveSupersedes(target, paths);
+      if (!older || older === page.relPath) continue;
+      successors.set(older, [...(successors.get(older) ?? []), page.relPath]);
+    }
+  }
+  return successors;
+}
+
 export function checkOrphans(ctx: LintContext): LintFinding[] {
   const paths = pagePaths(ctx);
   const inbound = new Map<string, Set<string>>(paths.map((p) => [p, new Set()]));
@@ -74,7 +111,7 @@ export function checkOrphans(ctx: LintContext): LintFinding[] {
     }
   }
   return ctx.pages
-    .filter((p) => inbound.get(p.relPath)!.size === 0)
+    .filter((p) => !isEpisode(p) && inbound.get(p.relPath)!.size === 0)
     .map((p) => ({
       check: 'orphans' as const,
       severity: 'warn' as const,
@@ -158,6 +195,7 @@ export function checkCrossWikiLinks(ctx: LintContext): LintFinding[] {
 export function checkIndex(ctx: LintContext): LintFinding[] {
   const index = ctx.indexContent;
   return ctx.pages
+    .filter((p) => !isEpisode(p))
     .filter((p) => !index.includes(pageStem(p.relPath)) && !index.includes(pageBasename(p.relPath)))
     .map((p) => ({
       check: 'index' as const,
@@ -255,11 +293,21 @@ function daysBetween(fromIso: string, toIso: string): number | null {
   return Math.floor((to - from) / 86_400_000);
 }
 
+/**
+ * Age is the weakest staleness signal, so it applies only to a page with no
+ * better evidence: never to an episode (it records what happened and does not
+ * become false), never to a page with a Git Anchor (drift decides), and never
+ * to a superseded page (the `superseded` check reports it, at any age).
+ */
 export function checkStale(ctx: LintContext): LintFinding[] {
   const findings: LintFinding[] = [];
+  const superseded = successorsByPage(ctx);
   for (const page of ctx.pages) {
-    const updated = page.frontmatter.updated;
-    if (typeof updated !== 'string') continue;
+    if (isEpisode(page)) continue;
+    if (page.frontmatter.git !== undefined && page.frontmatter.git !== null) continue;
+    if (superseded.has(page.relPath)) continue;
+    const updated = normalizeDate(page.frontmatter.updated);
+    if (updated === undefined) continue;
     const age = daysBetween(updated, ctx.today);
     if (age !== null && age > STALE_DAYS) {
       findings.push({
@@ -308,6 +356,42 @@ export function checkContradictions(ctx: LintContext): LintFinding[] {
         message: `Declares contradictions with: ${c.map(String).join(', ')}.`,
       });
     }
+  }
+  return findings;
+}
+
+/**
+ * Supersession cleanup list. A page named by another page's `supersedes` is
+ * reported whatever its age, so a cleanup candidate never needs to be old. A
+ * `supersedes` entry that names no page in this wiki is a mistake on the newer
+ * page and is reported there.
+ */
+export function checkSuperseded(ctx: LintContext): LintFinding[] {
+  const findings: LintFinding[] = [];
+  const paths = new Set(pagePaths(ctx));
+  for (const page of ctx.pages) {
+    for (const target of stringList(page.frontmatter.supersedes)) {
+      if (parseExternalRef(normalizeLink(target))) continue;
+      if (!resolveSupersedes(target, paths)) {
+        findings.push({
+          check: 'superseded',
+          severity: 'warn',
+          page: page.relPath,
+          message: `Supersedes "${target}", which is not a page in this wiki.`,
+        });
+      }
+    }
+  }
+  const successors = successorsByPage(ctx);
+  for (const page of ctx.pages) {
+    const newer = successors.get(page.relPath);
+    if (!newer) continue;
+    findings.push({
+      check: 'superseded',
+      severity: 'info',
+      page: page.relPath,
+      message: `Superseded by ${newer.join(', ')}.`,
+    });
   }
   return findings;
 }

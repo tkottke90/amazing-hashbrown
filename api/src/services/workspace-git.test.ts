@@ -16,6 +16,7 @@ import {
   getChangedFiles,
   getCommitsBetween,
   getDirtyFiles,
+  listRecognizedPaths,
   type GitStatus,
 } from './workspace-git.js';
 import type { ExecFileFn } from './workspace-provision.js';
@@ -567,6 +568,38 @@ describe('services/workspace-git', () => {
 
       releaseFirst?.();
       await firstCall;
+    });
+  });
+
+  describe('listRecognizedPaths()', () => {
+    it('keeps only candidates git lists, in candidate order, without duplicates [unit]', async () => {
+      const { stub, calls } = makeStub(() => ({ stdout: 'a.ts\0src/b.ts\0', stderr: '' }));
+      const result = await listRecognizedPaths(
+        '/repo',
+        ['src/b.ts', 'missing.ts', 'a.ts', 'src/b.ts'],
+        stub,
+      );
+      expect(result).to.deep.equal(['src/b.ts', 'a.ts']);
+      expect(calls[0]![1]).to.deep.equal([
+        'ls-files',
+        '--cached',
+        '--others',
+        '--exclude-standard',
+        '-z',
+      ]);
+    });
+
+    it('returns nothing without calling git when there are no candidates [unit]', async () => {
+      const { stub, calls } = makeStub();
+      expect(await listRecognizedPaths('/repo', [], stub)).to.deep.equal([]);
+      expect(calls).to.have.length(0);
+    });
+
+    it('returns nothing when git fails, so a stamp never blocks a write [unit]', async () => {
+      const { stub } = makeStub(() => {
+        throw new Error('not a git repository');
+      });
+      expect(await listRecognizedPaths('/repo', ['a.ts'], stub)).to.deep.equal([]);
     });
   });
 });

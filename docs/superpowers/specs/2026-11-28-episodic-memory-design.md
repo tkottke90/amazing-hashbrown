@@ -85,7 +85,7 @@ The UI may label the `episodes/` section "Field Notes". The label map (`PAGE_TYP
 
 - **Runbooks** are listed individually, like facts.
 - **Episodes** get one pointer line: the total count plus the three most recent date-prefixed titles. Orientation shows `index.md` truncated at 4000 characters (`wiki-orientation-format.ts`); listing every small episode would push facts out of the window.
-- The lint `index` check exempts episodes.
+- The lint `index` and `orphans` checks exempt episodes: the index carries a pointer line, not a bullet each, and nothing is expected to link to an immutable record. (The `orphans` exemption was not in the first draft; without it every episode would be flagged.)
 
 ### 4.4 Scaffolding and existing wikis
 
@@ -254,7 +254,7 @@ One rule of about six lines is added to `MEMORY_SECTION`, not a new top-level se
 
 Two stages, tracked on GitHub as a **parent issue with two sub-issues**, stage 2 depending on stage 1: parent [#469](https://github.com/tkottke90/amazing-hashbrown/issues/469), Stage 1 [#470](https://github.com/tkottke90/amazing-hashbrown/issues/470), Stage 2 [#471](https://github.com/tkottke90/amazing-hashbrown/issues/471). Delivery is **one PR per work package**, in order: Stage 1 is nine packages (WP0 to WP8) and Stage 2 is one (WP9).
 
-- **Stage 1** — the write path, the pipeline and the tool-output changes, with **no prompt change**: page types and directories, scaffolding, the three frontmatter fields, the run-settled event and its single store method, classify's per-kind booleans and the per-kind extractors, the shared header formatter, search fields and the `kind` filter, the `index.md` pointer line, and the lint changes in § 6 (supersession cleanup list, age for facts and runbooks, the episode `index` exemption). Then run the existing suites to confirm no regression.
+- **Stage 1** — the write path, the pipeline and the tool-output changes, with **no prompt change**: page types and directories, scaffolding, the three frontmatter fields, the run-settled event and its single store method, classify's per-kind booleans and the per-kind extractors, the shared header formatter, search fields and the `kind` filter, the `index.md` pointer line, and the lint changes in § 6 (supersession cleanup list, age for facts and runbooks, the episode `index` and `orphans` exemptions). Then run the existing suites to confirm no regression.
 - **Stage 2** — the `MEMORY_SECTION` rule, added only after the new recall evals fail without it and pass with it, then re-baselining (`/auto-update-baseline`).
 
 ## 10. Verification

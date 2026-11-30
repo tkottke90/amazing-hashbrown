@@ -20,7 +20,7 @@ This library handles the **mechanical side** of maintaining that wiki — the bo
 - **Writes** wiki pages atomically: upserts content, keeps `index.md` current, appends to `log.md`, and surfaces soft warnings (too few links, unknown tags) without blocking.
 - **Ingests** source material: hashes content, detects drift from prior ingests, writes immutable raw source files with provenance frontmatter.
 - **Cross-links** pages: inserts `[[wikilink]]` entries under a `## Related Pages` section.
-- **Lints** wiki health across 12 checks (broken links, orphans, stale pages, source drift, frontmatter validity, and more).
+- **Lints** wiki health across 14 checks (broken links, orphans, stale pages, source drift, frontmatter validity, superseded pages, and more).
 - **Builds a graph** of nodes and edges derived from wikilinks, contradictions, and source references — suitable for D3 force-graph and similar renderers.
 - **Searches semantically** using hybrid BM25 + embedding ranking with a pluggable `EmbeddingAdapter` — or keyword-only when no provider is configured.
 
@@ -150,7 +150,7 @@ const page = await wiki.readPage('entities/dns-server.md');
 
 ### Semantic search
 
-`semanticSearch` supports three modes. All three return `RankedResult[]` — `{ path, score, title }` sorted by relevance.
+`semanticSearch` supports three modes. All three return `RankedResult[]` — `{ path, score, title, kind, date }` sorted by relevance. `kind` is `'fact' | 'episode' | 'runbook'`; `date` is the episode's `as_of` or, for any other page, its `updated` date.
 
 ```ts
 // Hybrid mode (default): fuses BM25 keyword + embedding scores via RRF.
@@ -170,7 +170,11 @@ const results = await wiki.semanticSearch('unbound DNS', { mode: 'keyword' });
 // requires embeddingProvider; throws if none is configured
 const results = await wiki.semanticSearch('name resolution', { mode: 'semantic' });
 
-// results[0] → { path: 'entities/dns-server.md', score: 0.94, title: 'DNS Server' }
+// results[0] → { path: 'entities/dns-server.md', score: 0.94, title: 'DNS Server', kind: 'fact', date: '2026-11-28' }
+
+// Restrict to one kind. The filter narrows the candidate set before ranking and
+// before `limit`, so other kinds can't crowd a filtered search.
+const episodes = await wiki.semanticSearch('what happened with the resolver', { kind: 'episode' });
 ```
 
 Embeddings are persisted in `_embeddings.json` at the wiki root and updated incrementally — only pages whose body has changed since the last embed are re-processed. The index is invalidated and rebuilt automatically when the provider's model changes.
@@ -224,7 +228,7 @@ Every page type has a **kind**, available from `kindOf(type)`: the semantic type
 ### Linting
 
 ```ts
-// Run all 12 health checks
+// Run all 14 health checks
 const report = await wiki.lint();
 // report.ok — false if any error-severity finding exists
 // report.checks — LintFinding[]
@@ -237,7 +241,9 @@ const errors = report.checks.filter((c) => c.severity === 'error');
 const warnings = report.checks.filter((c) => c.severity === 'warn');
 ```
 
-The 12 checks: `broken_links`, `orphans`, `frontmatter`, `index`, `page_size`, `tag_audit`, `source_drift`, `log_rotation`, `stale`, `quality`, `contradictions`, `registry_sync`.
+The 14 checks: `broken_links`, `orphans`, `frontmatter`, `index`, `page_size`, `tag_audit`, `source_drift`, `log_rotation`, `stale`, `quality`, `contradictions`, `registry_sync`, `cross_wiki_links`, `superseded`.
+
+Episodes are treated differently by three of them. They are exempt from `index` (the index carries one pointer line, not a bullet each), from `orphans` (nothing is expected to link to an immutable record) and from `stale` (an episode records what happened and does not become false). `stale` also skips any page that has a `git` anchor or that another page supersedes, because those have better evidence than age. `superseded` lists every page named by another page's `supersedes`, whatever its age, and warns when a `supersedes` path names no page in this wiki.
 
 ### Building a graph
 

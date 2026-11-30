@@ -58,6 +58,20 @@ export function kindOf(type: PageType): PageKind {
   return KIND_BY_TYPE[type];
 }
 
+/**
+ * The kind of a page, from its frontmatter `type`. A page with a missing or
+ * unrecognised type falls back to its directory, so a hand-written page under
+ * `episodes/` is still read as an episode.
+ */
+export function kindOfPage(relPath: string, type: unknown): PageKind {
+  if (typeof type === 'string' && Object.prototype.hasOwnProperty.call(KIND_BY_TYPE, type)) {
+    return KIND_BY_TYPE[type as PageType];
+  }
+  if (relPath.startsWith(`${EPISODES_DIR}/`)) return 'episode';
+  if (relPath.startsWith('runbooks/')) return 'runbook';
+  return 'fact';
+}
+
 /** Every page type that has the given kind. */
 export function typesOfKind(kind: PageKind): PageType[] {
   return (Object.keys(KIND_BY_TYPE) as PageType[]).filter((t) => KIND_BY_TYPE[t] === kind);

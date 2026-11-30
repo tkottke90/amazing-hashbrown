@@ -35,6 +35,7 @@ import {
   WIKI_DIRS,
   WIKI_SUBDIRS,
   isoToday,
+  kindOfPage,
   pagePathFor,
   slugify,
   suggestRawPath,
@@ -367,15 +368,26 @@ export class LlmWiki {
   async semanticSearch(query: string, opts: SemanticSearchOptions = {}): Promise<RankedResult[]> {
     const limit = opts.limit ?? 10;
     const mode = opts.mode ?? (this.embeddingProvider ? 'hybrid' : 'keyword');
-    const contentPaths = await this.listContentPaths();
+    const allPaths = await this.listContentPaths();
 
-    if (contentPaths.length === 0) return [];
+    if (allPaths.length === 0) return [];
 
     // Build page text map once (needed for keyword + semantic refresh).
     const pageTexts: Map<string, string> = new Map();
-    for (const rel of contentPaths) {
+    for (const rel of allPaths) {
       pageTexts.set(rel, await readFileOr(this.abs(rel), ''));
     }
+
+    // The kind filter narrows the candidate set up front, so ranking, the RRF
+    // fallback rank and `limit` all see only pages of that kind. Filtering the
+    // ranked list afterwards would let other kinds crowd the limit.
+    const contentPaths = opts.kind
+      ? allPaths.filter(
+          (rel) => kindOfPage(rel, fm.parse(pageTexts.get(rel) ?? '').data.type) === opts.kind,
+        )
+      : allPaths;
+    if (contentPaths.length === 0) return [];
+    const candidates = new Set(contentPaths);
 
     // Helper: build a rank map from scored results (lower rank = better).
     const rankMap = (results: Array<{ path: string; score: number }>): Map<string, number> => {
@@ -419,10 +431,15 @@ export class LlmWiki {
       }
 
       const [queryVec] = await provider.embed([query]);
-      const semanticScores = index.getAll().map(({ relPath, vec }) => ({
-        path: relPath,
-        score: cosineSimilarity(queryVec ?? [], vec),
-      }));
+      // The embedding index holds every page ever embedded (including removed
+      // ones), so restrict it to this search's candidates.
+      const semanticScores = index
+        .getAll()
+        .filter(({ relPath }) => candidates.has(relPath))
+        .map(({ relPath, vec }) => ({
+          path: relPath,
+          score: cosineSimilarity(queryVec ?? [], vec),
+        }));
       semanticRanks = rankMap(semanticScores);
     }
 
@@ -459,7 +476,13 @@ export class LlmWiki {
         const raw = pageTexts.get(rel) ?? '';
         const { data } = fm.parse(raw);
         const title = String(data.title ?? pageStem(rel));
-        return { path: rel, score, title };
+        const kind = kindOfPage(rel, data.type);
+        const date =
+          kind === 'episode'
+            ? (normalizeDate(data.as_of) ??
+              /^(\d{4}-\d{2}-\d{2})-/.exec(path.posix.basename(rel))?.[1])
+            : normalizeDate(data.updated);
+        return { path: rel, score, title, kind, ...(date ? { date } : {}) };
       }),
     );
   }

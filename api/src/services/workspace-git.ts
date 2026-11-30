@@ -144,6 +144,42 @@ export async function getHeadCommit(
   }
 }
 
+// Which of `candidates` (repo-relative paths) git recognizes: files it tracks,
+// plus untracked files that are not ignored — so a file created this session
+// and not yet committed still counts. Anything else (a typo, an ignored build
+// output, a path outside the repo) is silently dropped. Returns [] when git
+// fails (not a repo, timeout), so a caller degrades to "no paths" rather than
+// failing a write. The full file list is read and intersected in JS rather than
+// passed to git as a pathspec: candidate paths come from a model, and a
+// pathspec would give them git's `:(...)` magic syntax.
+export async function listRecognizedPaths(
+  location: string,
+  candidates: string[],
+  execFileFn: ExecFileFn = execFileAsync,
+): Promise<string[]> {
+  if (candidates.length === 0) return [];
+  try {
+    const result = await execFileFn(
+      'git',
+      ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
+      // A large repo's file list can exceed execFile's 1 MB default buffer.
+      { cwd: location, timeout: GIT_READ_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 },
+    );
+    const known = new Set(result.stdout.split('\0').filter(Boolean));
+    const seen = new Set<string>();
+    const recognized: string[] = [];
+    for (const candidate of candidates) {
+      if (known.has(candidate) && !seen.has(candidate)) {
+        seen.add(candidate);
+        recognized.push(candidate);
+      }
+    }
+    return recognized;
+  } catch {
+    return [];
+  }
+}
+
 // fromSha === null means the first-commit case (no prior HEAD to diff
 // against) — falls back to every file currently tracked, via `git
 // ls-files`, rather than a `git diff` with no base to compare to.
