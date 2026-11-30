@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, before, after } from 'mocha';
@@ -505,6 +506,214 @@ describe('services/wiki-write', () => {
         store,
       );
       expect(result).to.deep.equal({ status: 'wiki_archived', wikiId: 'archived-wiki' });
+    });
+  });
+
+  describe('episodes, Git Anchors and supersession', () => {
+    let repoDir: string;
+    let gitWorkspaceId: string;
+    let plainWorkspaceId: string;
+    let headCommit: string;
+
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd: repoDir, encoding: 'utf8' }).trim();
+
+    before(() => {
+      repoDir = join(dir, 'anchored-repo');
+      mkdirSync(join(repoDir, 'src'), { recursive: true });
+      writeFileSync(join(repoDir, 'src', 'auth.ts'), 'export {};\n');
+      git('init', '-q');
+      git('add', '.');
+      git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'init');
+      headCommit = git('rev-parse', 'HEAD');
+      gitWorkspaceId = store.createWorkspace({
+        name: 'Anchored',
+        location: repoDir,
+        git: true,
+      }).id;
+      plainWorkspaceId = store.createWorkspace({
+        name: 'Plain',
+        location: join(dir, 'plain-ws'),
+        git: false,
+      }).id;
+    });
+
+    const create = (title: string, extra: Partial<Parameters<typeof createWikiPage>[0]> = {}) =>
+      createWikiPage(
+        {
+          wikiId: 'test-wiki',
+          title,
+          content: `${title} body.`,
+          section: 'entity',
+          ...extra,
+        },
+        registry,
+        undefined,
+        store,
+      );
+
+    it('stamps the Git Anchor with only git-recognized paths [orchestration]', async () => {
+      const result = await create('Anchored Fact', {
+        workspaceId: gitWorkspaceId,
+        gitPaths: ['src/auth.ts', 'src/invented.ts'],
+      });
+      expect(result.status).to.equal('written');
+      if (result.status !== 'written') return;
+      const page = await (await registry.load('test-wiki')).readPage(result.result.path);
+      expect(page.frontmatter.git).to.deep.equal({
+        repo: { location: repoDir },
+        commit: headCommit,
+        paths: ['src/auth.ts'],
+      });
+    });
+
+    it('stamps no anchor for a workspace that is not git-backed [orchestration]', async () => {
+      const result = await create('Unanchored Fact', {
+        workspaceId: plainWorkspaceId,
+        gitPaths: ['src/auth.ts'],
+      });
+      if (result.status !== 'written') throw new Error('expected written');
+      const page = await (await registry.load('test-wiki')).readPage(result.result.path);
+      expect(page.frontmatter.git).to.equal(undefined);
+    });
+
+    it('writes an episode under a date-prefixed filename using as_of [orchestration]', async () => {
+      const result = await create('Tried Cache Fix', { section: 'episode', asOf: '2026-11-20' });
+      if (result.status !== 'written') throw new Error('expected written');
+      expect(result.result.path).to.equal('episodes/2026-11-20-tried-cache-fix.md');
+      const page = await (await registry.load('test-wiki')).readPage(result.result.path);
+      expect(page.frontmatter.as_of).to.equal('2026-11-20');
+    });
+
+    it('does not treat two similar episodes as duplicates [orchestration]', async () => {
+      const first = await create('Retry Strategy Attempt', {
+        section: 'episode',
+        asOf: '2026-11-21',
+        content: 'Tried exponential backoff on the retry strategy for the sync job.',
+      });
+      const second = await create('Retry Strategy Attempt Again', {
+        section: 'episode',
+        asOf: '2026-11-22',
+        content: 'Tried exponential backoff on the retry strategy for the sync job.',
+      });
+      expect(first.status).to.equal('written');
+      expect(second.status).to.equal('written');
+    });
+
+    it('records supersedes for pages that exist, with or without .md [orchestration]', async () => {
+      const older = await create('Old Episode', { section: 'episode', asOf: '2026-11-01' });
+      if (older.status !== 'written') throw new Error('expected written');
+      const newer = await create('New Episode', {
+        section: 'episode',
+        asOf: '2026-11-25',
+        supersedes: [older.result.path.replace(/\.md$/, '')],
+      });
+      if (newer.status !== 'written') throw new Error('expected written');
+      const page = await (await registry.load('test-wiki')).readPage(newer.result.path);
+      expect(page.frontmatter.supersedes).to.deep.equal([older.result.path]);
+    });
+
+    it('rejects supersedes naming a missing page, an outside path, or a non-content dir [unit]', async () => {
+      const result = await create('Bad Supersedes', {
+        section: 'episode',
+        supersedes: ['episodes/nope.md', '../outside.md', 'index.md'],
+      });
+      expect(result).to.deep.equal({
+        status: 'invalid_supersedes',
+        paths: ['episodes/nope.md', '../outside.md', 'index.md'],
+      });
+    });
+
+    it('rewrite re-stamps the anchor to the current HEAD [orchestration]', async () => {
+      const created = await create('Rewritten Fact', {
+        workspaceId: gitWorkspaceId,
+        gitPaths: ['src/auth.ts'],
+      });
+      if (created.status !== 'written') throw new Error('expected written');
+      writeFileSync(join(repoDir, 'src', 'other.ts'), 'export {};\n');
+      git('add', '.');
+      git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'more');
+      const newHead = git('rev-parse', 'HEAD');
+
+      const updated = await updateWikiPage(
+        {
+          wikiId: 'test-wiki',
+          path: created.result.path,
+          content: 'Rewritten body.',
+          mode: 'replace',
+          workspaceId: gitWorkspaceId,
+          gitPaths: ['src/other.ts'],
+        },
+        registry,
+        undefined,
+        store,
+      );
+      expect(updated.status).to.equal('written');
+      const page = await (await registry.load('test-wiki')).readPage(created.result.path);
+      expect(page.frontmatter.git).to.deep.equal({
+        repo: { location: repoDir },
+        commit: newHead,
+        paths: ['src/other.ts'],
+      });
+    });
+
+    it('append keeps the original anchor, since the old claims were not rechecked [orchestration]', async () => {
+      const created = await create('Appended Fact', {
+        workspaceId: gitWorkspaceId,
+        gitPaths: ['src/auth.ts'],
+      });
+      if (created.status !== 'written') throw new Error('expected written');
+      const before = (await (await registry.load('test-wiki')).readPage(created.result.path))
+        .frontmatter.git;
+
+      await updateWikiPage(
+        {
+          wikiId: 'test-wiki',
+          path: created.result.path,
+          content: '## More\nAdded later.',
+          mode: 'append',
+          workspaceId: gitWorkspaceId,
+          gitPaths: ['src/other.ts'],
+        },
+        registry,
+        undefined,
+        store,
+      );
+      const after = (await (await registry.load('test-wiki')).readPage(created.result.path))
+        .frontmatter.git;
+      expect(after).to.deep.equal(before);
+    });
+
+    it('keeps as_of, anchor and supersedes of an episode through an update [orchestration]', async () => {
+      const older = await create('Superseded Ep', { section: 'episode', asOf: '2026-10-01' });
+      if (older.status !== 'written') throw new Error('expected written');
+      const created = await create('Immutable Ep', {
+        section: 'episode',
+        asOf: '2026-11-10',
+        workspaceId: gitWorkspaceId,
+        gitPaths: ['src/auth.ts'],
+        supersedes: [older.result.path],
+      });
+      if (created.status !== 'written') throw new Error('expected written');
+      const wiki = await registry.load('test-wiki');
+      const before = (await wiki.readPage(created.result.path)).frontmatter;
+
+      await updateWikiPage(
+        {
+          wikiId: 'test-wiki',
+          path: created.result.path,
+          content: 'Corrected wording.',
+          mode: 'replace',
+          workspaceId: gitWorkspaceId,
+        },
+        registry,
+        undefined,
+        store,
+      );
+      const after = (await wiki.readPage(created.result.path)).frontmatter;
+      expect(after.as_of).to.equal('2026-11-10');
+      expect(after.git).to.deep.equal(before.git);
+      expect(after.supersedes).to.deep.equal([older.result.path]);
     });
   });
 });

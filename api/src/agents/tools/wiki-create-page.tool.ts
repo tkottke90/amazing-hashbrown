@@ -141,6 +141,7 @@ export function makeWikiCreatePageTool(
           contradictions,
           dryRun,
           force,
+          workspaceId: config?.configurable?.workspaceId as string | undefined,
         },
         registry,
         resolveToolWriteScope(config, { workspaceStore: store, threadStore }),
@@ -177,6 +178,8 @@ export function makeWikiCreatePageTool(
           return wikiWriteDeniedMessage(result);
         case 'wiki_archived':
           return wikiArchivedMessage(result.wikiId);
+        case 'invalid_supersedes':
+          return `These supersedes paths do not name an existing page: ${result.paths.join(', ')}.`;
       }
     },
     {

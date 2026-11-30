@@ -1,9 +1,12 @@
+import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import type { PageType, Warning, WikiRegistry } from '@tkottke90/llm-wiki';
+import { WIKI_SUBDIRS } from '@tkottke90/llm-wiki';
+import type { GitAnchor, PageType, Warning, WikiRegistry } from '@tkottke90/llm-wiki';
 import { getWikiRegistry } from './wiki.js';
 import { getWorkspaceStore, type WorkspaceStore } from './workspace-store.js';
 import { isWikiDomainArchived } from './wiki-archive-guard.js';
 import { checkWikiWrite, type WikiWriteDenial, type WikiWriteScope } from './wiki-write-scope.js';
+import { stampGitAnchor } from './wiki-git-anchor.js';
 
 export interface WikiWriteResult {
   path: string; // relative to the wiki root
@@ -28,13 +31,15 @@ export type CreateWikiPageResult =
   | { status: 'wiki_unavailable' }
   | { status: 'unknown_wiki'; wikiId: string }
   | WikiForbiddenResult
-  | { status: 'wiki_archived'; wikiId: string };
+  | { status: 'wiki_archived'; wikiId: string }
+  // Every path in `supersedes` must name an existing page in this wiki; these did not.
+  | { status: 'invalid_supersedes'; paths: string[] };
 
 export interface CreateWikiPageParams {
   wikiId: string;
   title: string;
   content: string;
-  section: PageType; // 'entity' | 'concept' | 'comparison' | 'query' | 'summary'
+  section: PageType; // 'entity' | 'concept' | 'comparison' | 'query' | 'summary' | 'episode' | 'runbook'
   tags?: string[];
   sources?: string[];
   summary?: string;
@@ -45,6 +50,52 @@ export interface CreateWikiPageParams {
   // Skip duplicate detection — only use after reading the blocking page and
   // confirming these are genuinely different documents.
   force?: boolean;
+  // The workspace this write happens from. Its repository, if it has one, is
+  // what the page's Git Anchor is stamped against; without it no anchor is set.
+  workspaceId?: string;
+  // ISO date (YYYY-MM-DD) the recorded event happened, for an episode. Defaults to today.
+  asOf?: string;
+  // Repository files the page is about. Code keeps only the ones git recognizes.
+  gitPaths?: string[];
+  // Older pages (wiki-relative) this page follows or replaces. Each must exist.
+  supersedes?: string[];
+}
+
+// A `supersedes` entry must name a content page that exists in this wiki. The
+// value comes from a model, so it is checked the same way updateWikiPage checks
+// an agent-supplied `path`: it must resolve inside the wiki, in a content
+// directory, to a file that exists. The `.md` may be omitted. Returns the
+// normalized pages, and the entries that did not qualify.
+async function resolveSupersedes(
+  wikiBasePath: string,
+  entries: string[],
+): Promise<{ valid: string[]; invalid: string[] }> {
+  const base = path.resolve(wikiBasePath);
+  const valid: string[] = [];
+  const invalid: string[] = [];
+  for (const entry of entries) {
+    const rel = (entry.endsWith('.md') ? entry : `${entry}.md`).replace(/^(\.\/)+/, '');
+    const segments = rel.split('/');
+    const target = path.resolve(base, rel);
+    const inContentDir =
+      segments.length === 2 &&
+      (WIKI_SUBDIRS as readonly string[]).includes(segments[0]!) &&
+      target.startsWith(base + path.sep);
+    let exists = false;
+    if (inContentDir) {
+      try {
+        exists = (await fs.stat(target)).isFile();
+      } catch {
+        exists = false;
+      }
+    }
+    if (exists) {
+      if (!valid.includes(rel)) valid.push(rel);
+    } else {
+      invalid.push(entry);
+    }
+  }
+  return { valid, invalid };
 }
 
 export function scopeDenial(scope: WikiWriteScope, wikiId: string): WikiForbiddenResult | null {
@@ -86,6 +137,10 @@ export async function createWikiPage(
     contradictions,
     dryRun,
     force,
+    workspaceId,
+    asOf,
+    gitPaths,
+    supersedes,
   } = params;
 
   let reg = registry;
@@ -111,8 +166,19 @@ export async function createWikiPage(
     return { status: 'wiki_archived', wikiId };
   }
 
-  const prep = await wiki.ingestPrep({ content, title, keywords: tags });
-  if (!force && prep.existingPages[0]) {
+  // Checked before the dry run so a preview reports a bad `supersedes` too.
+  let validSupersedes: string[] | undefined;
+  if (supersedes?.length) {
+    const resolved = await resolveSupersedes(wiki.basePath, supersedes);
+    if (resolved.invalid.length) return { status: 'invalid_supersedes', paths: resolved.invalid };
+    validSupersedes = resolved.valid;
+  }
+
+  // Episodes are never merged into an existing page, so two similar episodes
+  // are not duplicates: the duplicate check does not apply to them.
+  const prep =
+    section === 'episode' ? undefined : await wiki.ingestPrep({ content, title, keywords: tags });
+  if (!force && prep?.existingPages[0]) {
     const blockingPath = prep.existingPages[0];
     let existingTitle = blockingPath.split('/').pop()?.replace(/\.md$/, '') ?? blockingPath;
     try {
@@ -128,6 +194,12 @@ export async function createWikiPage(
     return { status: 'dry_run', title, wikiId, section };
   }
 
+  const git = await stampGitAnchor({
+    store: store ?? getWorkspaceStore(),
+    workspaceId,
+    proposedPaths: gitPaths,
+  });
+
   const result = await wiki.commitPage({
     type: section,
     title,
@@ -138,6 +210,9 @@ export async function createWikiPage(
     confidence,
     contested,
     contradictions,
+    asOf,
+    git,
+    supersedes: validSupersedes,
     relPath: undefined,
   });
 
@@ -169,6 +244,12 @@ export interface UpdateWikiPageParams {
   contested?: boolean; // omitted -> reuse existing page's value
   contradictions?: string[]; // omitted -> reuse existing page's value
   dryRun?: boolean;
+  // Used to re-stamp the page's Git Anchor on a full rewrite ('replace' mode).
+  // An 'append' never re-stamps: it adds to a page whose other claims were not
+  // rechecked, so it must not make the whole page look freshly verified.
+  workspaceId?: string;
+  // Repository files the rewritten page is about. Code keeps only the ones git recognizes.
+  gitPaths?: string[];
 }
 
 function extractH2Sections(body: string): string[] {
@@ -199,6 +280,8 @@ export async function updateWikiPage(
     contested,
     contradictions,
     dryRun,
+    workspaceId,
+    gitPaths,
   } = params;
 
   let reg = registry;
@@ -282,6 +365,25 @@ export async function updateWikiPage(
   const newSections = new Set(extractH2Sections(effectiveContent));
   const deletedSections = [...existingSections].filter((s) => !newSections.has(s));
 
+  // as_of and supersedes are never re-stamped: they record what the page was
+  // when written. The Git Anchor is re-stamped only by a full rewrite of a
+  // non-episode page (the agent reconsidered the whole page against the current
+  // subject). An append keeps the old anchor, and an episode is immutable, so
+  // its anchor is stamped once. When there is nothing to stamp against (a
+  // rewrite from a workspace with no repository) the existing anchor is kept
+  // rather than dropped.
+  const isEpisode = existing.frontmatter.type === 'episode';
+  const restamped =
+    mode === 'replace' && !isEpisode
+      ? await stampGitAnchor({
+          store: store ?? getWorkspaceStore(),
+          workspaceId,
+          proposedPaths: gitPaths,
+        })
+      : undefined;
+  const effectiveGit: GitAnchor | undefined =
+    restamped ?? (existing.frontmatter.git as GitAnchor | undefined);
+
   const result = await wiki.commitPage({
     type: existing.frontmatter.type,
     title: existing.title,
@@ -292,6 +394,9 @@ export async function updateWikiPage(
     confidence: effectiveConfidence,
     contested: effectiveContested,
     contradictions: effectiveContradictions,
+    asOf: existing.frontmatter.as_of,
+    git: effectiveGit,
+    supersedes: existing.frontmatter.supersedes,
     relPath,
   });
 
