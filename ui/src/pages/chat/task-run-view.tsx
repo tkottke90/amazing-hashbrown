@@ -138,7 +138,12 @@ export function TaskRunView({ threadId }: { threadId: string }) {
         <div class="flex flex-col gap-4 p-4 pb-2">
           {scrollMessages.map((msg) => (
             // No onRetry/onFork: ThreadMessageItem hides both actions.
-            <ThreadMessageItem key={msg.id} message={msg} onHitlAnswer={thread.submitHitlAnswer} />
+            <ThreadMessageItem
+              key={msg.id}
+              message={msg}
+              exportThreadId={threadId}
+              onHitlAnswer={thread.submitHitlAnswer}
+            />
           ))}
         </div>
       </ChatMessageScrollWrapper>

@@ -13,6 +13,7 @@ import { WakeupCard } from './wakeup-card';
 import { WakeupFiredMarker } from './wakeup-fired-marker';
 import { WikiOrientationMessage } from './wiki-orientation-message';
 import { WorkspaceSummaryMessage } from './workspace-summary-message';
+import { ExportEvalAction } from './eval-export-dialog';
 import type { ThreadMessage } from '../types/thread-message';
 
 interface ThreadMessageItemProps {
@@ -20,6 +21,10 @@ interface ThreadMessageItemProps {
   // The thread the message belongs to — lets interactive cards (wake-up
   // Cancel / Trigger now) act on it. Omitted by read-only views.
   threadId?: string;
+  // Read-only views (task runs, archived threads) deliberately omit `threadId`
+  // so wake-up cards stay inert there, but a finished response can still be
+  // exported as an eval case — they pass this instead. Falls back to threadId.
+  exportThreadId?: string;
   onHitlAnswer: (promptId: string, answer: string) => void;
   onRetry?: () => void;
   onFork?: (seq: number) => void;
@@ -35,6 +40,7 @@ interface ThreadMessageItemProps {
 export function ThreadMessageItem({
   message,
   threadId,
+  exportThreadId,
   onHitlAnswer,
   onRetry,
   onFork,
@@ -72,6 +78,11 @@ export function ThreadMessageItem({
             message.status === 'done' && message.seq !== undefined && onFork
               ? () => onFork(message.seq!)
               : undefined
+          }
+          exportAction={
+            (exportThreadId ?? threadId) && message.seq !== undefined ? (
+              <ExportEvalAction threadId={(exportThreadId ?? threadId)!} seq={message.seq} />
+            ) : undefined
           }
         />
       );

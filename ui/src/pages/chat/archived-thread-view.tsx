@@ -63,7 +63,12 @@ export function ArchivedThreadView({ threadId }: { threadId: string }) {
             // thread is read-only regardless — the backend 409s any of
             // chat/retry/fork/hitl-answer on an archived thread, so there
             // is no client-side blocking logic to add here either.
-            <ThreadMessageItem key={msg.id} message={msg} onHitlAnswer={thread.submitHitlAnswer} />
+            <ThreadMessageItem
+              key={msg.id}
+              message={msg}
+              exportThreadId={threadId}
+              onHitlAnswer={thread.submitHitlAnswer}
+            />
           ))}
         </div>
       </ChatMessageScrollWrapper>
