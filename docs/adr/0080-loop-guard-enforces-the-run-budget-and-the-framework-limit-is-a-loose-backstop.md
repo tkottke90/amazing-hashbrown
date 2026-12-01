@@ -4,7 +4,7 @@ status: accepted
 
 # The Loop Guard enforces the Run Budget; the framework's graph limit is a loose Backstop
 
-The Loop Guard counts LLM calls against `recursionLimit` and checks in at 75% of it, but the same number was also handed to LangGraph, which counts every node execution. Each middleware `beforeModel` hook is its own node, so a task-style stack burns about six supersteps per LLM call: a measured run died after 16 LLM calls at the default limit of 100, and the Check-In at 75 could never fire. We decided the Loop Guard is the sole enforcer of the **Run Budget** (in LLM calls), and the framework limit is set to a fixed multiple of it (10×) as a **Backstop** that only a broken guard would ever reach.
+The Loop Guard counts LLM calls against `recursionLimit` and checks in at 75% of it, but the same number was also handed to LangGraph, which counts every node execution. Each middleware `beforeModel` hook is its own node, so a task-style stack burns about six supersteps per LLM call: a measured run died after 16 LLM calls at the default limit of 100, and the Check-In at 75 could never fire. We decided the Loop Guard is the sole enforcer of the **Run Budget** (in LLM calls), and the framework limit is set as a **Backstop** that only a broken guard would ever reach: 10 supersteps for every LLM call of the longest stretch a Run can go unattended (the Check-In interval times the Auto-Continue cap plus one, so 2250 at the defaults), never less than 10 per budgeted call.
 
 ## Considered Options
 

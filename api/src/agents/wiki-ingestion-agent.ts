@@ -28,6 +28,7 @@ import { wikiReferenceExpansionMiddleware } from './wiki-reference-expansion.mid
 import { binaryContentFetchMiddleware } from './binary-content-fetch.middleware.js';
 import { modelInputSnapshotMiddleware } from './model-input-snapshot.middleware.js';
 import { env } from '../config/env.js';
+import { resolveRunBudget } from './run-budget.js';
 
 export type WikiIngestionAgent = Awaited<ReturnType<typeof buildWikiIngestionAgent>>['agent'];
 
@@ -68,7 +69,7 @@ export function buildWikiIngestionMiddleware() {
   return [
     contentBlockSanitizerMiddleware,
     createRecursionGuardMiddleware({
-      recursionLimit: env.agent?.recursionLimit ?? 100,
+      recursionLimit: resolveRunBudget().backstop,
       warnThreshold: env.agent?.recursionWarnThreshold ?? 0.75,
       loopGuard: env.agent?.loopGuard,
       escalationMode: 'interrupt',

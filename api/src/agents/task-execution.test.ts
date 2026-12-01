@@ -48,6 +48,7 @@ import { registerBroadcastClient, unregisterBroadcastClient } from '../services/
 import type { AppBroadcastEvent } from '@tkottke90/llm-common-types/chat';
 import { bootWakeupStore, getWakeupStore } from '../services/wakeup-store.js';
 import { bootWakeupRegistry } from '../services/wakeup-registry.js';
+import { resolveRunBudget } from './run-budget.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type RawEvent = Record<string, any>;
@@ -1792,19 +1793,22 @@ describe('agents/task-execution', () => {
       expect((markers[0]!.payload as Record<string, unknown>).outcome).to.equal('failed');
     });
 
-    it("uses subAgentRecursionLimit for streamEvents' recursionLimit, not the shared env.agent.recursionLimit (ADR-0062)", async () => {
-      configManager.set('agent', {
+    it("sizes streamEvents' Backstop from subAgentRecursionLimit, not the shared env.agent.recursionLimit (ADR-0062, ADR-0080)", async () => {
+      const agentConfig = {
         roles: { researcher: {} },
         subAgentRecursionLimit: 7,
         recursionLimit: 999,
-      });
+      };
+      configManager.set('agent', agentConfig);
       const entry = makeSubAgentEntry({ parentThreadId: 'parent-h', dispatchGroupId: 'group-h' });
       const { agent, configs } = spyStreamEventsConfig(fakeAgent(COMPLETE_TASK_DONE_EVENTS));
 
       await executeTask(entry, { buildSubAgentAgent: fakeBuildSubAgentAgent(agent) });
 
       expect(configs).to.have.length(1);
-      expect((configs[0] as { recursionLimit: number }).recursionLimit).to.equal(7);
+      expect((configs[0] as { recursionLimit: number }).recursionLimit).to.equal(
+        resolveRunBudget('subAgent', agentConfig).backstop,
+      );
     });
   });
 
@@ -1852,14 +1856,17 @@ describe('agents/task-execution', () => {
       expect(store.getQueueEntry(entry.id)!.summary ?? '').to.not.include('no longer exists');
     });
 
-    it('uses the shared env.agent.recursionLimit, not subAgentRecursionLimit [orchestration]', async () => {
-      configManager.set('agent', { roles: {}, subAgentRecursionLimit: 7, recursionLimit: 999 });
+    it('sizes the Backstop from the shared env.agent.recursionLimit, not subAgentRecursionLimit [orchestration]', async () => {
+      const agentConfig = { roles: {}, subAgentRecursionLimit: 7, recursionLimit: 999 };
+      configManager.set('agent', agentConfig);
       const entry = makePlacementEntry();
       const { agent, configs } = spyStreamEventsConfig(fakeAgent(COMPLETE_TASK_DONE_EVENTS));
 
       await executeTask(entry, { buildTaskAgent: fakeBuildTaskAgent(agent) });
 
-      expect((configs[0] as { recursionLimit: number }).recursionLimit).to.equal(999);
+      expect((configs[0] as { recursionLimit: number }).recursionLimit).to.equal(
+        resolveRunBudget('standard', agentConfig).backstop,
+      );
     });
   });
 
@@ -1888,15 +1895,18 @@ describe('agents/task-execution', () => {
       configManager.set('agent', { roles: {} });
     });
 
-    it("uses the shared env.agent.recursionLimit, not subAgentRecursionLimit, for an origin='user' task", async () => {
-      configManager.set('agent', { roles: {}, subAgentRecursionLimit: 7, recursionLimit: 999 });
+    it("sizes the Backstop from the shared env.agent.recursionLimit, not subAgentRecursionLimit, for an origin='user' task", async () => {
+      const agentConfig = { roles: {}, subAgentRecursionLimit: 7, recursionLimit: 999 };
+      configManager.set('agent', agentConfig);
       const entry = makeGlobalEntry('Ordinary task');
       const { agent, configs } = spyStreamEventsConfig(fakeAgent(COMPLETE_TASK_DONE_EVENTS));
 
       await executeTask(entry, { buildTaskAgent: fakeBuildTaskAgent(agent) });
 
       expect(configs).to.have.length(1);
-      expect((configs[0] as { recursionLimit: number }).recursionLimit).to.equal(999);
+      expect((configs[0] as { recursionLimit: number }).recursionLimit).to.equal(
+        resolveRunBudget('standard', agentConfig).backstop,
+      );
     });
   });
 

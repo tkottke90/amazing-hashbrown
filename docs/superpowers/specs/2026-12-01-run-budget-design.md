@@ -26,7 +26,7 @@ Evidence from the real database (40 Runs, export of 2026-12-01):
 
 | #   | Question                | Decision                                                                                                                                                                                                                          |
 | --- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | Who enforces the budget | The Loop Guard is the sole enforcer of the Run Budget. LangGraph's limit becomes a Backstop at a fixed 10× the budget (ADR-0080).                                                                                                 |
+| D1  | Who enforces the budget | The Loop Guard is the sole enforcer of the Run Budget. LangGraph's limit becomes a Backstop sized at 10 supersteps per LLM call of the longest unattended stretch, which is 2250 at the defaults (ADR-0080).                      |
 | D2  | Scope of the fix        | One shared helper returns both numbers; every agent that pairs the guard with a LangGraph limit uses it: task, chat, workspace chat, wiki, and sub-agent runs.                                                                    |
 | D3  | Default budget          | `recursionLimit` stays 100 LLM calls (Check-In at 75). `subAgentRecursionLimit` stays 25 LLM calls.                                                                                                                               |
 | D4  | Board Task Check-In     | Runs Reflection. A Converging verdict is an Auto-Continue; any other verdict raises the existing `recursion_limit_warning` HITL.                                                                                                  |
@@ -44,7 +44,7 @@ The Run Budget counts LLM calls (AI messages in graph state), as the guard does 
 
 ### 3.2 Limits handed to the framework
 
-A single helper returns, for a given Run Budget, the guard options and the LangGraph `recursionLimit` (Backstop = budget × 10). All call sites currently reading `env.agent.recursionLimit` or `subAgentRecursionLimit` for the LangGraph config (`chat-agent.ts`, `stream-handler.ts`, `workspace-chat-stream-handler.ts`, `wiki-stream-handler.ts`, `wiki-ingestion-agent.ts`, `headless-turn.ts`, `task-execution.ts`) go through it. Proposed (not yet confirmed): a Backstop hit is a bug in the guard, so it is reported as a distinct failure rather than as a normal Exhausted Run.
+A single helper returns, for a given Run Budget, the number of LLM calls the guard enforces and the LangGraph `recursionLimit` (the Backstop: 10 supersteps per call of the longest unattended stretch, i.e. the Check-In interval × (Auto-Continue cap + 1), so a Backstop can never fire before the third Check-In). All call sites currently reading `env.agent.recursionLimit` or `subAgentRecursionLimit` for the LangGraph config (`chat-agent.ts`, `stream-handler.ts`, `workspace-chat-stream-handler.ts`, `wiki-stream-handler.ts`, `wiki-ingestion-agent.ts`, `headless-turn.ts`, `task-execution.ts`) go through it. Proposed (not yet confirmed): a Backstop hit is a bug in the guard, so it is reported as a distinct failure rather than as a normal Exhausted Run.
 
 ### 3.3 Check-In by run type
 

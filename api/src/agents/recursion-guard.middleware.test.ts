@@ -980,4 +980,218 @@ describe('agents/recursion-guard.middleware', () => {
       });
     });
   });
+
+  describe('Run Budget window (counts LLM calls since the last genuine human message)', () => {
+    // Limit 8 / warn 0.5 -> Check-In every 4 LLM calls.
+    const options = { recursionLimit: 8, warnThreshold: 0.5 };
+
+    it('does not count LLM calls made before the latest human message', async () => {
+      // 1 old AI message + 3 new ones = 4 total (a multiple of 4), but only 3 in this turn.
+      const guard = createRecursionGuardMiddleware(options);
+      const state = {
+        messages: [
+          new HumanMessage('first question'),
+          new AIMessage('answer'),
+          new HumanMessage('second question'),
+          new AIMessage('a'),
+          new AIMessage('b'),
+          new AIMessage('c'),
+        ],
+      };
+      expect(await callBeforeModel(guard, state)).to.equal(undefined);
+    });
+
+    it('still fires when the current turn alone reaches the Check-In interval', async () => {
+      const guard = createRecursionGuardMiddleware(options);
+      const state = {
+        messages: [
+          new HumanMessage('first question'),
+          new AIMessage('answer'),
+          new HumanMessage('second question'),
+          new AIMessage('a'),
+          new AIMessage('b'),
+          new AIMessage('c'),
+          new AIMessage('d'),
+        ],
+      };
+      let threw = false;
+      try {
+        await callBeforeModel(guard, state);
+      } catch {
+        threw = true;
+      }
+      expect(threw, 'four calls in one turn should reach the Check-In').to.equal(true);
+    });
+
+    it('does not restart the window at a guard-injected [User guidance] message', async () => {
+      const guard = createRecursionGuardMiddleware(options);
+      const state = {
+        messages: [
+          new HumanMessage('start'),
+          new AIMessage('a'),
+          new AIMessage('b'),
+          new HumanMessage({
+            content: '[User guidance]: keep going',
+            additional_kwargs: { loopGuardKind: 'user-guidance' },
+          }),
+          new AIMessage('c'),
+          new AIMessage('d'),
+        ],
+      };
+      let threw = false;
+      try {
+        await callBeforeModel(guard, state);
+      } catch {
+        threw = true;
+      }
+      expect(threw, 'guidance is part of the same run, so 4 calls have been made').to.equal(true);
+    });
+
+    it('does not restart the window at a Reflection guidance message', async () => {
+      const guard = createRecursionGuardMiddleware(options);
+      const state = {
+        messages: [
+          new HumanMessage('start'),
+          new AIMessage('a'),
+          new AIMessage('b'),
+          new HumanMessage({
+            content: 'keep narrowing',
+            additional_kwargs: { loopGuardKind: 'reflection-guidance' },
+          }),
+          new AIMessage('c'),
+          new AIMessage('d'),
+        ],
+      };
+      let threw = false;
+      try {
+        await callBeforeModel(guard, state);
+      } catch {
+        threw = true;
+      }
+      expect(threw).to.equal(true);
+    });
+  });
+
+  describe('Auto-Continue at a board Task Run Check-In', () => {
+    const options = { recursionLimit: 8, warnThreshold: 0.5, autoContinue: true }; // Check-In every 4 calls
+
+    function stateAtCheckIn(aiCount: number, priorAutoContinues = 0) {
+      const messages: unknown[] = [new HumanMessage('start')];
+      for (let i = 0; i < aiCount; i++) {
+        messages.push(
+          new AIMessage({ content: '', tool_calls: [{ id: `c${i}`, name: 'probe', args: {} }] }),
+        );
+        messages.push(
+          new ToolMessage({ content: `out ${i}`, name: 'probe', tool_call_id: `c${i}` }),
+        );
+        if (i + 1 < aiCount && (i + 1) % 4 === 0 && priorAutoContinues > 0) {
+          messages.push(
+            new HumanMessage({
+              content: 'keep going',
+              additional_kwargs: { loopGuardKind: 'auto-continue' },
+            }),
+          );
+          priorAutoContinues -= 1;
+        }
+      }
+      return { messages };
+    }
+
+    it('continues without interrupting when Reflection judges the Run Converging', async () => {
+      const guard = createRecursionGuardMiddleware({
+        ...options,
+        evaluateLoopProgress: async () => ({
+          converging: true,
+          summary: 'making progress',
+          guidance: 'next, verify the write',
+        }),
+      });
+      const result = (await callBeforeModel(guard, stateAtCheckIn(4))) as {
+        messages: HumanMessage[];
+      };
+      expect(result.messages).to.have.lengthOf(1);
+      expect(result.messages[0]!.content).to.equal('next, verify the write');
+      expect(result.messages[0]!.additional_kwargs?.loopGuardKind).to.equal('auto-continue');
+    });
+
+    it('interrupts when Reflection judges the Run not Converging', async () => {
+      const guard = createRecursionGuardMiddleware({
+        ...options,
+        evaluateLoopProgress: async () => ({ converging: false, summary: 'going in circles' }),
+      });
+      let threw = false;
+      try {
+        await callBeforeModel(guard, stateAtCheckIn(4));
+      } catch {
+        threw = true;
+      }
+      expect(threw).to.equal(true);
+    });
+
+    it('allows a second Auto-Continue', async () => {
+      const guard = createRecursionGuardMiddleware({
+        ...options,
+        evaluateLoopProgress: async () => ({ converging: true, summary: 'still going' }),
+      });
+      const result = (await callBeforeModel(guard, stateAtCheckIn(8, 1))) as {
+        messages: HumanMessage[];
+      };
+      expect(result.messages[0]!.additional_kwargs?.loopGuardKind).to.equal('auto-continue');
+    });
+
+    it('interrupts at the third Check-In without consulting Reflection', async () => {
+      let reflectionCalls = 0;
+      const guard = createRecursionGuardMiddleware({
+        ...options,
+        evaluateLoopProgress: async () => {
+          reflectionCalls += 1;
+          return { converging: true, summary: 'would continue' };
+        },
+      });
+      let threw = false;
+      try {
+        await callBeforeModel(guard, stateAtCheckIn(12, 2));
+      } catch {
+        threw = true;
+      }
+      expect(threw, 'cap of 2 Auto-Continues reached').to.equal(true);
+      expect(
+        reflectionCalls,
+        'no point spending an LLM call on a Check-In that will escalate',
+      ).to.equal(0);
+    });
+
+    it('does not reflect when autoContinue is off (interactive chat)', async () => {
+      let reflectionCalls = 0;
+      const guard = createRecursionGuardMiddleware({
+        recursionLimit: 8,
+        warnThreshold: 0.5,
+        evaluateLoopProgress: async () => {
+          reflectionCalls += 1;
+          return { converging: true, summary: 'x' };
+        },
+      });
+      let threw = false;
+      try {
+        await callBeforeModel(guard, stateAtCheckIn(4));
+      } catch {
+        threw = true;
+      }
+      expect(threw).to.equal(true);
+      expect(reflectionCalls).to.equal(0);
+    });
+
+    it('reflects over the most recent tool calls, using the existing long-run reason', async () => {
+      let seen: { reason: string; calls: number } | undefined;
+      const guard = createRecursionGuardMiddleware({
+        ...options,
+        evaluateLoopProgress: async (params) => {
+          seen = { reason: params.reason, calls: params.toolCallPairs.length };
+          return { converging: true, summary: 'ok' };
+        },
+      });
+      await callBeforeModel(guard, stateAtCheckIn(4));
+      expect(seen).to.deep.equal({ reason: 'streak', calls: 4 });
+    });
+  });
 });

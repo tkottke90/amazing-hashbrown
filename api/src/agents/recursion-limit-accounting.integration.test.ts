@@ -31,6 +31,7 @@ import { createRecursionGuardMiddleware } from './recursion-guard.middleware.js'
 import { contentBlockSanitizerMiddleware } from './content-block-sanitizer.middleware.js';
 import { binaryContentFetchMiddleware } from './binary-content-fetch.middleware.js';
 import { createTaskFileStateMiddleware } from './task-file-state.middleware.js';
+import { resolveRunBudget } from './run-budget.js';
 
 // One tool call per LLM call, forever. Counts how many times it was invoked.
 class CountingLoopModel extends BaseChatModel {
@@ -55,8 +56,13 @@ const noOpTool = tool(async () => 'ok', {
 });
 
 // Same defaults as env.agent (AgentSchema): recursionLimit 100, warn at 0.75.
-const PROD_RECURSION_LIMIT = 100;
-const PROD_WARN_THRESHOLD = 0.75;
+const PROD_BUDGET = resolveRunBudget('standard', {
+  recursionLimit: 100,
+  recursionWarnThreshold: 0.75,
+  subAgentRecursionLimit: 25,
+});
+const PROD_RECURSION_LIMIT = PROD_BUDGET.llmCalls;
+const PROD_WARN_THRESHOLD = PROD_BUDGET.warnThreshold;
 
 // Drives the graph until it pauses or throws; returns what happened.
 async function drive(
@@ -113,7 +119,6 @@ describe('agents/recursion-limit accounting (integration)', () => {
     const { error, llmCalls } = await drive(agent, model, 'baseline', 60);
     expect(error?.name, 'should hit the hard limit').to.equal('GraphRecursionError');
     // Reported, not asserted tightly: lets a reader see the per-cycle cost.
-    // eslint-disable-next-line no-console
     console.log(
       `      [baseline] limit=60 -> ${llmCalls} LLM calls (${(60 / llmCalls).toFixed(2)} supersteps/call)`,
     );
@@ -144,7 +149,6 @@ describe('agents/recursion-limit accounting (integration)', () => {
     });
     const stack = await drive(stackAgent, stackModel, 'cost-stack', 60);
 
-    // eslint-disable-next-line no-console
     console.log(
       `      [cost] guard-only: ${base.llmCalls} LLM calls; +3 beforeModel middleware: ${stack.llmCalls} LLM calls (limit=60)`,
     );
@@ -154,10 +158,7 @@ describe('agents/recursion-limit accounting (integration)', () => {
     ).to.be.lessThan(base.llmCalls);
   });
 
-  // SKIPPED: documents a known bug (guard counts LLM calls, LangGraph counts
-  // supersteps, so the check-in is unreachable at production defaults). Remove
-  // `.skip` together with the fix.
-  it.skip(`guard check-in fires before GraphRecursionError at production defaults with a task-style stack ${'[orchestration]'}`, async () => {
+  it(`guard check-in fires before GraphRecursionError at production defaults with a task-style stack ${'[orchestration]'}`, async () => {
     // THE regression assertion. The guard is configured exactly as in
     // buildTaskAgent (limit 100, warn 0.75 -> check-in at 75 LLM calls) and
     // LangGraph gets the same 100. If superstep cost per LLM call > 1.33 this
@@ -183,9 +184,8 @@ describe('agents/recursion-limit accounting (integration)', () => {
       agent,
       model,
       'prod-defaults',
-      PROD_RECURSION_LIMIT,
+      PROD_BUDGET.backstop,
     );
-    // eslint-disable-next-line no-console
     console.log(
       `      [prod] limit=${PROD_RECURSION_LIMIT}: died after ${llmCalls} LLM calls; error=${error?.name ?? 'none'}; interrupt=${interrupt?.kind ?? 'none'} (guard threshold = ${Math.floor(PROD_RECURSION_LIMIT * PROD_WARN_THRESHOLD)})`,
     );

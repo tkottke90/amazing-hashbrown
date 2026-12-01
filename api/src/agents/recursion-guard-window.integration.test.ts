@@ -130,10 +130,7 @@ describe('agents/recursion-guard Run Budget window (integration)', () => {
     return { interrupt, aiMessages: state.values.messages.filter(isAIMessage).length };
   }
 
-  // SKIPPED until the window fix lands (spec § 8 O1): today the count is
-  // cumulative across turns, so the second turn is interrupted. Remove `.skip`
-  // together with the fix.
-  it.skip(`short turns never trigger a Check-In, however long the conversation gets ${'[orchestration]'}`, async () => {
+  it(`short turns never trigger a Check-In, however long the conversation gets ${'[orchestration]'}`, async () => {
     // 2 tool calls + 1 text reply = 3 LLM calls per turn, below the Check-In
     // interval of 4. Four turns = 12 AI messages in the thread's state.
     const agent = buildAgent(2);
@@ -158,5 +155,35 @@ describe('agents/recursion-guard Run Budget window (integration)', () => {
 
     expect(interrupt?.kind).to.equal('recursion_limit_warning');
     expect(interrupt?.stepsUsed).to.equal(CHECK_IN_EVERY);
+  });
+
+  it(`a board Task Run Auto-Continues twice, then escalates at the third Check-In ${'[orchestration]'}`, async () => {
+    // Real graph, stubbed Reflection that always says Converging. The Run
+    // needs far more than 12 calls, so it must be stopped by the cap, after
+    // exactly two silent continues.
+    let reflections = 0;
+    const agent = createAgent({
+      model: new ScriptedTurnModel(1000),
+      tools: [noOpTool],
+      checkpointer,
+      middleware: [
+        createRecursionGuardMiddleware({
+          recursionLimit: BUDGET,
+          warnThreshold: WARN,
+          escalationMode: 'interrupt',
+          autoContinue: true,
+          evaluateLoopProgress: async () => {
+            reflections += 1;
+            return { converging: true, summary: 'still making progress' };
+          },
+        }),
+      ],
+    });
+
+    const { interrupt } = await sendTurn(agent, 'window-auto-continue', 'run the whole task');
+
+    expect(reflections, 'Reflection consulted at Check-Ins 1 and 2 only').to.equal(2);
+    expect(interrupt?.kind).to.equal('recursion_limit_warning');
+    expect(interrupt?.stepsUsed, 'third Check-In, 3 x the interval').to.equal(CHECK_IN_EVERY * 3);
   });
 });

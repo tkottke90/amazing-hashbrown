@@ -60,6 +60,40 @@ export interface RecursionGuardOptions {
   // 'interrupt'-mode caller (chat/task runs have no equivalent concept).
   // See GLOSSARY.md § Loop Guard, ADR-0062.
   hasDelivered?: () => boolean;
+  // Board Task Runs only: at a step-count Check-In, run Reflection and let a
+  // Converging Run continue without asking anyone (an Auto-Continue), up to
+  // AUTO_CONTINUE_CAP per Run. Omitted by chat (a person is present) and by
+  // sub-agent runs ('throw' mode never interrupts). See GLOSSARY.md § Loop
+  // Guard, docs/superpowers/specs/2026-12-01-run-budget-design.md.
+  autoContinue?: boolean;
+}
+
+// Fixed, deliberately not configurable (same reasoning as ADR-0056's
+// Exhaustion Cap): a knob invites turning it back into the bug.
+export const AUTO_CONTINUE_CAP = 2;
+
+// Cap on how many recent tool calls a Check-In's Reflection is shown —
+// same bound the streak/stagnation reflection already uses.
+const CHECK_IN_REFLECTION_MAX_CALLS = 15;
+
+// Messages the guard (or another middleware) injects carry a loopGuardKind
+// so they are never mistaken for the user's own message when finding where
+// the current Run's window starts.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function isGenuineHumanMessage(msg: any): boolean {
+  return isHumanMessage(msg) && !msg.additional_kwargs?.loopGuardKind;
+}
+
+// The Run Budget counts LLM calls since the user's latest message, not since
+// the start of the thread — in a long-lived chat the whole-thread count made
+// a Check-In fire mid-turn because of an old conversation. For a board Task
+// Run (a single kickoff message) the window is the whole Run.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function currentRunWindow(messages: any[]): any[] {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (isGenuineHumanMessage(messages[i])) return messages.slice(i);
+  }
+  return messages;
 }
 
 // Strips ISO-8601 timestamp substrings and surrounding whitespace before
@@ -212,6 +246,7 @@ export function createRecursionGuardMiddleware(options: RecursionGuardOptions) {
     taskId,
     evaluateLoopProgress: evaluateLoopProgressImpl = evaluateLoopProgress,
     hasDelivered,
+    autoContinue = false,
   } = options;
   const stepThreshold = Math.floor(recursionLimit * warnThreshold);
   // Omitting `loopGuard` entirely (not just `{ enabled: false }`) reproduces
@@ -259,7 +294,14 @@ export function createRecursionGuardMiddleware(options: RecursionGuardOptions) {
     );
 
     if (typeof answer === 'string' && answer !== CONTINUE_CHOICE) {
-      return { messages: [new HumanMessage(`[User guidance]: ${answer}`)] };
+      return {
+        messages: [
+          new HumanMessage({
+            content: `[User guidance]: ${answer}`,
+            additional_kwargs: { loopGuardKind: 'user-guidance' },
+          }),
+        ],
+      };
     }
     return undefined;
   }
@@ -274,7 +316,8 @@ export function createRecursionGuardMiddleware(options: RecursionGuardOptions) {
     beforeModel: async (state: any, runtime: any) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const messages: any[] = state.messages as any[];
-      const completedSteps: number = messages.filter(isAIMessage).length;
+      const runWindow = currentRunWindow(messages);
+      const completedSteps: number = runWindow.filter(isAIMessage).length;
 
       // --- Step-count check-in (existing behavior; now escalation-mode-aware) ---
       if (escalationMode === 'throw' && hasDeliveryNudgeFired(messages, 'step_limit')) {
@@ -299,6 +342,40 @@ export function createRecursionGuardMiddleware(options: RecursionGuardOptions) {
         // escalating immediately (see GLOSSARY.md § Loop Guard, ADR-0062).
         if (escalationMode === 'throw') {
           return { messages: [deliveryNudgeMessage('step_limit')] };
+        }
+        if (autoContinue) {
+          // Board Task Run: spend one Reflection call to decide whether this
+          // Check-In needs a person. Skipped once the cap is reached — that
+          // Check-In escalates whatever Reflection would say.
+          const priorAutoContinues = runWindow.filter(
+            (m) => isHumanMessage(m) && m.additional_kwargs?.loopGuardKind === 'auto-continue',
+          ).length;
+          if (priorAutoContinues < AUTO_CONTINUE_CAP) {
+            const windowToolMessages = runWindow.filter(isToolMessage);
+            const recent = windowToolMessages.slice(-CHECK_IN_REFLECTION_MAX_CALLS).map((m) => ({
+              toolName: toolMessageName(m),
+              args: undefined,
+              output: m.content,
+            }));
+            const result = await evaluateLoopProgressImpl({
+              toolCallPairs: recent,
+              reason: 'streak',
+              threadId: runtime?.configurable?.thread_id,
+              taskId,
+              provider: runtime?.context?.provider,
+              model: runtime?.context?.model,
+            });
+            if (result.converging) {
+              return {
+                messages: [
+                  new HumanMessage({
+                    content: result.guidance ?? result.summary,
+                    additional_kwargs: { loopGuardKind: 'auto-continue' },
+                  }),
+                ],
+              };
+            }
+          }
         }
         return escalate(
           'step_limit',
@@ -361,7 +438,14 @@ export function createRecursionGuardMiddleware(options: RecursionGuardOptions) {
         });
 
         if (result.converging) {
-          return { messages: [new HumanMessage(result.guidance ?? result.summary)] };
+          return {
+            messages: [
+              new HumanMessage({
+                content: result.guidance ?? result.summary,
+                additional_kwargs: { loopGuardKind: 'reflection-guidance' },
+              }),
+            ],
+          };
         }
 
         if (escalationMode === 'throw') {

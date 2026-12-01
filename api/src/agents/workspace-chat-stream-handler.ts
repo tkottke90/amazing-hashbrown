@@ -42,6 +42,7 @@ import {
   resolveHitlPrompt,
   recordRetryAttempt,
 } from './thread-message-writer.js';
+import { resolveRunBudget } from './run-budget.js';
 
 // Reads .hashbrown/summaries/ under the workspace's location: the most
 // recent file's full content, plus older files reduced to a manifest
@@ -288,7 +289,7 @@ export async function streamWorkspaceChatToSse(
               model: effectiveModel,
               afterAgentEnabled: afterAgent,
             },
-            recursionLimit: env.agent?.recursionLimit ?? 100,
+            recursionLimit: resolveRunBudget().backstop,
             signal: controller.signal,
           }),
         );
@@ -518,7 +519,7 @@ export async function resumeWorkspaceChatToSse(
           turnObs.attach({
             ...config,
             version: 'v2',
-            recursionLimit: env.agent?.recursionLimit ?? 100,
+            recursionLimit: resolveRunBudget().backstop,
             context: {
               provider: effectiveProvider ?? env.defaultProvider,
               model: effectiveModel,
@@ -738,7 +739,7 @@ export async function retryWorkspaceChatToSse(
           turnObs.attach({
             ...config,
             version: 'v2',
-            recursionLimit: env.agent?.recursionLimit ?? 100,
+            recursionLimit: resolveRunBudget().backstop,
             context: {
               provider: effectiveProvider ?? env.defaultProvider,
               model: effectiveModel,
