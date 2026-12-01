@@ -264,3 +264,29 @@ describe('AssistantMessage — superseded (retried-over) rows', () => {
     expect(screen.getByText('Attempt failed — click to view')).toBeInTheDocument();
   });
 });
+
+describe('AssistantMessage — export action', () => {
+  const action = <button type="button">Export as eval case</button>;
+
+  it('shows the export action for a finished response that has a seq [unit]', () => {
+    render(
+      <AssistantMessage message={baseMessage({ seq: 4, content: 'hi' })} exportAction={action} />,
+    );
+    expect(screen.getByRole('button', { name: 'Export as eval case' })).toBeInTheDocument();
+  });
+
+  it('hides it while the response is still streaming [unit]', () => {
+    render(
+      <AssistantMessage
+        message={baseMessage({ status: 'streaming', seq: 4, content: 'hi' })}
+        exportAction={action}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Export as eval case' })).not.toBeInTheDocument();
+  });
+
+  it('hides it for a response with no seq, since the export is addressed by seq [unit]', () => {
+    render(<AssistantMessage message={baseMessage({ content: 'hi' })} exportAction={action} />);
+    expect(screen.queryByRole('button', { name: 'Export as eval case' })).not.toBeInTheDocument();
+  });
+});

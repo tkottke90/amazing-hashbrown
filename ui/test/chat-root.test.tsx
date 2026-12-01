@@ -2,10 +2,11 @@ import { render, screen, waitFor, cleanup } from '@testing-library/preact';
 
 const mockRoute = jest.fn();
 let mockPath = '/';
+let mockQuery: Record<string, string> = {};
 
 jest.mock('preact-iso', () => ({
   ...jest.requireActual('preact-iso'),
-  useLocation: () => ({ url: mockPath, path: mockPath, query: {}, route: mockRoute }),
+  useLocation: () => ({ url: mockPath, path: mockPath, query: mockQuery, route: mockRoute }),
 }));
 
 jest.mock('@/lib/sse', () => ({
@@ -16,6 +17,7 @@ jest.mock('@/lib/sse', () => ({
 import { ChatRoot } from '@/pages/chat';
 import { _resetThreadInstancesForTests } from '@/hooks/use-thread';
 import { ThemeProvider } from '@/hooks/use-theme';
+import { evalExportTarget } from '@/components/eval-export-dialog';
 
 const ARCHIVED_THREAD = 'archived-thread-1';
 
@@ -54,6 +56,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  mockQuery = {};
+  evalExportTarget.value = null;
   cleanup();
   _resetThreadInstancesForTests();
   jest.clearAllMocks();
@@ -70,5 +74,33 @@ describe('ChatRoot — archived-thread routing', () => {
 
     await waitFor(() => expect(screen.getByTestId('archived-thread-view')).toBeInTheDocument());
     expect(screen.queryByPlaceholderText(/message/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('ChatRoot — Thread Report deep link', () => {
+  it('opens the Eval Export dialog for ?exportEval=<seq> and clears the param [unit]', async () => {
+    mockQuery = { exportEval: '2' };
+    render(
+      <ThemeProvider>
+        <ChatRoot id={ARCHIVED_THREAD} />
+      </ThemeProvider>,
+    );
+
+    await waitFor(() =>
+      expect(evalExportTarget.value).toEqual({ threadId: ARCHIVED_THREAD, seq: 2 }),
+    );
+    expect(mockRoute).toHaveBeenCalledWith(`/chat/${ARCHIVED_THREAD}`, true);
+  });
+
+  it('ignores a non-numeric exportEval value [unit]', async () => {
+    mockQuery = { exportEval: 'abc' };
+    render(
+      <ThemeProvider>
+        <ChatRoot id={ARCHIVED_THREAD} />
+      </ThemeProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('archived-thread-view')).toBeInTheDocument());
+    expect(evalExportTarget.value).toBeNull();
   });
 });

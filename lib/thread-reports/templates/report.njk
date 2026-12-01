@@ -199,6 +199,7 @@
           {% endif %}
           {% if message.status %}&middot; {{ message.status }}{% endif %}
           {% if message.retryOf %}<span class="msg-retry-tag">&middot; retry of {{ message.retryOf }}</span>{% endif %}
+          {% if message.status == 'done' %}<a class="msg-export-link" href="/chat/{{ threadId }}?exportEval={{ message.seq }}">Export as eval case</a>{% endif %}
         </span>
         {% if message.payload.thoughtContent %}
           <details class="chip chip-tool">
