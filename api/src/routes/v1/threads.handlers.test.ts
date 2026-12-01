@@ -15,6 +15,9 @@ import { ToolSettingsStore } from '../../services/tool-settings-store.js';
 import type { CatalogEntry } from '../../agents/tool-catalog.js';
 import { bootObservability } from '../../services/observability.js';
 import { runAfterAgentPipeline } from '../../agents/after-agent.js';
+import { getEvalExportHandler, postEvalExportHandler } from './threads.handlers.js';
+import { SuiteSchema } from '@tkottke90/evaluations';
+import { parse as parseYaml } from 'yaml';
 import {
   listThreadsHandler,
   getThreadHandler,
@@ -734,5 +737,131 @@ describe('routes/v1/threads.handlers — pendingWakeupHandler', () => {
     wakeups.markFired(wakeup.id, 'timer');
     const result = pendingWakeupHandler(wakeups, 't1', wakeup.id);
     expect(result).to.include({ ok: false, status: 409 });
+  });
+
+  describe('Eval Export handlers', () => {
+    let store: ThreadStore;
+    let dir: string;
+    const SECRET = 'ghp_' + 'z'.repeat(36);
+
+    beforeEach(() => {
+      ({ store, dir } = makeStore());
+      store.upsertThreadOnFirstMessage('t-exp', 'Export me');
+      store.insertMessage('t-exp', {
+        id: 'u1',
+        kind: 'user',
+        payload: { content: `deploy using ${SECRET}`, sentAt: 'x' },
+      });
+      store.insertMessage('t-exp', {
+        id: 'tc1',
+        kind: 'tool_call',
+        status: 'done',
+        payload: { toolName: 'shell_exec', inputs: { cmd: 'ls' }, outputs: { out: 'a.txt' } },
+      });
+      store.insertMessage('t-exp', {
+        id: 'a1',
+        kind: 'assistant',
+        status: 'done',
+        payload: { content: 'listed files', sentAt: 'x' },
+      });
+      store.insertMessage('t-exp', {
+        id: 'a2',
+        kind: 'assistant',
+        status: 'error',
+        payload: { content: '', sentAt: 'x' },
+      });
+    });
+    afterEach(() => {
+      store.close();
+      rmSync(dir, { recursive: true });
+    });
+
+    const body = (over: Record<string, unknown> = {}) => ({
+      seq: 3,
+      type: 'tool-sequence',
+      id: 'thread-t-exp-3',
+      name: 'Lists files',
+      purpose: 'Agent should list files',
+      tool: 'shell_exec',
+      ...over,
+    });
+
+    it('returns 404 for an unknown thread [unit]', () => {
+      expect(getEvalExportHandler(store, 'nope', 3)).to.include({ ok: false, status: 404 });
+    });
+
+    it('returns 400 for a non-positive seq [unit]', () => {
+      expect(getEvalExportHandler(store, 't-exp', 0)).to.include({ ok: false, status: 400 });
+    });
+
+    it('returns 422 when the seq is not an assistant message [unit]', () => {
+      expect(getEvalExportHandler(store, 't-exp', 1)).to.include({ ok: false, status: 422 });
+    });
+
+    it('returns 422 when the assistant message did not finish [unit]', () => {
+      expect(getEvalExportHandler(store, 't-exp', 4)).to.include({ ok: false, status: 422 });
+    });
+
+    it('previews the seeded history with secrets redacted and the allowed types [unit]', () => {
+      const result = getEvalExportHandler(store, 't-exp', 3);
+      if (!result.ok) throw new Error(result.error);
+      expect(JSON.stringify(result.data)).to.not.include(SECRET);
+      expect(result.data.redactions.length).to.be.greaterThan(0);
+      expect(result.data.allowedTypes).to.deep.equal([
+        'tool-sequence',
+        'llm-judge',
+        'deterministic',
+      ]);
+      expect(result.data.defaultId).to.equal('thread-t-exp-3');
+    });
+
+    it('produces a one-scenario suite file that SuiteSchema accepts, with no secret in it [unit]', () => {
+      const result = postEvalExportHandler(store, 't-exp', body());
+      if (!result.ok) throw new Error(result.error);
+      expect(result.data.yaml).to.not.include(SECRET);
+      const suite = SuiteSchema.parse(parseYaml(result.data.yaml));
+      expect(suite.scenarios).to.have.length(1);
+      expect(result.data.filename).to.equal('thread-t-exp-3.yaml');
+    });
+
+    it('redacts a secret the user typed into purpose [unit]', () => {
+      const result = postEvalExportHandler(
+        store,
+        't-exp',
+        body({ purpose: `repro with ${SECRET}` }),
+      );
+      if (!result.ok) throw new Error(result.error);
+      expect(result.data.yaml).to.not.include(SECRET);
+    });
+
+    it('returns 400 when purpose is blank [unit]', () => {
+      expect(postEvalExportHandler(store, 't-exp', body({ purpose: '  ' }))).to.include({
+        ok: false,
+        status: 400,
+      });
+    });
+
+    it('returns 400 when the type cannot represent the history [unit]', () => {
+      const result = postEvalExportHandler(store, 't-exp', body({ type: 'tool-call' }));
+      expect(result).to.include({ ok: false, status: 400 });
+    });
+
+    it('returns 400 for a malformed body [unit]', () => {
+      expect(postEvalExportHandler(store, 't-exp', { seq: 'x' })).to.include({
+        ok: false,
+        status: 400,
+      });
+    });
+
+    it('builds llm-judge and deterministic scenarios too [unit]', () => {
+      for (const extra of [
+        { type: 'llm-judge', rubric: 'lists files' },
+        { type: 'deterministic', match: 'contains', expected: 'a.txt' },
+      ]) {
+        const result = postEvalExportHandler(store, 't-exp', body(extra));
+        if (!result.ok) throw new Error(result.error);
+        SuiteSchema.parse(parseYaml(result.data.yaml));
+      }
+    });
   });
 });
