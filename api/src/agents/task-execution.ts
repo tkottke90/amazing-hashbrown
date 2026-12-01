@@ -77,6 +77,7 @@ import { getWakeupStore } from '../services/wakeup-store.js';
 import { getWakeupRegistry } from '../services/wakeup-registry.js';
 import { endThreadTurn, runOnceThreadFree } from './pending-thread-turns.js';
 import { broadcast } from '../services/broadcast.js';
+import { resolveRunBudget } from './run-budget.js';
 
 export type QueueEntryWithTask = TaskQueueEntry & { task: Task };
 
@@ -778,14 +779,13 @@ export async function executeTask(
                 resolvedTurnObs.attach({
                   ...resolvedConfig,
                   version: 'v2',
-                  // A Sub-Agent Task's Run gets its own, much smaller ceiling
-                  // here — previously this was always the shared, much
-                  // larger env.agent.recursionLimit regardless of origin,
-                  // leaving subAgentRecursionLimit enforcing nothing of its
-                  // own (see ADR-0062).
+                  // The framework's Backstop, sized from the Run Budget (the
+                  // Loop Guard is what actually enforces the budget — see
+                  // ADR-0080). A Sub-Agent Task's Run gets its own, smaller
+                  // one (see ADR-0062).
                   recursionLimit: isSubAgentTask(runTask)
-                    ? (env.agent?.subAgentRecursionLimit ?? 25)
-                    : (env.agent?.recursionLimit ?? 100),
+                    ? resolveRunBudget('subAgent').backstop
+                    : resolveRunBudget().backstop,
                   signal: controller.signal,
                   context: {
                     provider,

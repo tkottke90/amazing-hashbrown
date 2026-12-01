@@ -508,6 +508,22 @@ _Avoid_: Stuck prompt, progress prompt, loop warning
 Which of three things a user chose in response to a Loop-Guard Escalation: `continue` ("Continue working"), `stop_and_summarize` ("Stop and summarize what you have done so far"), or `custom` (any free text, injected back to the Run as user guidance). An unanswered Escalation is `pending`, not an Escalation Answer.
 _Avoid_: Choice, response, resolution
 
+**Run Budget**:
+The number of LLM calls a Run may make before the Loop Guard reaches a Check-In, counted in model calls rather than in anything the underlying framework counts internally.
+_Avoid_: Step limit, step budget, recursion limit
+
+**Check-In**:
+A point where the Loop Guard stops to judge a Run, reached each time its LLM-call count crosses another multiple of the Run Budget's warning fraction. It ends as either an Auto-Continue or a Loop-Guard Escalation.
+_Avoid_: Step-limit warning, recursion warning, step check
+
+**Auto-Continue**:
+A board Task's Check-In passed without asking anyone, because Reflection judged the Run Converging. A Run gets at most two; the next Check-In escalates whatever Reflection says.
+_Avoid_: Silent resume, auto-resume, auto-approve
+
+**Backstop**:
+The framework's own graph limit, set far above the Run Budget so it never fires first. It exists only to stop a Run the Loop Guard failed to stop.
+_Avoid_: Hard limit, recursion limit
+
 # MCP Tooling
 
 How this app discovers and names tools exposed by a configured MCP server, so one server's tool can never collide with another's and the model always sees a single, unambiguous name.

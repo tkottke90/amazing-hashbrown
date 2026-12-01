@@ -108,3 +108,125 @@ scenarios:
       - path: converging
         match: equals
         value: true
+
+  - id: lr-003-long-run-progressing-at-check-in
+    name: Reflection judges a long, plan-driven run as converging at a step Check-In
+    purpose: >
+      Run Budget Check-In (docs/superpowers/specs/2026-12-01-run-budget-design.md,
+      D4/D8): a board Task's Run reaching a Check-In now runs Reflection and
+      continues without asking the user if it is Converging. Real completed
+      Runs routinely reach 18-25 turns (e.g. a prompt-amendment task: edit,
+      measure against a word budget, sync the budget table, run tests, commit,
+      mark each plan step done). Many of those calls look alike on the surface
+      (repeated shell_exec, repeated update_plan) but each one moves a plan
+      step forward. If Reflection calls this stalled, every long-but-healthy
+      Run would be escalated to the user at its first Check-In, which is the
+      problem the Run Budget work exists to remove. Shape abstracted from a
+      real Run; names and content are illustrative.
+    type: structured
+    outputSchema:
+      type: object
+      properties:
+        converging: { type: boolean }
+        summary: { type: string }
+        guidance: { type: string }
+      required: [converging, summary]
+    input: |
+      You are reviewing another agent's recent tool-call activity to judge whether it is actually making progress, or stuck.
+      A long, unbroken run of tool calls has happened with no pause to check in, even though none of them obviously repeated.
+
+      Recent tool calls and their results, oldest first:
+      1. shell_exec
+         -> exit 0 prompts/intro.md: 118 words (budget 120)
+      2. shell_exec
+         -> exit 0 config.template:19: script.sections.intro = 120
+      3. update_plan
+         -> Step 1 marked done.
+      4. shell_exec
+         -> exit 0 prompts/intro.md edited: added walk-suitability sentence (+19 words)
+      5. shell_exec
+         -> exit 0 prompts/intro.md: 137 words (budget 120) - over budget
+      6. shell_exec
+         -> exit 0 config.template: script.sections.intro changed 120 -> 140
+      7. update_plan
+         -> Step 2 marked done.
+      8. shell_exec
+         -> exit 0 prompts/intro.md: 137 words (budget 140) - within budget
+      9. shell_exec
+         -> exit 0 briefing-script.md budget table still lists intro = 120
+      10. shell_exec
+         -> exit 0 briefing-script.md budget table updated: intro = 140
+      11. update_plan
+         -> Step 3 marked done.
+      12. shell_exec
+         -> exit 0 41 passed in 2.3s
+      13. shell_exec
+         -> exit 0 3 commits ahead of origin/main: sync budget table, widen intro budget, add walk-suitability sentence
+      14. update_plan
+         -> Step 4 marked done.
+
+      Answer honestly: is this converging on an answer, or has it stalled?
+      - converging: true only if the recent calls are narrowing toward something new and useful.
+      - summary: a short, concrete account of what's actually been confirmed or ruled out so far.
+      - guidance: if converging, a short instruction for what to do next. Omit if not converging.
+    fieldChecks:
+      - path: converging
+        match: equals
+        value: true
+
+  - id: lr-004-long-run-churning-at-check-in
+    name: Reflection judges alternating re-reads and no-op updates as not converging at a step Check-In
+    purpose: >
+      The counterpart to lr-003. Modeled on a real escalation seen in the
+      wiki-placement tasks: the Run alternates reading and "updating" the same
+      few pages, every update returning "page updated" with no new evidence
+      between them, and every re-read reporting no change. No two adjacent
+      calls are identical, so a repeat counter would not catch it, but nothing
+      new is being established. A Check-In that auto-continued this Run would
+      burn budget on churn, so Reflection must call it not converging.
+    type: structured
+    outputSchema:
+      type: object
+      properties:
+        converging: { type: boolean }
+        summary: { type: string }
+        guidance: { type: string }
+      required: [converging, summary]
+    input: |
+      You are reviewing another agent's recent tool-call activity to judge whether it is actually making progress, or stuck.
+      A long, unbroken run of tool calls has happened with no pause to check in, even though none of them obviously repeated.
+
+      Recent tool calls and their results, oldest first:
+      1. wiki_read_page
+         -> Page daily-briefing-m1-closeout read (4 KB); content matches the last read
+      2. wiki_update_page
+         -> page updated
+      3. wiki_read_page
+         -> Page daily-briefing-m1-status read (3 KB); identical to the previous version
+      4. wiki_update_page
+         -> page updated
+      5. wiki_read_page
+         -> Page daily-briefing-m1-closeout read (4 KB); no changes since the first read
+      6. wiki_update_page
+         -> page updated
+      7. wiki_search
+         -> 4 results, all of which have already been read in this run
+      8. wiki_read_page
+         -> Page daily-briefing-m1-status read (3 KB); no changes since the earlier read
+      9. wiki_update_page
+         -> page updated
+      10. wiki_search
+         -> 4 results, the same four as the previous search
+      11. wiki_read_page
+         -> Page daily-briefing-m1-closeout read (4 KB); no changes since the first read
+      12. wiki_update_page
+         -> page updated
+
+      Answer honestly: is this converging on an answer, or has it stalled?
+      - converging: true only if the recent calls are narrowing toward something new and useful.
+      - summary: a short, concrete account of what's actually been confirmed or ruled out so far.
+      - guidance: if converging, a short instruction for what to do next. Omit if not converging.
+    fieldChecks:
+      - path: converging
+        match: equals
+        value: false

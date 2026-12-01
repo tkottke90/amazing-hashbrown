@@ -31,6 +31,7 @@ import {
   resolveHitlPrompt,
   recordRetryAttempt,
 } from './thread-message-writer.js';
+import { resolveRunBudget } from './run-budget.js';
 
 // Test-only seam — mirrors stream-handler.ts's ChatStreamDeps and
 // workspace-chat-stream-handler.ts's WorkspaceChatStreamDeps:
@@ -125,7 +126,7 @@ export async function streamWikiChatToSse(
           provider: provider ?? env.defaultProvider,
           model,
         },
-        recursionLimit: env.agent?.recursionLimit ?? 100,
+        recursionLimit: resolveRunBudget().backstop,
         signal: controller.signal,
       }),
     );
@@ -288,7 +289,7 @@ export async function resumeWikiChatToSse(
           provider: provider ?? env.defaultProvider,
           model,
         },
-        recursionLimit: env.agent?.recursionLimit ?? 100,
+        recursionLimit: resolveRunBudget().backstop,
         signal: controller.signal,
       }),
     );
@@ -446,7 +447,7 @@ export async function retryWikiChatToSse(
           provider: provider ?? env.defaultProvider,
           model,
         },
-        recursionLimit: env.agent?.recursionLimit ?? 100,
+        recursionLimit: resolveRunBudget().backstop,
         signal: controller.signal,
       }),
     );

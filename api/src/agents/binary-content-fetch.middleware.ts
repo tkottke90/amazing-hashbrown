@@ -97,9 +97,12 @@ export function createBinaryContentFetchMiddleware(checkVision = resolveVisionCa
           pendingImageFetch: null,
           messages: [
             ...state.messages,
-            new HumanMessage(
-              '[The previously attached image could not be re-fetched: the file is no longer available.]',
-            ),
+            new HumanMessage({
+              content:
+                '[The previously attached image could not be re-fetched: the file is no longer available.]',
+              // Not the user's own message — keeps the Run Budget window intact.
+              additional_kwargs: { loopGuardKind: 'injected' },
+            }),
           ],
         };
       }
@@ -109,6 +112,7 @@ export function createBinaryContentFetchMiddleware(checkVision = resolveVisionCa
         messages: [
           ...state.messages,
           new HumanMessage({
+            additional_kwargs: { loopGuardKind: 'injected' },
             content: [
               { type: 'text', text: 'Here is the image you asked to see again:' },
               {

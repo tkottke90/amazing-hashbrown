@@ -22,6 +22,7 @@ import {
   clearAmbientRunnableConfig,
   type TurnObservability,
 } from './turn-observability.js';
+import { resolveRunBudget } from './run-budget.js';
 
 // Structural — any LangGraph-based agent built by chat-agent.ts's builders
 // satisfies this (same rationale as stream-handler.ts's own unexported
@@ -78,7 +79,7 @@ export interface HeadlessTurnParams {
 export async function runHeadlessTurn(params: HeadlessTurnParams): Promise<void> {
   const { threadId, agent, message, threadStore, taskId } = params;
   const provider = params.provider ?? env.defaultProvider;
-  const recursionLimit = params.recursionLimit ?? env.agent?.recursionLimit ?? 100;
+  const recursionLimit = params.recursionLimit ?? resolveRunBudget().backstop;
 
   // Forwarding shim, same pattern as task-execution.ts's own sink — matters
   // only if a client happens to already be watching this exact thread

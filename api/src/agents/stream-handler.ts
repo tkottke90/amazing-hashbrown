@@ -38,6 +38,7 @@ import { resolveProviderConfig } from '../services/provider-factory.js';
 import { getProviderQueue } from '../services/provider-queue.js';
 import { resolveCallerIdentity } from '../services/caller-identity.js';
 import { resolveAttachmentsForTurn, buildAttachmentSpan } from './attachment-resolution.js';
+import { resolveRunBudget } from './run-budget.js';
 
 // ---- SSE write helper ----
 
@@ -1019,7 +1020,7 @@ export async function streamChatToSse(
               model: effectiveModel,
               afterAgentEnabled: afterAgent,
             },
-            recursionLimit: env.agent?.recursionLimit ?? 100,
+            recursionLimit: resolveRunBudget().backstop,
             signal: controller.signal,
           }),
         );
@@ -1208,7 +1209,7 @@ export async function resumeChatToSse(
           turnObs.attach({
             ...config,
             version: 'v2',
-            recursionLimit: env.agent?.recursionLimit ?? 100,
+            recursionLimit: resolveRunBudget().backstop,
             context: {
               provider: effectiveProvider ?? env.defaultProvider,
               // See streamChatToSse's comment — must stay `effectiveModel`, not `effectiveModel ?? ''`.
@@ -1395,7 +1396,7 @@ export async function retryChatToSse(
           turnObs.attach({
             ...config,
             version: 'v2',
-            recursionLimit: env.agent?.recursionLimit ?? 100,
+            recursionLimit: resolveRunBudget().backstop,
             context: {
               provider: effectiveProvider ?? env.defaultProvider,
               // See streamChatToSse's comment — must stay `effectiveModel`, not `effectiveModel ?? ''`.

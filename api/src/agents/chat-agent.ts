@@ -113,6 +113,7 @@ import { getWorkspaceStore, type Task } from '../services/workspace-store.js';
 import { skillsManager } from '../services/skills-manager.js';
 import { resolveWorkspaceSkills, type SkillReader } from '../services/workspace-skills.js';
 import { buildTaskContextBlock, formatRunTime } from './task-context.js';
+import { resolveRunBudget } from './run-budget.js';
 
 // Set once at startup (see api/src/index.ts) with the same shared db
 // connection every other store uses. SqliteSaver accepts the connection
@@ -709,7 +710,7 @@ async function buildChatAgent(provider?: string, model?: string) {
     middleware: [
       contentBlockSanitizerMiddleware,
       createRecursionGuardMiddleware({
-        recursionLimit: env.agent?.recursionLimit ?? 100,
+        recursionLimit: resolveRunBudget().llmCalls,
         warnThreshold: env.agent?.recursionWarnThreshold ?? 0.75,
         loopGuard: env.agent?.loopGuard,
         escalationMode: 'interrupt',
@@ -898,7 +899,7 @@ async function buildWorkspaceChatAgent(
     middleware: [
       contentBlockSanitizerMiddleware,
       createRecursionGuardMiddleware({
-        recursionLimit: env.agent?.recursionLimit ?? 100,
+        recursionLimit: resolveRunBudget().llmCalls,
         warnThreshold: env.agent?.recursionWarnThreshold ?? 0.75,
         loopGuard: env.agent?.loopGuard,
         escalationMode: 'interrupt',
@@ -1094,11 +1095,12 @@ export async function buildTaskAgent(
     middleware: [
       contentBlockSanitizerMiddleware,
       createRecursionGuardMiddleware({
-        recursionLimit: env.agent?.recursionLimit ?? 100,
+        recursionLimit: resolveRunBudget().llmCalls,
         warnThreshold: env.agent?.recursionWarnThreshold ?? 0.75,
         loopGuard: env.agent?.loopGuard,
         escalationMode: 'interrupt',
         taskId: task.id,
+        autoContinue: true,
       }),
       createSkillExpansionMiddleware(skills),
       // Owns the taskState graph channel's reducer and (per ADR-0047) the
@@ -1354,7 +1356,7 @@ export async function buildSubAgentAgent(
     systemPrompt,
     checkpointer: getCheckpointer(),
     middleware: buildSubAgentMiddleware({
-      recursionLimit: env.agent?.subAgentRecursionLimit ?? 25,
+      recursionLimit: resolveRunBudget('subAgent').llmCalls,
       hasDelivered: () => delivered,
       mcpTools,
     }),
