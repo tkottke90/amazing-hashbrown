@@ -24,21 +24,21 @@ Let a user turn one assistant response in a thread into an eval scenario in the 
 Both open the same Preact dialog; there is one implementation.
 
 - **Assistant message action:** an "Export as eval case" icon button beside the fork button in `assistant-message.tsx`, shown under the same gate as fork (`status === 'done'` and `seq` defined). Wired through `thread-message.tsx` the way `onFork` is.
-- **Thread Report:** each assistant response in the report gets an "Export as eval case" link to `/threads/<threadId>?exportEval=<seq>`. The UI opens the dialog on load when that param is present. The report stays static, server-rendered HTML with no form or script.
+- **Thread Report:** each assistant response in the report gets an "Export as eval case" link to `/chat/<threadId>?exportEval=<seq>` (the SPA has no `/threads/:id` route; `ChatRoot` resolves chat, task-run and archived threads). The UI opens the dialog on load when that param is present. The report stays static, server-rendered HTML with no form or script.
 
 ## Dialog
 
-| Field            | Behaviour                                                                                                                             |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Scenario type    | `tool-call`, `tool-sequence`, `llm-judge`, `deterministic`. Default: `tool-sequence` if the history has tool turns, else `llm-judge`. |
-| Expected outcome | Switches with type (below).                                                                                                           |
-| `purpose`        | Required. Pre-filled stub `Regression: captured from thread <id>`; if the source is incomplete, the incomplete note is appended.      |
-| `id`             | Editable; default `thread-<threadId8>-<seq>`.                                                                                         |
-| `name`           | Required, editable; default derived from the opening user message.                                                                    |
+| Field            | Behaviour                                                                                                                                                                                                                                                                                                                              |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scenario type    | `tool-call`, `tool-sequence`, `llm-judge`, `deterministic`. `tool-call` is offered only when the history has no tool turns (it takes a single `input`). Default: `tool-sequence` if the history has tool turns, else `llm-judge`. Prior assistant text is not seeded (turn schemas hold only user and tool turns); the dialog says so. |
+| Expected outcome | Switches with type (below).                                                                                                                                                                                                                                                                                                            |
+| `purpose`        | Required. Pre-filled stub `Regression: captured from thread <id>`; if the source is incomplete, the incomplete note is appended.                                                                                                                                                                                                       |
+| `id`             | Editable; default `thread-<threadId8>-<seq>`.                                                                                                                                                                                                                                                                                          |
+| `name`           | Required, editable; default derived from the opening user message.                                                                                                                                                                                                                                                                     |
 
 Expected outcome by type:
 
-- `tool-call` / `tool-sequence`: expected tool name (a `!name` entry asserts the tool is _not_ called) and optional arg checks. The expected tool is **suggested** from the trace's actual call but never presented as the correct answer — the real run may be the bug.
+- `tool-call` / `tool-sequence`: expected tool name (a `!name` entry asserts the tool is _not_ called) and optional arg checks. The expected tool is **suggested** from the tool calls the response actually made (the `tool_call` messages following it in the same turn) but never presented as the correct answer — the real run may be the bug.
 - `llm-judge`: rubric and `minScore`.
 - `deterministic`: match mode (`contains` / `exact` / `regex`) and expected text.
 
@@ -48,10 +48,10 @@ Download is disabled while `purpose`, `name`, `id` or the expected outcome is bl
 
 Both endpoints are thread-keyed (the Thread Report and message actions know threads, not traces). Logic lives in plain, Express-agnostic handlers in `threads.handlers.ts`; the routes are thin wiring.
 
-- `GET /api/v1/threads/:id/eval-export?seq=<n>` — resolves the trace for the response at `seq`, builds the `ScenarioSource` via `buildScenarioSource` (full, uncapped thread messages, as `getScenarioSourceHandler` does), redacts it, and returns the source plus the redaction list (`kind`, location, replaced-count — never the secret value) and `incomplete` / `incompleteReason`.
+- `GET /api/v1/threads/:id/eval-export?seq=<n>` — builds the source from the thread's full, uncapped messages with `seq` below the chosen response (as `getScenarioSourceHandler` loads them) — no trace is involved, so task-run, wiki and headless threads work — redacts it, and returns the source plus the redaction list (`kind`, location, replaced-count — never the secret value) and `incomplete` / `incompleteReason`.
 - `POST /api/v1/threads/:id/eval-export` — body: `seq`, `type`, expected outcome fields, `purpose`, `name`, `id`. Builds the scenario from the redacted source, validates it with `ScenarioSchema.parse` (plus `validateScenarioTurns`), wraps it in a Suite, and returns the YAML. Validation failures return a 400 with the schema message.
 
-Errors: unknown thread → 404; `seq` that is not an assistant message, or has no trace → 404/422 with a reason the dialog can show.
+Errors: unknown thread → 404; `seq` that is not a `done` assistant message → 422 with a reason the dialog can show.
 
 ## Output format
 
@@ -74,4 +74,4 @@ The preview lists every redaction so the user can confirm, and is labelled **bes
 ## Open risks
 
 - Redaction is heuristic; secrets in free text can slip past. Mitigated by the preview and the best-effort label, not eliminated.
-- A thread's response-to-trace mapping must be unambiguous for a given `seq`; if a response has no linked trace, export reports that instead of guessing.
+- Threads store no trace link and one trace spans a whole turn, so the export deliberately builds from thread messages rather than joining to a trace.
