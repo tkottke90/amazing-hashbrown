@@ -576,7 +576,15 @@ summary {
   align-self: flex-start;
   align-items: flex-start;
 }
-.msg-assistant.msg-error .msg-bubble {
+.msg-assistant.msg-error .msg-export-link {
+  margin-left: 0.5rem;
+  color: var(--text-muted);
+  text-decoration: underline;
+}
+.msg-export-link:hover {
+  color: var(--text);
+}
+.msg-bubble {
   border: 1px solid var(--fail);
   background: var(--fail-bg);
   color: var(--fail);

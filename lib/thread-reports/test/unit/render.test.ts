@@ -361,4 +361,26 @@ describe('render/renderThreadReportHtml', () => {
       expect(html).to.not.include('Other Failures');
     });
   });
+
+  describe('Eval Export link', () => {
+    const LINK = '/chat/thread-abc-123?exportEval=';
+
+    it('links a finished assistant response to the export dialog by seq [unit]', async () => {
+      const html = await renderThreadReportHtml(fixture());
+      expect(html).to.include(`href="${LINK}2"`);
+      expect(html).to.include('Export as eval case');
+    });
+
+    it('offers no export link for user messages [unit]', async () => {
+      const html = await renderThreadReportHtml(fixture());
+      expect(html).to.not.include(`${LINK}1"`);
+    });
+
+    it('offers no export link for an assistant response that errored [unit]', async () => {
+      const data = fixture();
+      data.thread!.messages[1]!.status = 'error';
+      const html = await renderThreadReportHtml(data);
+      expect(html).to.not.include(LINK);
+    });
+  });
 });
