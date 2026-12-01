@@ -1,3 +1,7 @@
+// Credential-like text redaction for Eval Export (ADR-0080)
+export { redactValue } from './redact.js';
+export type { Redaction, RedactionResult } from './redact.js';
+
 // Schemas and types
 export {
   SuiteSchema,
