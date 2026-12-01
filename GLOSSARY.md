@@ -706,6 +706,10 @@ What a Workspace Retrospective actually has to reason from: a generated Thread R
 A generated, point-in-time report over one thread's full history — its message transcript, trace timeline, and `ThreadReportStats` — built fresh from the ThreadStore/ObservabilityStore on each request (`lib/thread-reports`) and never persisted. Served as HTML at `/api/v1/threads/:id/report`, or via the `bin/thread-report.ts` CLI. A Workspace Retrospective's `chat` field and each Task Run's `threadReport` field are both Thread Reports.
 _Avoid_: Trace report, thread summary (see `SummaryPayload`, a different, persisted concept)
 
+**Eval Export**:
+A user-initiated, point-in-time capture of one assistant response in a thread — and the conversation leading up to it — as a single eval scenario, with credential-like text redacted, delivered as a one-off downloaded file and never written into the repo's suites by the app (see ADR-0080). The user supplies the scenario type, expected outcome, and `purpose`; the cut point is the response the export was triggered from.
+_Avoid_: Eval case export, thread export (a Thread Report covers the whole thread; an Eval Export covers one decision point)
+
 **Anomaly**:
 A deterministic, rule-based signal a Workspace Retrospective flags about something that went wrong across a Workspace's chat and Task Runs — currently `repeated_failures` (a Task's consecutive failed Runs), `wiki_mismatch` (a wiki write landing outside the Workspace's own wiki), and `recursion_escalation` (a Run hitting the recursion/stagnation check-in). Computed independently of the narrative LLM and always rendered as its own section, whether or not a narrative is generated. Distinct from a Failure Breakdown, which is raw evidence about what failed, not itself a detected problem.
 _Avoid_: Flag, warning, issue (too generic)
