@@ -703,7 +703,7 @@ What a Workspace Retrospective actually has to reason from: a generated Thread R
 ## Language
 
 **Thread Report**:
-A generated, point-in-time report over one thread's full history — its message transcript, trace timeline, and `ThreadReportStats` — built fresh from the ThreadStore/ObservabilityStore on each request (`lib/thread-reports`) and never persisted. Served as HTML at `/api/v1/threads/:id/report`, or via the `bin/thread-report.ts` CLI. A Workspace Retrospective's `chat` field and each Task Run's `threadReport` field are both Thread Reports.
+A generated, point-in-time report over one thread's full history — its message transcript, trace timeline, and `ThreadReportStats` — built fresh from the ThreadStore/ObservabilityStore on each request (`lib/thread-reports`) and never persisted. Served as HTML at `/api/v1/threads/:id/report`, or via the `bin/thread-report.ts` CLI. Each finished assistant response links into an Eval Export. A Workspace Retrospective's `chat` field and each Task Run's `threadReport` field are both Thread Reports.
 _Avoid_: Trace report, thread summary (see `SummaryPayload`, a different, persisted concept)
 
 **Eval Export**:
