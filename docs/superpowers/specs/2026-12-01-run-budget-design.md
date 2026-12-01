@@ -71,6 +71,8 @@ The Auto-Continue count is derived from graph state by tagging the injected guid
 
 ## 5. Sub-issues (problem statements only)
 
+Tracked as #475 (parent), with sub-issues A #476, B #477, C #478. Follow-ups: #479, #480, #481.
+
 Each gets its own grilling and spec when picked up. They depend on measuring Run behavior after the parent ships.
 
 **A. A recoverable Exhausted Run must not permanently block dependents.** An Exhausted Run that does not hand off settles as `failed`, and `releaseEligibleDependents` marks `requireSuccess` dependents `blocked` with `dependency_failed` (`workspace-store.ts:2164`). Nothing clears this automatically; dragging to queue is rejected (`tasks.handlers.ts:318-330`, `board-rules.ts:409-415`), leaving take-over or removing the dependency. A Handed-Off Run, by contrast, releases nothing and dependents stay `pending`. Open: how dependents should treat an Exhausted Run that will be retried.
