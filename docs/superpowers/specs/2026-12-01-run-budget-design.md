@@ -90,7 +90,7 @@ Each gets its own grilling and spec when picked up. They depend on measuring Run
 
 Developer tests (Mocha + Chai, adjacent to source):
 
-- Un-skip the regression test in `recursion-limit-accounting.integration.test.ts` (guard Check-In fires before the Backstop at production defaults). It is the acceptance test for D1.
+- Un-skip the regression test in `recursion-limit-accounting.integration.test.ts` (guard Check-In fires before the Backstop at production defaults). It is the acceptance test for D1. Un-skip the window test in `recursion-guard-window.integration.test.ts` (short turns never trigger a Check-In); it is the acceptance test for O1.
 - Unit tests for the shared helper (returned numbers for each run type) and for the Auto-Continue counter (derived from state, survives resume, caps at 2).
 - Check-In behavior per run type (§ 3.3), including: Converging at Check-ins 1 and 2 continues; not Converging at Check-In 1 escalates; the third Check-In escalates regardless.
 - Backstop hit is reported distinctly from an Exhausted Run.
@@ -100,7 +100,7 @@ Evaluation (EDD rule 1 and 5): add scenarios to `suites/loop-reflection.yaml` fo
 
 ## 8. Open decisions and verification
 
-- **O1. Counting window.** The guard counts every AI message in graph state. For a board Task Run that is per Run (each Run has its own thread). For long-lived interactive and workspace threads it is cumulative across turns, so a Check-In can land mid-turn at an arbitrary point. Proposed: count LLM calls since the last genuine human message (not a guard-injected one), and derive the Auto-Continue count in the same window. Needs confirmation, and a check that history compaction does not distort the count.
+- **O1. Counting window — decided.** The guard counts LLM calls since the last genuine human message (a guard-injected message, such as a nudge or `[User guidance]`, does not count as one), and the Auto-Continue count is derived over the same window. For a board Task Run this is the whole Run, so nothing changes there; for long-lived chat and workspace threads the budget resets each time the user sends a message. Today's behavior is cumulative: `recursion-guard-window.integration.test.ts` shows turn 2 of a conversation interrupted after 4 AI messages across two 3-call turns. The acceptance test is skipped until the fix lands. Still to check: that history compaction does not distort the count inside a window.
 - **O2. Per-call superstep cost.** Confirm the 4.5–7.7 range by driving `buildTaskAgent`'s real middleware stack in a test, not an approximation. It affects only the size of the Backstop margin, not the design.
 - **O3. Origin of the thread report's "Step N / 100".** Not found in `api/`, `ui/` or `lib/*-reports` by search; confirm what it displays and make it consistent with the Run Budget.
 - **O4. Hand-off wording.** The task run report labels Handed-Off Runs "at the user's request" even for an Exhaustion Cap hand-off; find the source and fix it under sub-issue C.
