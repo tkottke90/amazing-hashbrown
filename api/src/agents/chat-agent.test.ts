@@ -139,6 +139,23 @@ describe('agents/chat-agent', () => {
     // injectable-provider seam (see its own header comment), so this
     // middleware-array construction is extracted specifically to make this
     // assertable without constructing a real agent.
+    it('repairs a Leaked Tool Call only after every middleware that filters the bound tool set (#479)', () => {
+      const names = buildSubAgentMiddleware({ recursionLimit: 25, hasDelivered: () => false }).map(
+        (m) => m.name,
+      );
+      const leaked = names.indexOf('LeakedToolCallMiddleware');
+      expect(leaked, 'sub-agents are repaired too').to.be.greaterThan(-1);
+      for (const filter of [
+        'ToolAccessMiddleware',
+        'McpToolDiscoveryMiddleware',
+        'SkillGatedMcpToolsMiddleware',
+      ]) {
+        expect(leaked, `must come after ${filter}, which shapes request.tools`).to.be.greaterThan(
+          names.indexOf(filter),
+        );
+      }
+    });
+
     it('does not include AfterAgentMiddleware', () => {
       const middleware = buildSubAgentMiddleware({ recursionLimit: 25, hasDelivered: () => false });
       expect(middleware.map((m) => m.name)).to.not.include('AfterAgentMiddleware');

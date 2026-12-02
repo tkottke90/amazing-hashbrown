@@ -49,6 +49,7 @@ import type { AppBroadcastEvent } from '@tkottke90/llm-common-types/chat';
 import { bootWakeupStore, getWakeupStore } from '../services/wakeup-store.js';
 import { bootWakeupRegistry } from '../services/wakeup-registry.js';
 import { resolveRunBudget } from './run-budget.js';
+import { MalformedToolCallError } from './leaked-tool-call.middleware.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type RawEvent = Record<string, any>;
@@ -1887,6 +1888,31 @@ describe('agents/task-execution', () => {
         store.getQueueEntry(entry.id)!.failureReason,
         'StagnationLimitError always classifies as loop_guard_exhausted, regardless of origin',
       ).to.equal('loop_guard_exhausted');
+    });
+  });
+
+  describe('MalformedToolCallError (Leaked Tool Call repair failed, #479)', () => {
+    it(`ends the run failed with failure_reason 'malformed_tool_call', naming the tool ${'[orchestration]'}`, async () => {
+      const entry = makeGlobalEntry('Ordinary task');
+      const agent = fakeThrowingAgent([], new MalformedToolCallError('use_mcp_tools'));
+
+      await executeTask(entry, { buildTaskAgent: fakeBuildTaskAgent(agent) });
+
+      expect(store.getTask(entry.task.id)!.status).to.equal('failed');
+      const run = store.getQueueEntry(entry.id)!;
+      expect(run.failureReason).to.equal('malformed_tool_call');
+      expect(run.summary, 'the summary says why, not the generic stalled text').to.include(
+        'use_mcp_tools',
+      );
+    });
+
+    it(`is not an Exhausted Run, so it never starts an Exhaustion Streak ${'[orchestration]'}`, async () => {
+      const entry = makeGlobalEntry('Ordinary task');
+      const agent = fakeThrowingAgent([], new MalformedToolCallError('use_mcp_tools'));
+
+      await executeTask(entry, { buildTaskAgent: fakeBuildTaskAgent(agent) });
+
+      expect(store.exhaustionStreaks([entry.task.id]).has(entry.task.id)).to.equal(false);
     });
   });
 

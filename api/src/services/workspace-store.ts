@@ -397,7 +397,11 @@ export type TriggerSource = 'manual' | 'webhook' | 'schedule' | 'catch_up' | 'ch
 // 'loop_guard_exhausted' deliberately never appears in exhaustionStreaks()'s
 // query below — a Sub-Agent Task never participates in the Exhaustion
 // Streak/Cap/Narrowed-Retry machinery (ADR-0055/0056).
-export type FailureReason = 'out_of_steps' | 'turn_overflow' | 'other' | 'loop_guard_exhausted';
+// 'malformed_tool_call' is a Malformed-Tool-Call Run (GLOSSARY.md § Task Runs): the
+// model wrote a tool call as text, was told once to issue it properly, and did it
+// again. Like 'loop_guard_exhausted' it never appears in exhaustionStreaks().
+export type FailureReason =
+  'out_of_steps' | 'turn_overflow' | 'other' | 'loop_guard_exhausted' | 'malformed_tool_call';
 
 // Which of the two things produced a 'handed_off' Run. See ADR-0056,
 // GLOSSARY.md § Hand-Off Cause.

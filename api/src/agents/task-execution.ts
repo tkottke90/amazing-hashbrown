@@ -33,6 +33,7 @@ import {
   type ChatAgent,
 } from './chat-agent.js';
 import type { StagnationLimitError } from './recursion-guard.middleware.js';
+import type { MalformedToolCallError } from './leaked-tool-call.middleware.js';
 import { getProviderQueue } from '../services/provider-queue.js';
 import { formatCallerLabel } from '../services/caller-identity.js';
 import { renderCacheLedger } from '../services/mcp-tool-cache.js';
@@ -1252,6 +1253,20 @@ export async function executeTask(
           undefined,
           'loop_guard_exhausted',
         );
+      } else if ((err as Error).name === 'MalformedToolCallError') {
+        // Thrown by leaked-tool-call.middleware.ts when the model wrote a tool
+        // call as text, was re-prompted once, and did it again. A Run that
+        // failed for a diagnosed reason (a Malformed-Tool-Call Run, #479) — not
+        // a Stalled Run's "no detected reason", and not an Exhausted Run, so it
+        // never counts toward an Exhaustion Streak. Checked by name: a thrown
+        // error can get rewrapped and lose its prototype chain.
+        logger.info('task-execution: run stopped — model repeatedly wrote a tool call as text', {
+          taskId: task.id,
+          toolName: (err as MalformedToolCallError).toolName,
+        });
+        traceError = (err as Error).message;
+        store.setQueueEntryFailureReason(entry.id, 'malformed_tool_call');
+        await finishFailedRun((err as Error).message, undefined, 'malformed_tool_call');
       } else if ((err as Error).name === 'ContextBudgetExceededError') {
         // Thrown by boundaryAwareTrim's Turn Overflow recovery
         // (summary-boundary.ts) when even fully truncating the current
