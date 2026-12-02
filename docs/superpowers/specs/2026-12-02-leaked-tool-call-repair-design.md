@@ -13,19 +13,20 @@ Nothing in the harness detects it. `tool-syntax.ts` is about user `#tool` tokens
 
 ## 2. Settled decisions
 
-| #   | Question  | Decision                                                                                                                                                                                                                                                                               |
-| --- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | Strategy  | Re-prompt the model once and use the retried response. Do not parse and execute the leaked text.                                                                                                                                                                                       |
-| D2  | Scope     | Every agent loop (task, chat, workspace chat, sub-agent) through one shared middleware.                                                                                                                                                                                                |
-| D3  | Detection | A turn is a Leaked Tool Call only if it has no real `tool_calls` **and** its text contains a recognized call shape that names a tool currently bound to the agent. Recognized shapes: `<arg_key>`/`<arg_value>` markup and `<tool_call>…</tool_call>`. Others are added when observed. |
-| D4  | Bound     | One repair per turn. If the retry also leaks, the Run ends with `failure_reason: 'malformed_tool_call'` and a summary that says why. Not counted toward an Exhaustion Streak.                                                                                                          |
-| D5  | Testing   | Unit tests for the detector, orchestration tests for the wrapper with a scripted model. No eval scenario. A repair is logged; telemetry only if it is a few lines.                                                                                                                     |
+| #   | Question    | Decision                                                                                                                                                                                                                                                                               |
+| --- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Strategy    | Re-prompt the model once and use the retried response. Do not parse and execute the leaked text.                                                                                                                                                                                       |
+| D2  | Scope       | Every agent loop (task, chat, workspace chat, sub-agent) through one shared middleware.                                                                                                                                                                                                |
+| D3  | Detection   | A turn is a Leaked Tool Call only if it has no real `tool_calls` **and** its text contains a recognized call shape that names a tool currently bound to the agent. Recognized shapes: `<arg_key>`/`<arg_value>` markup and `<tool_call>…</tool_call>`. Others are added when observed. |
+| D4  | Bound       | One repair per turn. If the retry also leaks, the Run ends with `failure_reason: 'malformed_tool_call'` and a summary that says why. Not counted toward an Exhaustion Streak.                                                                                                          |
+| D5  | Testing     | Unit tests for the detector, orchestration tests for the wrapper with a scripted model. No eval scenario. A repair is logged; telemetry only if it is a few lines.                                                                                                                     |
+| D6  | Mixed turns | A turn that has real tool calls **and** leaked markup is not repaired, only logged. Repairing it would discard a real call to retry, and the observed case recovered by itself. The log shows how often it happens.                                                                    |
 
 ## 3. Behavior
 
 ### 3.1 Where it lives
 
-A new middleware, `leaked-tool-call.middleware.ts`, implemented as `wrapModelCall`. That hook wraps the model invocation without adding a graph node, so it costs no superstep and does not affect the Backstop sizing in ADR-0080. It is added to every middleware array that currently carries the Recursion Guard: `buildChatAgent`, `buildWorkspaceChatAgent`, `buildTaskAgent`, and `buildSubAgentMiddleware`.
+A new middleware, `leaked-tool-call.middleware.ts`, implemented as `wrapModelCall`. That hook wraps the model invocation without adding a graph node, so it costs no superstep and does not affect the Backstop sizing in ADR-0080. It is added to every middleware array that currently carries the Recursion Guard: `buildChatAgent`, `buildWorkspaceChatAgent`, `buildTaskAgent`, and `buildSubAgentMiddleware`. It is placed immediately after `createSkillGatedMcpToolsMiddleware`: the first-listed middleware is the outermost, so only a middleware listed after the tool-filtering ones sees the final bound tool set in `request.tools`.
 
 ### 3.2 Detection
 
@@ -64,8 +65,8 @@ Each repair attempt and each give-up is logged with the tool name, thread id and
 - Wrapper orchestration tests with a scripted model: a leaked response is retried once and the retried response is returned; a clean response is untouched; two leaks in a row throw `MalformedToolCallError`; the injected messages never reach graph state; the repair nudge does not restart the Run Budget window.
 - Task execution: a `MalformedToolCallError` ends the Run `failed` with `failure_reason: 'malformed_tool_call'`, and the Run is not an Exhausted Run (no Exhaustion Streak effect).
 
-## 6. Open items
+## 6. Findings that shaped this design
 
-- **Unbound-tool gap.** Check how MCP tools are bound in the real agents (`use_mcp_tools` discovery) and whether a leaked call to a discovered-but-currently-unbound MCP tool is common. If so, extend "bound" to include the discoverable set.
-- **Chat-thread evidence.** In the real chat thread the leaked markup sat in a message that also had real tool calls. Confirm whether the provider returned both, since D3 does not repair a turn that has real tool calls.
-- **Failure-reason consumers.** List every place that enumerates `failure_reason` values and decide whether `malformed_tool_call` needs a label there.
+- **Unbound-tool gap: not observed.** MCP tools are hidden from `request.tools` until discovered with `use_mcp_tools` (`mcp-tool-discovery.middleware.ts`). In the real chat thread, `n8n:update_workflow` had been discovered twice and called twice before the leak, so it was bound. Both observed leaks (`use_mcp_tools`, `n8n__update_workflow`) name tools D3's bound-tool rule matches. A leak naming a hidden MCP tool would still end the turn; the nudge mentions `use_mcp_tools` when that tool is bound, which is the most it can do.
+- **Mixed turns exist.** In the chat thread the leaked `n8n__update_workflow` markup shared a turn with a real `update_plan` call. The real call ran, the leaked one never executed, and the thread carried on. This is the basis for D6.
+- **`failure_reason` consumers.** Only `task-execution.ts`, `sub-agent-notification.ts` (special wording for `loop_guard_exhausted` only) and `workspace-store.ts` (the type, plus an Exhaustion Streak query that lists `out_of_steps` and `turn_overflow` only). `malformed_tool_call` needs no extra label and correctly stays out of the streak.
