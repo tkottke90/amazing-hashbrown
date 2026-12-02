@@ -1,4 +1,5 @@
 import { useSignal } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
 import { RotateCcw, ChevronRight, ChevronDown, AlertTriangle } from 'lucide-preact';
 import { Markdown } from './markdown';
 import { ThoughtBlock } from './thought-block';
@@ -13,6 +14,9 @@ interface AssistantMessageProps {
   className?: string;
   onRetry?: () => void;
   onFork?: () => void;
+  // Extra action(s) rendered after Fork — e.g. Export as eval case. Shown only
+  // for a finished response, like Fork.
+  exportAction?: ComponentChildren;
 }
 
 function LoadingDots() {
@@ -27,7 +31,13 @@ function LoadingDots() {
 
 const gridAreas = '"header header header" "content content content" "metrics spacer actions"';
 
-export function AssistantMessage({ message, className, onRetry, onFork }: AssistantMessageProps) {
+export function AssistantMessage({
+  message,
+  className,
+  onRetry,
+  onFork,
+  exportAction,
+}: AssistantMessageProps) {
   const isStreaming = message.status === 'streaming';
   const hasContent = message.content.length > 0;
   const hasThought = !!message.thoughtContent;
@@ -38,6 +48,7 @@ export function AssistantMessage({ message, className, onRetry, onFork }: Assist
   // doesn't make sense, so it never shows the Retry action even expanded.
   const showRetry = isError && !isSuperseded && !!onRetry;
   const showFork = canFork && !!onFork;
+  const showExport = canFork && !!exportAction;
   const hasMetrics =
     !isStreaming && (message.durationMs !== undefined || !!message.cost || !!message.usage);
 
@@ -156,7 +167,7 @@ export function AssistantMessage({ message, className, onRetry, onFork }: Assist
         </span>
       )}
 
-      {(showRetry || showFork) && (
+      {(showRetry || showFork || showExport) && (
         <div className="flex items-center justify-end gap-0.5" style={{ gridArea: 'actions' }}>
           {showRetry && (
             <ActionButton label="Retry" onClick={onRetry!}>
@@ -164,6 +175,7 @@ export function AssistantMessage({ message, className, onRetry, onFork }: Assist
             </ActionButton>
           )}
           {showFork && <ChatMessageForkAction onFork={onFork!} />}
+          {showExport && exportAction}
         </div>
       )}
     </div>

@@ -507,6 +507,28 @@ When the shared SQLite database is reachable, results are **also** written there
 `npm run eval:compare` (below) read from; both require the database, not just the YAML/HTML
 files, since they look runs up by id.
 
+## Exporting a thread as an eval case
+
+`eval:from-trace` needs a trace id and a terminal. The app can also turn a finished assistant
+response into a scenario directly — an **Eval Export** (see `GLOSSARY.md`):
+
+1. Click **Export as eval case** beside the Fork button on a finished assistant response, or
+   follow the **Export as eval case** link next to a response in a Thread Report.
+2. Pick a scenario type (`tool-call`, `tool-sequence`, `llm-judge` or `deterministic` — only the
+   types the history can express are offered), fill in the expected outcome, a `purpose` (why this
+   scenario matters) and a name and id, and download the file.
+
+The export seeds the conversation up to — not including — the chosen response, from the thread's
+own messages. Earlier assistant replies are not seeded (a scenario's turns hold only your
+messages and tool results). Credential-like text (API keys, bearer tokens, JWTs, private keys,
+secret-named fields) is redacted before the file is produced and listed in the dialog; this is
+best-effort pattern matching, so read the file before sharing it.
+
+The download is a complete one-scenario suite file. The app never writes into `suites/`
+(ADR-0080): either drop the file into `suites/` to run it as its own suite, or copy its scenario
+under an existing suite's `scenarios:` key. As with any new scenario, run it with
+`npm run eval -- --suite <id> --model <provider> --judge-model <provider>`.
+
 ## Related Tools
 
 The `eval` script is the one you run day to day; these cover authoring new scenarios and

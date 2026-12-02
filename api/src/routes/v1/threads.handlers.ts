@@ -1,4 +1,16 @@
 import { z } from 'zod';
+import {
+  allowedExportTypes,
+  buildExportScenario,
+  buildExportSource,
+  ExportScenarioError,
+  formatSuiteYaml,
+  redactValue,
+  type ExportScenarioInput,
+  type ExportScenarioType,
+  type ExportSource,
+  type Redaction,
+} from '@tkottke90/evaluations';
 import type { SqliteSaver } from '@langchain/langgraph-checkpoint-sqlite';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type {
@@ -104,6 +116,10 @@ function serverError(error: string): HandlerFailure {
 
 function invalid(error: string): HandlerFailure {
   return { ok: false, status: 400, error };
+}
+
+function unprocessable(error: string): HandlerFailure {
+  return { ok: false, status: 422, error };
 }
 
 function conflict(error: string): HandlerFailure {
@@ -535,4 +551,147 @@ export function pendingWakeupHandler(
   }
   if (wakeup.status !== 'pending') return conflict(`Wake-up has already ${wakeup.status}`);
   return ok(wakeup);
+}
+
+// ---------------------------------------------------------------------------
+// Eval Export (GLOSSARY.md; ADR-0080; docs/superpowers/specs/2026-12-01-eval-export-design.md)
+//
+// Built from the thread's own full, uncapped messages — never from a trace,
+// since threads store no trace link. Everything leaving the API is redacted
+// first; the raw text never reaches an exported file.
+// ---------------------------------------------------------------------------
+
+export interface EvalExportPreview {
+  turns: ExportSource['turns'];
+  finalAssistantText: string;
+  suggestedToolCalls: ExportSource['suggestedToolCalls'];
+  allowedTypes: ExportScenarioType[];
+  incomplete: boolean;
+  incompleteReason?: string;
+  redactions: Redaction[];
+  defaultId: string;
+  defaultName: string;
+}
+
+// Loads the redacted source for the assistant response at `seq`, or the
+// failure that explains why that response can't be exported.
+function loadRedactedExportSource(
+  store: ThreadStore,
+  threadId: string,
+  seq: number,
+): HandlerResult<{ source: ExportSource; redactions: Redaction[] }> {
+  if (!Number.isInteger(seq) || seq < 1) return invalid('seq must be a positive integer');
+  if (!store.getThreadMeta(threadId)) return notFound(`Thread "${threadId}" not found`);
+
+  const messages = store.getThreadMessages(threadId, { limit: Number.MAX_SAFE_INTEGER });
+  const target = messages.find((m) => m.seq === seq);
+  if (!target || target.kind !== 'assistant') {
+    return unprocessable(`Message ${seq} is not an assistant response`);
+  }
+  if (target.status !== 'done') {
+    return unprocessable(
+      `Message ${seq} did not finish — only completed responses can be exported`,
+    );
+  }
+
+  try {
+    const source = buildExportSource(messages, seq);
+    const redacted = redactValue(source);
+    return ok({ source: redacted.value, redactions: redacted.redactions });
+  } catch (err) {
+    if (err instanceof ExportScenarioError) return unprocessable(err.message);
+    throw err;
+  }
+}
+
+export function getEvalExportHandler(
+  store: ThreadStore,
+  threadId: string,
+  seq: number,
+): HandlerResult<EvalExportPreview> {
+  const loaded = loadRedactedExportSource(store, threadId, seq);
+  if (!loaded.ok) return loaded;
+  const { source, redactions } = loaded.data;
+
+  const opening = source.turns[0];
+  const openingText = opening && 'user' in opening ? opening.user : '';
+  return ok({
+    turns: source.turns,
+    finalAssistantText: source.finalAssistantText,
+    suggestedToolCalls: source.suggestedToolCalls,
+    allowedTypes: allowedExportTypes(source),
+    incomplete: source.incomplete,
+    incompleteReason: source.incompleteReason,
+    redactions,
+    defaultId: `thread-${threadId.slice(0, 8)}-${seq}`,
+    defaultName: openingText.replace(/\s+/g, ' ').trim().slice(0, 60),
+  });
+}
+
+const ArgCheckSchema = z.object({
+  path: z.string().min(1),
+  match: z.enum(['equals', 'contains', 'exists', 'oneOf', 'gte', 'between']),
+  value: z.unknown().optional(),
+});
+
+const EvalExportBodySchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.enum(['tool-call', 'tool-sequence']),
+    tool: z.string(),
+    argChecks: z.array(ArgCheckSchema).optional(),
+    minScore: z.number().min(0).max(1).optional(),
+  }),
+  z.object({
+    type: z.literal('llm-judge'),
+    rubric: z.string(),
+    minScore: z.number().min(0).max(10).optional(),
+  }),
+  z.object({
+    type: z.literal('deterministic'),
+    match: z.enum(['contains', 'exact', 'regex']),
+    expected: z.string(),
+  }),
+]);
+
+const EvalExportMetaSchema = z.object({
+  seq: z.number().int(),
+  id: z.string(),
+  name: z.string(),
+  purpose: z.string(),
+});
+
+export function postEvalExportHandler(
+  store: ThreadStore,
+  threadId: string,
+  body: unknown,
+): HandlerResult<{ filename: string; yaml: string }> {
+  const meta = EvalExportMetaSchema.safeParse(body);
+  const typed = EvalExportBodySchema.safeParse(body);
+  if (!meta.success || !typed.success) {
+    const issues = [...(meta.error?.issues ?? []), ...(typed.error?.issues ?? [])];
+    return invalid(issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '));
+  }
+
+  const loaded = loadRedactedExportSource(store, threadId, meta.data.seq);
+  if (!loaded.ok) return loaded;
+
+  // The user's own typed fields can carry a secret too.
+  const input = redactValue({
+    id: meta.data.id,
+    name: meta.data.name,
+    purpose: meta.data.purpose,
+    ...typed.data,
+  }).value as ExportScenarioInput;
+
+  try {
+    const scenario = buildExportScenario(loaded.data.source, input);
+    const yaml = formatSuiteYaml(
+      { id: scenario.id, name: scenario.name, purpose: scenario.purpose },
+      scenario,
+    );
+    return ok({ filename: `${scenario.id}.yaml`, yaml });
+  } catch (err) {
+    if (err instanceof ExportScenarioError) return invalid(err.message);
+    throw err;
+  }
 }

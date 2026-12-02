@@ -23,6 +23,8 @@ import {
   generateTitleHandler,
   getAfterAgentStatusHandler,
   generateThreadReportHandler,
+  getEvalExportHandler,
+  postEvalExportHandler,
   getThreadToolsHandler,
   putThreadToolsHandler,
   pendingWakeupHandler,
@@ -242,6 +244,29 @@ threadsRouter.post(
   '/:threadId/wakeups/:wakeupId/trigger',
   settleWakeupRoute((wakeupId) => getWakeupRegistry().triggerNow(wakeupId)),
 );
+
+threadsRouter.get('/:id/eval-export', (req: Request, res: Response) => {
+  const { id } = req.params as { id: string };
+  const result = getEvalExportHandler(getThreadStore(), id, Number(req.query.seq));
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json(result.data);
+});
+
+threadsRouter.post('/:id/eval-export', (req: Request, res: Response) => {
+  const { id } = req.params as { id: string };
+  const result = postEvalExportHandler(getThreadStore(), id, req.body);
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res
+    .type('application/yaml')
+    .set('Content-Disposition', `attachment; filename="${result.data.filename}"`)
+    .send(result.data.yaml);
+});
 
 threadsRouter.post('/:id/fork', async (req: Request, res: Response) => {
   const { id } = req.params as { id: string };

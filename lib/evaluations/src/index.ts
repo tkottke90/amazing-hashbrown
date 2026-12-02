@@ -1,7 +1,27 @@
+// Credential-like text redaction for Eval Export (ADR-0080)
+export { redactValue } from './redact.js';
+export type { Redaction, RedactionResult } from './redact.js';
+
+// Thread → scenario export (Eval Export, ADR-0080)
+export {
+  buildExportSource,
+  buildExportScenario,
+  allowedExportTypes,
+  formatSuiteYaml,
+  ExportScenarioError,
+} from './thread-export.js';
+export type {
+  ExportSource,
+  ExportScenarioType,
+  ExportScenarioInput,
+  ArgCheck,
+} from './thread-export.js';
+
 // Schemas and types
 export {
   SuiteSchema,
   ScenarioSchema,
+  validateScenarioTurns,
   DeterministicScenarioSchema,
   SemanticScenarioSchema,
   LlmJudgeScenarioSchema,

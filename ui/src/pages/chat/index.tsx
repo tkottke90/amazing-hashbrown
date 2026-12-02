@@ -30,6 +30,7 @@ import {
 import { useTitle } from '@/hooks/use-title';
 import { useComputed, useSignal, type Signal } from '@preact/signals';
 import { useLocation } from 'preact-iso';
+import { openEvalExport } from '@/components/eval-export-dialog';
 import { useEffect } from 'preact/hooks';
 import { TaskRunView } from './task-run-view';
 import { ArchivedThreadView } from './archived-thread-view';
@@ -264,6 +265,18 @@ export function ThreadView() {
 }
 
 export function ChatRoot({ id }: { path?: string; id?: string }) {
+  const { query, route: navigate } = useLocation();
+  // Deep link from a Thread Report's "Export as eval case" link
+  // (/chat/<id>?exportEval=<seq>): open the Eval Export dialog, then drop the
+  // param so a refresh doesn't reopen it. The dialog fetches its own data, so
+  // it doesn't need the thread to have finished resolving first.
+  useEffect(() => {
+    const seq = Number(query.exportEval);
+    if (!id || !Number.isInteger(seq) || seq < 1) return;
+    openEvalExport({ threadId: id, seq });
+    navigate(`/chat/${id}`, true);
+  }, [id, query.exportEval]);
+
   // 'chat' renders the normal chat view; 'run' the read-only view of an
   // automated task run; 'archived' the read-only view of an Archived
   // Thread (GLOSSARY.md); 'resolving' is the brief check in between.
