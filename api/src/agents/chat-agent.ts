@@ -56,6 +56,7 @@ import { wikiReferenceExpansionMiddleware } from './wiki-reference-expansion.mid
 import { binaryContentFetchMiddleware } from './binary-content-fetch.middleware.js';
 import { createSkillGatedToolsMiddleware } from './skill-gated-tools.middleware.js';
 import { createSkillGatedMcpToolsMiddleware } from './skill-gated-mcp-tools.middleware.js';
+import { leakedToolCallMiddleware } from './leaked-tool-call.middleware.js';
 import { skillScopedToolsMiddleware } from './skill-scoped-tools.middleware.js';
 import { toolErrorRecoveryMiddleware } from './tool-error-recovery.middleware.js';
 import { toolSyntaxMiddleware } from './middleware/tool-syntax.middleware.js';
@@ -738,6 +739,9 @@ async function buildChatAgent(provider?: string, model?: string) {
       toolAccessMiddleware,
       createMcpToolDiscoveryMiddleware(mcpTools),
       createSkillGatedMcpToolsMiddleware(mcpTools),
+      // Must stay after every middleware that filters request.tools: it checks a
+      // leaked call against the final bound set. See leaked-tool-call.middleware.ts.
+      leakedToolCallMiddleware,
       ambientContextMiddleware,
       wikiOrientationContextMiddleware,
       createHistoryCompactionMiddleware(env.chat?.contextWindow, env.chat?.historyCompaction),
@@ -922,6 +926,9 @@ async function buildWorkspaceChatAgent(
       toolAccessMiddleware,
       createMcpToolDiscoveryMiddleware(mcpTools),
       createSkillGatedMcpToolsMiddleware(mcpTools),
+      // Must stay after every middleware that filters request.tools: it checks a
+      // leaked call against the final bound set. See leaked-tool-call.middleware.ts.
+      leakedToolCallMiddleware,
       ambientContextMiddleware,
       wikiOrientationContextMiddleware,
       createHistoryCompactionMiddleware(env.chat?.contextWindow, env.chat?.historyCompaction),
@@ -1133,6 +1140,9 @@ export async function buildTaskAgent(
       toolAccessMiddleware,
       createMcpToolDiscoveryMiddleware(mcpTools),
       createSkillGatedMcpToolsMiddleware(mcpTools),
+      // Must stay after every middleware that filters request.tools: it checks a
+      // leaked call against the final bound set. See leaked-tool-call.middleware.ts.
+      leakedToolCallMiddleware,
       ambientContextMiddleware,
       wikiOrientationContextMiddleware,
       createHistoryCompactionMiddleware(env.chat?.contextWindow, env.chat?.historyCompaction),
@@ -1275,6 +1285,7 @@ export function buildSubAgentMiddleware(options: {
     toolAccessMiddleware,
     createMcpToolDiscoveryMiddleware(options.mcpTools ?? []),
     createSkillGatedMcpToolsMiddleware(options.mcpTools ?? []),
+    leakedToolCallMiddleware,
     ambientContextMiddleware,
     toolErrorRecoveryMiddleware,
   ];

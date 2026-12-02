@@ -4,6 +4,7 @@ import { APIError as AnthropicAPIError } from '@anthropic-ai/sdk';
 import { APIError as OpenAIAPIError } from 'openai';
 import { classifyChatError } from './error-classification.js';
 import { PipeEventsError } from './stream-handler.js';
+import { MalformedToolCallError } from './leaked-tool-call.middleware.js';
 
 // Ollama's ResponseError class (dist/*.cjs's `class ResponseError extends
 // Error { constructor(error, status_code) { ... this.error = error;
@@ -18,6 +19,17 @@ function ollamaResponseError(message: string, statusCode?: number): Error {
 }
 
 describe('agents/error-classification', () => {
+  describe('classifyChatError — MalformedToolCallError (#479)', () => {
+    it(`keeps the error's own message, naming the tool, so a chat user sees the cause ${'[unit]'}`, () => {
+      const classified = classifyChatError(
+        new MalformedToolCallError('use_mcp_tools'),
+        'openai-compatible',
+      );
+      expect(classified.message).to.include('use_mcp_tools');
+      expect(classified.message).to.match(/plain text/i);
+    });
+  });
+
   describe('classifyChatError — anthropic', () => {
     it('classifies a 401 authentication_error as auth', () => {
       const err = new AnthropicAPIError(

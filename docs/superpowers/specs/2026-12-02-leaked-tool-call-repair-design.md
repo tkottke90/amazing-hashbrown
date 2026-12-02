@@ -1,7 +1,7 @@
 # Leaked Tool Call Repair — Design
 
 Date: 2026-12-02
-Status: Draft for review
+Status: Implemented (#479)
 
 Terms are defined in `GLOSSARY.md` (§ Task Runs: **Leaked Tool Call**, **Malformed-Tool-Call Run**, **Stalled Run**, **Exhausted Run**). Issue: #479. Follows the Run Budget work ([2026-12-01-run-budget-design.md](2026-12-01-run-budget-design.md), ADR-0080).
 
@@ -67,6 +67,6 @@ Each repair attempt and each give-up is logged with the tool name, thread id and
 
 ## 6. Findings that shaped this design
 
-- **Unbound-tool gap: not observed.** MCP tools are hidden from `request.tools` until discovered with `use_mcp_tools` (`mcp-tool-discovery.middleware.ts`). In the real chat thread, `n8n:update_workflow` had been discovered twice and called twice before the leak, so it was bound. Both observed leaks (`use_mcp_tools`, `n8n__update_workflow`) name tools D3's bound-tool rule matches. A leak naming a hidden MCP tool would still end the turn; the nudge mentions `use_mcp_tools` when that tool is bound, which is the most it can do.
+- **Unbound-tool gap: not observed.** MCP tools are hidden from `request.tools` until discovered with `use_mcp_tools` (`mcp-tool-discovery.middleware.ts`). In the real chat thread, `n8n:update_workflow` had been discovered twice and called twice before the leak, so it was bound. Both observed leaks (`use_mcp_tools`, `n8n__update_workflow`) name tools D3's bound-tool rule matches. A leak naming a hidden MCP tool is not detected and would still end the turn. The nudge cannot help there: detection requires a bound tool, so any tool the nudge names is already callable.
 - **Mixed turns exist.** In the chat thread the leaked `n8n__update_workflow` markup shared a turn with a real `update_plan` call. The real call ran, the leaked one never executed, and the thread carried on. This is the basis for D6.
 - **`failure_reason` consumers.** Only `task-execution.ts`, `sub-agent-notification.ts` (special wording for `loop_guard_exhausted` only) and `workspace-store.ts` (the type, plus an Exhaustion Streak query that lists `out_of_steps` and `turn_overflow` only). `malformed_tool_call` needs no extra label and correctly stays out of the streak.
