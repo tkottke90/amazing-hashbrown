@@ -446,6 +446,14 @@ _Avoid_: Budget failure, context overflow (see Turn Overflow — too generic on 
 A Run that ends with neither `complete_task`, `hand_off_task`, nor an `ask_user` interrupt, and didn't hit a hard resource limit either (see Exhausted Run) — the agent simply stopped producing further action for no detected reason. Persisted as `task_queue.status: 'failed'` with `failure_reason: 'other'`, the same status as a genuinely broken/crashed Run or an Exhausted Run; the only further distinguishing record is whatever plain text the agent's last message actually contained, preserved as the Run's summary instead of being discarded (see ADR-0054, ADR-0056).
 _Avoid_: Stall, timeout, dead run
 
+**Leaked Tool Call**:
+A model turn with no real tool call whose text contains one written out as markup, naming a tool that is bound to the agent, so nothing executes. The harness gets one chance to repair it before the Run ends as a Malformed-Tool-Call Run.
+_Avoid_: Plain-text tool call, text tool call, unparsed tool call
+
+**Malformed-Tool-Call Run**:
+A Run that ends because the model produced a Leaked Tool Call again after its one repair attempt — `failure_reason: 'malformed_tool_call'`. A Run that failed for a diagnosed reason, so distinct from a Stalled Run; it is not an Exhausted Run and does not count toward an Exhaustion Streak.
+_Avoid_: Stalled leak, parse failure
+
 **Loop-Guard Exhaustion**:
 A Sub-Agent Task's Run ending because a Delivery Nudge's one-time grace window closed with nothing delivered (see the Loop Guard section, ADR-0062) — `failure_reason: 'loop_guard_exhausted'`. Distinct from a Stalled Run (that one has no detected reason; this one does) and from an Exhausted Run (that's `GraphRecursionError`/`ContextBudgetExceededError` on a board Task; this is the loop guard's own, earlier check-in, and only ever happens on a Sub-Agent Task's `escalationMode: 'throw'` Run). Never produced for a board Task.
 _Avoid_: Sub-agent timeout, stuck sub-agent, loop-guard failure
