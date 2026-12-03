@@ -2161,14 +2161,54 @@ export class WorkspaceStore extends BaseStore {
     );
   }
 
-  // A requireSuccess edge whose target is failed/cancelled can never become
-  // satisfied (a task never leaves a terminal state on its own) — distinct
-  // from isTaskReady() returning false, which just means "not yet".
+  // A Recoverable Exhausted Run (GLOSSARY.md, ADR-0081): the task is 'failed'
+  // and its latest finished run ended by hitting a hard resource limit. The
+  // Exhaustion Cap turns a streak's second Exhausted Run into a 'handed_off'
+  // run, so any Exhausted Run still settled as 'failed' is the first in its
+  // streak — its Narrowed Retry is still available, no streak query needed.
+  private isRecoverableExhaustedRun(taskId: string): boolean {
+    const row = this.db
+      .prepare(
+        `SELECT status, failure_reason FROM task_queue
+         WHERE task_id = ? AND status IN ('done', 'failed', 'cancelled', 'handed_off')
+         ORDER BY enqueued_at DESC, rowid DESC LIMIT 1`,
+      )
+      .get(taskId) as { status: string; failure_reason: FailureReason | null } | undefined;
+    return (
+      row?.status === 'failed' &&
+      (row.failure_reason === 'out_of_steps' || row.failure_reason === 'turn_overflow')
+    );
+  }
+
+  // A Broken Dependency (GLOSSARY.md): a requireSuccess edge whose target is
+  // cancelled, or failed without being a Recoverable Exhausted Run. Not
+  // permanent — a failed task can be retried, so the dependent's block clears
+  // when the target is re-queued or completes (ADR-0081). Distinct from
+  // isTaskReady() returning false, which just means "not yet".
   hasBrokenDependency(taskId: string): boolean {
     return this.loadDependencyEdges(taskId).some(
       ({ dep, targetStatus }) =>
-        dep.requireSuccess && (targetStatus === 'failed' || targetStatus === 'cancelled'),
+        dep.requireSuccess &&
+        (targetStatus === 'cancelled' ||
+          (targetStatus === 'failed' && !this.isRecoverableExhaustedRun(dep.dependsOnTaskId))),
     );
+  }
+
+  // Re-queuing a failed dependency (drag to queue, cron re-fire) unblocks the
+  // dependents the failure had blocked, so the board shows the retry rather
+  // than a stale failure. A later non-recoverable failure re-blocks them via
+  // releaseEligibleDependents().
+  private revertDependencyFailedDependents(taskId: string): void {
+    for (const dependency of this.listDependents(taskId)) {
+      const dependent = this.getTask(dependency.taskId);
+      if (
+        dependent?.status === 'blocked' &&
+        dependent.blockedReason === 'dependency_failed' &&
+        !this.hasBrokenDependency(dependency.taskId)
+      ) {
+        this.patchTask(dependency.taskId, { status: 'pending', blockedReason: null });
+      }
+    }
   }
 
   // Re-evaluates every task waiting on changedTaskId, called right after
@@ -2179,21 +2219,33 @@ export class WorkspaceStore extends BaseStore {
   releaseEligibleDependents(changedTaskId: string): void {
     for (const dependency of this.listDependents(changedTaskId)) {
       const dependentTask = this.getTask(dependency.taskId);
-      if (!dependentTask || dependentTask.status !== 'pending') continue;
+      if (!dependentTask) continue;
+      // A dependent blocked by an earlier failure re-enters evaluation: it
+      // clears once no edge is broken any more (ADR-0081). Any other block
+      // (awaiting_children, a human pause) and any task already past
+      // 'pending' was handled elsewhere and is left alone.
+      const wasDependencyFailed =
+        dependentTask.status === 'blocked' && dependentTask.blockedReason === 'dependency_failed';
+      if (dependentTask.status !== 'pending' && !wasDependencyFailed) continue;
 
       if (this.hasBrokenDependency(dependency.taskId)) {
+        if (wasDependencyFailed) continue;
         this.patchTask(dependency.taskId, {
           status: 'blocked',
           blockedReason: 'dependency_failed',
         });
-      } else if (this.isTaskReady(dependency.taskId)) {
+      } else {
+        if (wasDependencyFailed) {
+          this.patchTask(dependency.taskId, { status: 'pending', blockedReason: null });
+        }
+        if (!this.isTaskReady(dependency.taskId)) continue;
         if (isCronTrigger(dependentTask.triggerType) && dependentTask.triggerConfig) {
           // A cron-triggered dependent goes onto its schedule instead of
           // into the queue once it's released — the cron registry (synced
           // by withCronResync after this run settles) is what actually
           // arms its timer. See cron-registry.ts's resyncAll().
           const status = statusForSavedSchedule(
-            dependentTask.status,
+            'pending',
             dependentTask.triggerType,
             dependentTask.triggerConfig as CronConfig,
             this.countScheduledRuns(dependency.taskId),
@@ -2390,6 +2442,7 @@ export class WorkspaceStore extends BaseStore {
   }
 
   enqueueTask(taskId: string, opts: EnqueueOptions = {}): TaskQueueEntry {
+    this.revertDependencyFailedDependents(taskId);
     const id = randomUUID();
     const now = new Date().toISOString();
     const posRow = this.db
