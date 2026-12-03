@@ -14,7 +14,7 @@ jest.mock('react-markdown', () => ({
 
 // Imported via relative path (not the `@/components/markdown` alias) to bypass the
 // global jest moduleNameMapper stub and exercise the real component.
-import { CodeBlock, Markdown, MarkdownLink } from '../src/components/markdown';
+import { CodeBlock, Markdown, MarkdownAudio, MarkdownLink } from '../src/components/markdown';
 import { codeBlockWrap } from '@/hooks/use-chat-display-settings';
 
 describe('MarkdownLink', () => {
@@ -53,6 +53,52 @@ describe('MarkdownLink', () => {
     const a = getByText('link');
     expect(a).not.toHaveAttribute('target');
     expect(a).not.toHaveAttribute('rel');
+  });
+});
+
+describe('MarkdownAudio', () => {
+  it('renders a native audio element with controls [unit]', () => {
+    const { container } = render(<MarkdownAudio src="https://tts.example/a.mp3" />);
+    const audio = container.querySelector('audio');
+    expect(audio).not.toBeNull();
+    expect(audio).toHaveAttribute('controls');
+    expect(audio).toHaveAttribute('src', 'https://tts.example/a.mp3');
+  });
+
+  it('forces preload="none" even when the source asks for more, so nothing loads before play [unit]', () => {
+    const { container } = render(<MarkdownAudio src="https://tts.example/a.mp3" preload="auto" />);
+    expect(container.querySelector('audio')).toHaveAttribute('preload', 'none');
+  });
+
+  it('forces controls on even when the source omits them, so the audio is never an invisible player [unit]', () => {
+    const { container } = render(
+      <MarkdownAudio src="https://tts.example/a.mp3" controls={false} />,
+    );
+    expect(container.querySelector('audio')).toHaveAttribute('controls');
+  });
+
+  it('never applies autoplay even if it reaches the component [unit]', () => {
+    const { container } = render(
+      <MarkdownAudio
+        src="https://tts.example/a.mp3"
+        {...({ autoPlay: true, autoplay: true } as object)}
+      />,
+    );
+    const audio = container.querySelector('audio');
+    expect(audio).not.toHaveAttribute('autoplay');
+    expect((audio as HTMLAudioElement).autoplay).toBe(false);
+  });
+
+  it('passes <source> children through [unit]', () => {
+    const { container } = render(
+      <MarkdownAudio>
+        <source src="https://tts.example/a.mp3" type="audio/mpeg" />
+      </MarkdownAudio>,
+    );
+    expect(container.querySelector('audio > source')).toHaveAttribute(
+      'src',
+      'https://tts.example/a.mp3',
+    );
   });
 });
 

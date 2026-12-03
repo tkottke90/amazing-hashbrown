@@ -46,6 +46,7 @@ The wrapper div carries `prose prose-sm dark:prose-invert max-w-none` from `@tai
 - **GitHub Flavored Markdown** via `remark-gfm`: tables, task lists, strikethrough, autolinks
 - **Fenced code blocks** with syntax highlighting via `rehype-highlight` (highlight.js token classes)
 - **Inline SVG**: a raw `<svg>...</svg>` block written directly in Markdown source renders as real SVG. See "Inline SVG" below.
+- **Inline audio**: a raw `<audio>` element with an absolute `http(s)` source renders as a native player. See "Inline audio" below.
 
 ## Code blocks
 
@@ -98,6 +99,24 @@ A raw `<svg>...</svg>` block written directly in Markdown source renders as real
 - **SVG Sandbox** (`svg-sandbox.tsx`) — every rendered SVG is mounted inside a custom element with its own open Shadow DOM, uniformly (not only ones using `<style>`). This is what lets `<style>` be allowed at all (genuinely CSS-scoped to that SVG, not page-wide) and lets `<use href="#id">` internal references resolve.
 
 Known limitations: an SVG's authored colors render as-is, identically in light and dark mode (no color adaptation); oversized SVGs are capped to their container's width via a stylesheet the Sandbox injects into its own shadow root, since the normal `prose`/Tailwind cascade can't reach across the shadow boundary.
+
+## Inline audio
+
+A raw `<audio>` element written in Markdown source renders as the browser's native player, in chat bubbles and the wiki page preview — meant for TTS output and voice notes served from an `http(s)` URL. See ADR-0081 for the rationale.
+
+```html
+<audio src="https://tts.example/voice.mp3" controls></audio>
+
+<audio controls>
+  <source src="https://tts.example/voice.mp3" type="audio/mpeg" />
+</audio>
+```
+
+- **Allowed:** `<audio>` (`src`, `controls`, `loop`, `preload`, `title`) and `<source>` (`src`, `type`, only inside an `<audio>`).
+- **`src` must be an absolute `http://` or `https://` URL.** Relative paths, protocol-relative (`//host/...`), `data:`, `blob:` and `javascript:` sources are stripped. There is no audio artifact support, so a file the app has to host itself can't be played yet — the producer must expose its own URL.
+- **Never autoplays.** `autoplay`, `muted` and every `on*` handler are stripped by the Markdown Sanitize Schema.
+- **Nothing loads before play.** The `audio` override (`MarkdownAudio`) always forces `controls` and `preload="none"`, whatever the source says, so rendering a message can't request the URL. Playing it does, which reveals the viewer's IP to that host.
+- `<video>` and `<track>` are not supported.
 
 ## Themes
 

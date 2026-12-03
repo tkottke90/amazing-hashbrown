@@ -38,9 +38,14 @@ itself needs the artifact follow-up.
 - `source` is only valid inside `audio`: add `source: ['audio']` to
   `ancestors`. This is in the Markdown schema only, not the shared SVG
   constants, so `svgSanitizeSchema` is unchanged.
-- URLs: the existing `protocols.src: ['http', 'https']` already applies to
-  both tags; no new rule. `javascript:`, `data:`, `blob:` and relative
-  sources are stripped.
+- URLs: `src` on both tags is restricted by a tag-scoped regex
+  (`/^https?:\/\//i`) in `attributes`, the same technique used for SVG
+  `<use href>`. `protocols.src` alone is **not** enough:
+  `hast-util-sanitize` treats scheme-less URLs (`/path`, `//host/path`) as
+  safe, so relative and protocol-relative sources would pass. `javascript:`,
+  `data:`, `blob:` and relative sources are all stripped. (Found when the
+  first implementation test failed; the original draft of this spec assumed
+  `protocols` was sufficient.)
 
 ### 2. Rendering (`ui/src/components/markdown.tsx`)
 
