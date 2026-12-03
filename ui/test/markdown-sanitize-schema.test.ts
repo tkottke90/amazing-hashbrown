@@ -124,6 +124,80 @@ describe('markdownSanitizeSchema', () => {
   });
 });
 
+// Inline audio (ADR-0081): external http(s) only, never autoplay.
+describe('markdownSanitizeSchema audio', () => {
+  const renderMd = (source: string) => render(source).toLowerCase();
+
+  it('keeps an <audio> with an https src and controls [unit]', () => {
+    const out = renderMd('<audio src="https://tts.example/a.mp3" controls></audio>');
+    expect(out).toContain('<audio');
+    expect(out).toContain('src="https://tts.example/a.mp3"');
+    expect(out).toContain('controls');
+  });
+
+  it('keeps an <audio> with an http src [unit]', () => {
+    expect(renderMd('<audio src="http://localhost:8880/a.wav" controls></audio>')).toContain(
+      'src="http://localhost:8880/a.wav"',
+    );
+  });
+
+  it('keeps <source> (src, type) nested inside <audio> [unit]', () => {
+    const out = renderMd(
+      '<audio controls><source src="https://tts.example/a.mp3" type="audio/mpeg"></audio>',
+    );
+    expect(out).toContain('<source');
+    expect(out).toContain('src="https://tts.example/a.mp3"');
+    expect(out).toContain('type="audio/mpeg"');
+  });
+
+  it('strips a <source> that has no audio ancestor [unit]', () => {
+    expect(renderMd('<source src="https://tts.example/a.mp3" type="audio/mpeg">')).not.toContain(
+      '<source',
+    );
+  });
+
+  it.each([
+    ['javascript:', 'javascript:alert(1)'],
+    ['data:', 'data:audio/mp3;base64,AAAA'],
+    ['blob:', 'blob:https://example.com/abc'],
+    ['relative', '/api/v1/artifacts/abc'],
+    ['protocol-relative', '//evil.example/a.mp3'],
+  ])('strips a %s src on <audio> [unit]', (_label, src) => {
+    const out = renderMd(`<audio src="${src}" controls></audio>`);
+    expect(out).not.toContain('src=');
+  });
+
+  it('strips a disallowed src on a nested <source> [unit]', () => {
+    const out = renderMd('<audio controls><source src="javascript:alert(1)"></audio>');
+    expect(out).not.toContain('javascript');
+  });
+
+  it('strips autoplay, muted and on* handlers so audio can never start on its own [unit]', () => {
+    const out = renderMd(
+      '<audio src="https://tts.example/a.mp3" autoplay muted onplay="alert(1)" onerror="alert(1)"></audio>',
+    );
+    expect(out).not.toContain('autoplay');
+    expect(out).not.toContain('muted');
+    expect(out).not.toContain('onplay');
+    expect(out).not.toContain('onerror');
+  });
+
+  it('still strips <video> and <track> [unit]', () => {
+    expect(renderMd('<video src="https://tts.example/v.mp4" controls></video>')).not.toContain(
+      '<video',
+    );
+    expect(renderMd('<audio controls><track src="https://x.example/t.vtt"></audio>')).not.toContain(
+      '<track',
+    );
+  });
+
+  it('does not add audio to the SVG widget schema [unit]', () => {
+    expect(
+      render('<audio src="https://tts.example/a.mp3" controls></audio>', svgSanitizeSchema),
+    ).not.toContain('<audio');
+  });
+});
+
 // An SVG Widget's SVG Source is sanitized with `svgSanitizeSchema` — the SVG
 // subset of the same enumeration `markdownSanitizeSchema` is built from (one
 // allowlist, two compositions), so the whole safety matrix must hold here too.

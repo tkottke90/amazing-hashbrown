@@ -5,7 +5,7 @@ import type { Schema } from 'hast-util-sanitize';
  * Inline SVG"). Built by explicit enumeration of exactly what this app's
  * Markdown pipeline already produces — CommonMark, GFM, and
  * `rehype-highlight`'s own injected token `<span>`s — plus the
- * newly-supported SVG tags, rather than inheriting `rehype-sanitize`'s own
+ * newly-supported SVG tags and inline `<audio>`/`<source>` (ADR-0081), rather than inheriting `rehype-sanitize`'s own
  * `defaultSchema`. Inheriting it would silently resurface ~24 raw-HTML tags
  * with no CommonMark/GFM equivalent (`details`/`summary`, `kbd`, `q`,
  * `ruby`, ...) the instant raw-HTML parsing is turned on for SVG's sake.
@@ -210,6 +210,9 @@ export const markdownSanitizeSchema: Schema = {
     'input',
     // rehype-highlight's injected syntax-highlighting token span
     'span',
+    // Inline audio (ADR-0081). No `video`/`track`: nothing asked for them.
+    'audio',
+    'source',
     ...SVG_TAG_NAMES,
   ],
 
@@ -223,6 +226,17 @@ export const markdownSanitizeSchema: Schema = {
     code: [['className', /^language-./]],
     span: [['className', /^(language-|hljs)/]],
     input: [['type', 'checkbox'], 'checked', 'disabled'],
+    // `autoplay`/`muted`/`on*` are deliberately absent: LLM-authored text must
+    // never start playback on its own (ADR-0081). `preload` is listed so it
+    // survives parsing, but the `audio` component override in markdown.tsx
+    // always forces it to `none` regardless of what the source says.
+    //
+    // `src` is restricted by a tag-scoped regex to absolute http(s) URLs.
+    // `protocols.src` alone isn't enough: hast-util-sanitize treats a URL with
+    // no scheme (`/path`, `//host/path`) as safe, so relative and
+    // protocol-relative sources would otherwise pass (ADR-0081).
+    audio: [['src', /^https?:\/\//i], 'controls', 'loop', 'preload', 'title'],
+    source: [['src', /^https?:\/\//i], 'type'],
 
     ...SVG_ATTRIBUTES,
   },
@@ -235,7 +249,8 @@ export const markdownSanitizeSchema: Schema = {
     src: ['http', 'https'],
   },
 
-  ancestors: SVG_ANCESTORS,
+  // `source` is only meaningful inside `audio`; an orphan one strips.
+  ancestors: { ...SVG_ANCESTORS, source: ['audio'] },
 
   // `id`/`name` deliberately dropped from clobber-protection (ADR-0072) so
   // `<use href="#id">` resolves — the SVG Sandbox's shadow root isolates

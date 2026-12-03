@@ -96,6 +96,27 @@ export function MarkdownLink(props: preact.JSX.AnchorHTMLAttributes<HTMLAnchorEl
   );
 }
 
+// ---- audio override: inline TTS / voice-note playback (ADR-0081) ----
+
+// Always shows native controls and never preloads: `preload="none"` means no
+// request to the (LLM-authored, untrusted) URL happens until the user presses
+// play, so merely rendering a message can't act as a tracking pixel. Whatever
+// `preload`/`controls`/`autoplay` the Markdown source carried is overridden
+// here, on top of the sanitize schema already stripping `autoplay`.
+export function MarkdownAudio(props: preact.JSX.AudioHTMLAttributes<HTMLAudioElement>) {
+  const rest: Record<string, unknown> = { ...props };
+  delete rest['autoplay'];
+  delete rest['autoPlay'];
+  return (
+    <audio
+      {...(rest as preact.JSX.AudioHTMLAttributes<HTMLAudioElement>)}
+      controls
+      preload="none"
+      className="not-prose my-2 w-full"
+    />
+  );
+}
+
 // ---- react-markdown component overrides (module-level: stable reference
 // across renders, so memo(MarkdownImpl) below actually avoids re-parsing
 // unchanged content instead of seeing a "new" components object every time).
@@ -111,6 +132,9 @@ const markdownComponents: MarkdownReactMarkdownComponents = {
   pre: ({ node: _node, ...props }) => <CodeBlock {...props} />,
   img: (props) => <MarkdownImg {...(props as Record<string, unknown>)} />,
   a: ({ node: _node, ...props }) => <MarkdownLink {...props} />,
+  audio: ({ node: _node, ...props }) => (
+    <MarkdownAudio {...(props as preact.JSX.AudioHTMLAttributes<HTMLAudioElement>)} />
+  ),
   // SvgSandbox is a generic shadow-DOM portal wrapper — it knows nothing
   // about SVG specifically, so the real <svg> element (with its own
   // viewBox/width/height/etc. attributes, already-sanitized) is built here
