@@ -474,6 +474,13 @@ _Avoid_: Retry cap, budget-retry cap, retry limit
 The one retry an Exhaustion Streak's first Exhausted Run is allowed, with its Scope Snapshot's title/description still unchanged. Its kickoff gets an additive section — alongside the existing one-line Run summary and Handoff Notes — carrying a condensed summary of what the prior attempt already tried/ruled out (a new, dedicated one-shot LLM summarizer) and an explicit statement that a second Exhausted Run will trigger the Exhaustion Cap. That condensed summary is persisted on the retry's own Run row, not generated fresh each time it's read (see ADR-0056).
 _Avoid_: Scoped retry, smart retry, condensed retry
 
+**Recoverable Exhausted Run**:
+A Task's latest Run when it is an Exhausted Run that settled as `failed` (not as a Handed-Off Run), meaning its Narrowed Retry is still available. Unlike any other failed Run, it does not count as a Broken Dependency for the Task's dependents: they stay `pending`, the same as under a Handed-Off Run (see ADR-0081).
+_Avoid_: Retryable failure, soft failure
+
+**Broken Dependency**:
+A `requireSuccess` dependency edge whose target is `cancelled`, or is `failed` without being a Recoverable Exhausted Run. Marks the dependent `blocked` with `dependency_failed`. The mark is not permanent: it clears when the target is re-queued or reaches `done` (see ADR-0081).
+
 **Hand-Off Guidance**:
 A free-text field in the Task Drawer, offered on any Handed-Off Run's Task regardless of Hand-Off Cause — the standard way a human responds to a hand-off. On save, a one-shot LLM call folds the guidance together with the Hand-Off Note into a rewritten title/description, through the Task's existing title/description save path; a failed rewrite surfaces an error rather than falling back to raw text, and a successful one does not itself re-enqueue the Task (see ADR-0057).
 _Avoid_: Handoff response, resolution notes, override field

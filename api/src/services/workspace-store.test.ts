@@ -1696,6 +1696,164 @@ describe('services/workspace-store', () => {
       });
     });
 
+    describe('dependents of a failed dependency (ADR-0081)', () => {
+      // Runs a parent task to a failed Run with the given failure reason and
+      // returns it with a pending dependent gated on it (requireSuccess).
+      function failedParent(reason: 'out_of_steps' | 'turn_overflow' | 'other' | null) {
+        const a = store.createTask({ title: 'a', assignedTo: 'agent' });
+        store.patchTask(a.id, { status: 'ready' });
+        const entry = store.enqueueTask(a.id);
+        const b = store.createTask({ title: 'b' });
+        store.addTaskDependency(b.id, a.id, { requireSuccess: true });
+        if (reason) store.setQueueEntryFailureReason(entry.id, reason);
+        store.completeQueueEntry(entry.id, 'failed');
+        return { a, b };
+      }
+
+      for (const reason of ['out_of_steps', 'turn_overflow'] as const) {
+        it(`leaves dependents pending when the parent's latest Run is a ${reason} Exhausted Run [unit]`, () => {
+          const { b } = failedParent(reason);
+          expect(store.getTask(b.id)!.status).to.equal('pending');
+        });
+      }
+
+      it('still blocks dependents when the parent failed for a non-Exhausted reason [unit]', () => {
+        const { b } = failedParent('other');
+        const updated = store.getTask(b.id)!;
+        expect(updated.status).to.equal('blocked');
+        expect(updated.blockedReason).to.equal('dependency_failed');
+      });
+
+      it('still treats a cancelled parent as a Broken Dependency [unit]', () => {
+        const a = store.createTask({ title: 'a' });
+        const b = store.createTask({ title: 'b' });
+        store.addTaskDependency(b.id, a.id, { requireSuccess: true });
+        store.patchTask(a.id, { status: 'cancelled' });
+        expect(store.hasBrokenDependency(b.id)).to.equal(true);
+      });
+
+      it('releases pending dependents once the parent succeeds on its Narrowed Retry [unit]', () => {
+        const { a, b } = failedParent('out_of_steps');
+        store.patchTask(a.id, { status: 'ready' });
+        const retry = store.enqueueTask(a.id);
+
+        store.completeQueueEntry(retry.id, 'done');
+
+        expect(store.getTask(b.id)!.status).to.equal('ready');
+        expect(store.listQueue().some((q) => q.taskId === b.id)).to.equal(true);
+      });
+
+      it('unblocks and releases a dependency_failed dependent when its parent later reaches done [unit]', () => {
+        const { a, b } = failedParent('other');
+        store.patchTask(a.id, { status: 'ready' });
+        const retry = store.enqueueTask(a.id);
+
+        store.completeQueueEntry(retry.id, 'done');
+
+        const updated = store.getTask(b.id)!;
+        expect(updated.status).to.equal('ready');
+        expect(updated.blockedReason).to.equal(null);
+        expect(store.listQueue().some((q) => q.taskId === b.id)).to.equal(true);
+      });
+
+      it('puts an unblocked cron-triggered dependent back on its schedule, not the queue [unit]', () => {
+        const a = store.createTask({ title: 'a', assignedTo: 'agent' });
+        store.patchTask(a.id, { status: 'ready' });
+        const entry = store.enqueueTask(a.id);
+        const b = store.createTask({
+          title: 'nightly, gated on a',
+          triggerType: 'cron_repeat',
+          triggerConfig: {
+            expression: '0 0 * * *',
+            timezone: 'UTC',
+            enabled: true,
+            maxIterations: null,
+            stopAfter: null,
+            maxConsecutiveFailures: 3,
+            enabledAt: '2026-01-01T00:00:00.000Z',
+            lastFiredAt: null,
+            consecutiveFailures: 0,
+            pausedReason: null,
+          },
+        });
+        store.addTaskDependency(b.id, a.id, { requireSuccess: true });
+        store.completeQueueEntry(entry.id, 'failed');
+        expect(store.getTask(b.id)!.status).to.equal('blocked');
+
+        store.patchTask(a.id, { status: 'ready' });
+        const retry = store.enqueueTask(a.id);
+        store.completeQueueEntry(retry.id, 'done');
+
+        expect(store.getTask(b.id)!.status).to.equal('scheduled');
+        expect(store.listQueue().some((q) => q.taskId === b.id)).to.equal(false);
+      });
+
+      it('reverts blocked dependents to pending when the failed parent is re-queued [unit]', () => {
+        const { a, b } = failedParent('other');
+        store.patchTask(a.id, { status: 'ready' });
+
+        store.enqueueTask(a.id);
+
+        const updated = store.getTask(b.id)!;
+        expect(updated.status).to.equal('pending');
+        expect(updated.blockedReason).to.equal(null);
+      });
+
+      it('re-blocks the dependents when the re-queued parent fails again non-recoverably [unit]', () => {
+        const { a, b } = failedParent('other');
+        store.patchTask(a.id, { status: 'ready' });
+        const retry = store.enqueueTask(a.id);
+
+        store.completeQueueEntry(retry.id, 'failed');
+
+        expect(store.getTask(b.id)!.status).to.equal('blocked');
+        expect(store.getTask(b.id)!.blockedReason).to.equal('dependency_failed');
+      });
+
+      it('keeps a dependent blocked while another requireSuccess edge is still broken [unit]', () => {
+        const { a, b } = failedParent('other');
+        const c = store.createTask({ title: 'c' });
+        store.addTaskDependency(b.id, c.id, { requireSuccess: true });
+        store.patchTask(c.id, { status: 'cancelled' });
+        store.patchTask(a.id, { status: 'ready' });
+        const retry = store.enqueueTask(a.id);
+
+        store.completeQueueEntry(retry.id, 'done');
+
+        expect(store.getTask(b.id)!.status).to.equal('blocked');
+        expect(store.getTask(b.id)!.blockedReason).to.equal('dependency_failed');
+      });
+
+      it('returns an unblocked dependent to pending, unreleased, while another edge is unsatisfied [unit]', () => {
+        const { a, b } = failedParent('other');
+        const c = store.createTask({ title: 'c' });
+        store.addTaskDependency(b.id, c.id, { requireSuccess: true });
+        store.patchTask(a.id, { status: 'ready' });
+        const retry = store.enqueueTask(a.id);
+
+        store.completeQueueEntry(retry.id, 'done');
+
+        expect(store.getTask(b.id)!.status).to.equal('pending');
+        expect(store.getTask(b.id)!.blockedReason).to.equal(null);
+      });
+
+      it('leaves an awaiting_children dependent alone when its dependency is released or re-queued [unit]', () => {
+        const a = store.createTask({ title: 'a', assignedTo: 'agent' });
+        store.patchTask(a.id, { status: 'ready' });
+        const entry = store.enqueueTask(a.id);
+        const b = store.createTask({ title: 'b' });
+        store.addTaskDependency(b.id, a.id, { requireSuccess: true });
+        store.patchTask(b.id, { status: 'blocked', blockedReason: 'awaiting_children' });
+
+        store.completeQueueEntry(entry.id, 'done');
+        store.enqueueTask(a.id);
+
+        const updated = store.getTask(b.id)!;
+        expect(updated.status).to.equal('blocked');
+        expect(updated.blockedReason).to.equal('awaiting_children');
+      });
+    });
+
     describe('deletion cascade', () => {
       it('deleteTask removes dependency rows on either side', () => {
         const a = store.createTask({ title: 'a' });
