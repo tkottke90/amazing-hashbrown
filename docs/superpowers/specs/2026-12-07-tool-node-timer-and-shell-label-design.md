@@ -21,7 +21,8 @@ No API change: `shell_exec` already requires a non-empty `reason`
 - Add optional `startedAt?: number` and `endedAt?: number` (epoch ms) to the `tool_call`
   variant of `ThreadMessage` (`ui/src/types/thread-message.ts`).
 - `use-thread.ts`: stamp `startedAt = Date.now()` in the `tool_call_start` case; stamp
-  `endedAt` in `tool_call_end` and wherever a pending call is marked `interrupted`.
+  `endedAt` in `tool_call_end`. (`interrupted` is only ever set server-side and arrives via
+  history, so nothing live needs stamping for it.)
 - Messages loaded from history have neither field and show no timer. After a reload
   mid-run the timer is therefore absent, not wrong.
 

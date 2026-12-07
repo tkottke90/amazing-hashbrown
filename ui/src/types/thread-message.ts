@@ -75,6 +75,10 @@ export type ThreadMessage =
       outputs?: unknown;
       status: ToolCallStatus;
       seq?: number;
+      // Client-side wall-clock stamps (epoch ms) from this session's live
+      // SSE stream. Absent on history-loaded rows, which show no timer.
+      startedAt?: number;
+      endedAt?: number;
     }
   | {
       kind: 'hitl_prompt';

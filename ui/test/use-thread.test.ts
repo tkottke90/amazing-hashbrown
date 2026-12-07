@@ -144,6 +144,35 @@ describe('use-thread — live hitl_prompt SSE field passthrough (regression)', (
   });
 });
 
+describe('use-thread — tool call timing', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('stamps startedAt on tool_call_start and endedAt on tool_call_end [unit]', async () => {
+    const clock = jest.spyOn(Date, 'now');
+    clock.mockReturnValue(1000);
+    mockConsumeSsePost.mockImplementation(async (_url, _body, onEvent) => {
+      onEvent({
+        type: 'tool_call_start',
+        messageId: 'tc-evt',
+        toolCallId: 'tc1',
+        toolName: 'shell_exec',
+        inputs: {},
+      });
+      clock.mockReturnValue(6500);
+      onEvent({ type: 'tool_call_end', toolCallId: 'tc1', outputs: 'ok' });
+      onEvent({ type: 'stream_done', durationMs: 10 });
+    });
+
+    const thread = newThread('t-timing');
+    await thread.sendMessage('go');
+
+    const call = thread.messages.value.find((m) => m.kind === 'tool_call');
+    expect(call).toMatchObject({ startedAt: 1000, endedAt: 6500, status: 'done' });
+  });
+});
+
 describe('use-thread — continuation-bubble splitting', () => {
   it('starts a new assistant bubble for text that arrives after a mid-turn tool call', async () => {
     respondWith([
