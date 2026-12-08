@@ -1,7 +1,9 @@
 import { useSignal } from '@preact/signals';
 import { ChevronDown, ChevronRight, Wrench } from 'lucide-preact';
 import { cn } from '@/lib/utils';
+import { now, useTick } from '@/hooks/use-tick';
 import type { ToolCallStatus, ToolCallThreadMessage } from '../types/thread-message';
+import { formatElapsed, resolveToolLabel } from './tool-call-message.utils';
 
 interface ToolCallMessageProps {
   message: ToolCallThreadMessage;
@@ -26,6 +28,18 @@ const STATUS_STYLES: Record<ToolCallStatus, { label: string; className: string }
 export function ToolCallMessage({ message, className }: ToolCallMessageProps) {
   const isOpen = useSignal(false);
   const { label, className: statusClassName } = STATUS_STYLES[message.status];
+  const headerLabel = resolveToolLabel(message.toolName, message.inputs);
+  const isPending = message.status === 'pending';
+  useTick(isPending && message.startedAt !== undefined);
+
+  // Reading `now.value` here subscribes this component to the shared ticker, but
+  // only while pending — finished nodes never re-render on a tick.
+  let elapsed: string | undefined;
+  if (message.startedAt !== undefined) {
+    if (isPending) elapsed = formatElapsed(now.value - message.startedAt);
+    else if (message.endedAt !== undefined)
+      elapsed = formatElapsed(message.endedAt - message.startedAt);
+  }
 
   return (
     <div
@@ -48,16 +62,38 @@ export function ToolCallMessage({ message, className }: ToolCallMessageProps) {
           <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
         )}
         <Wrench className="size-3.5 shrink-0 text-muted-foreground" />
-        <code className="font-mono text-xs font-semibold">{message.toolName}</code>
+        <code
+          data-testid="tool-call-label"
+          title={headerLabel}
+          className="min-w-0 truncate font-mono text-xs font-semibold"
+        >
+          {headerLabel}
+        </code>
         <span
-          className={cn('ml-auto rounded-full px-2 py-0.5 text-xs font-medium', statusClassName)}
+          className={cn(
+            'ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
+            statusClassName,
+          )}
         >
           {label}
+          {elapsed !== undefined && (
+            <>
+              {' · '}
+              <span data-testid="tool-call-elapsed">{elapsed}</span>
+            </>
+          )}
         </span>
       </button>
 
       {isOpen.value && (
         <div className="border-t border-border divide-y divide-border">
+          <div className="px-3 py-2">
+            <p className="mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              Tool
+            </p>
+            <code className="font-mono text-xs">{message.toolName}</code>
+          </div>
+
           <div className="px-3 py-2">
             <p className="mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
               Inputs

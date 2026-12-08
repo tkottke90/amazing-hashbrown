@@ -493,6 +493,7 @@ function buildThreadInstance(threadId: string, opts: ThreadInstanceOptions): Thr
             inputs: evt.inputs,
             status: 'pending',
             seq: evt.seq,
+            startedAt: Date.now(),
           },
         ];
         _toolCallPendingSinceLastText = true;
@@ -501,7 +502,7 @@ function buildThreadInstance(threadId: string, opts: ThreadInstanceOptions): Thr
       case 'tool_call_end':
         messages.value = messages.value.map((m) =>
           m.kind === 'tool_call' && m.toolCallId === evt.toolCallId
-            ? { ...m, outputs: evt.outputs, status: 'done' }
+            ? { ...m, outputs: evt.outputs, status: 'done', endedAt: Date.now() }
             : m,
         );
         break;
