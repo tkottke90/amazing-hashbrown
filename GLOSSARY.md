@@ -846,8 +846,8 @@ One checkable unit of an Evaluation: a prompt (or seeded conversation) plus what
 _Avoid_: Scenario (bare), case, test, check
 
 **Evaluation Candidate**:
-The provider, model id, and sampling parameters being evaluated, which a user changes between Evaluation Runs to compare options. Two are the same when provider name, model id, and the sent values of temperature, top_p, top_k, repeat_penalty and num_ctx all match; the seed is excluded because it varies per Trial. Labelled "Model Under Test" in the UI. Never the Judge, even when the same model fills both roles.
-_Avoid_: Model under test (as a glossary term; it is the UI label only), configuration, model
+The provider, model id, and sampling parameters being evaluated, which a user changes between Evaluation Runs to compare options. Two are the same when provider name, model id, and the sent values of temperature, top*p, top_k, repeat_penalty and num_ctx all match; the seed is excluded because it varies per Trial. Labelled "Model Under Test" in the UI. Never the Judge, even when the same model fills both roles.
+\_Avoid*: Model under test (as a glossary term; it is the UI label only), configuration, model
 
 **Evaluation Run**:
 One persisted execution of one Evaluation against one Evaluation Candidate, with an optional Judge for judge-scored Evaluation Scenarios. Records its Trials, results, start time, duration, and a snapshot of its setup (repeat count, sampling, and for a skill's Evaluation the skill's content hash). Choosing several Evaluations or Candidates together starts several Evaluation Runs.
