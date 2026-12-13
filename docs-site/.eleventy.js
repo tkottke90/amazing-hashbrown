@@ -27,7 +27,6 @@ export default function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy('content/css');
   eleventyConfig.addPassthroughCopy('content/js');
   eleventyConfig.addPassthroughCopy('content/img');
-  eleventyConfig.addPassthroughCopy('content/CNAME');
   // Self-hosted fonts: only the files src/fonts.css references.
   const fonts = {
     '@fontsource/source-sans-3': [

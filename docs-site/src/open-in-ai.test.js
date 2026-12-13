@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { openInChatGptUrl, openInClaudeUrl } from './open-in-ai.js';
 
-const MD = 'https://amazing-hashbrown.tdkottke.com/docs/concepts/llm-wiki.md';
+const MD = 'https://tdkottke.com/amazing-hashbrown/docs/concepts/llm-wiki.md';
 
 describe('open-in-ai', () => {
   it(`Claude link carries the page's markdown URL in an encoded prompt [unit]`, () => {
