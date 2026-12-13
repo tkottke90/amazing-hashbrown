@@ -1,5 +1,5 @@
 // Build-time corpus generator for the search_harness_docs tool
-// (api/src/agents/tools/search-harness-docs.tool.ts). Converts GLOSSARY.md
+// (api/src/agents/tools/search-harness-docs.tool.ts). Converts GLOSSARY.md, docs-site/content/docs/**
 // and docs/App-Docs/*.md into pages inside a standalone LlmWiki instance —
 // never registered with the real WikiRegistry, so wiki_search/wiki_locate/
 // AfterAgent never see or write to it (docs/superpowers/specs/
@@ -20,12 +20,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LlmWiki } from '@tkottke90/llm-wiki';
 import type { PageInput } from '@tkottke90/llm-wiki';
-import { parseAppDoc, parseGlossary } from './harness-docs-parser.js';
+import { parseAppDoc, parseDocsSitePage, parseGlossary } from './harness-docs-parser.js';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../');
 const OUTPUT_DIR = path.resolve(import.meta.dirname, '../../generated/harness-docs-wiki');
 const GLOSSARY_PATH = path.join(REPO_ROOT, 'GLOSSARY.md');
 const APP_DOCS_DIR = path.join(REPO_ROOT, 'docs/App-Docs');
+// User-facing Docs Pages from the documentation site. Only this directory is indexed — the
+// landing and Downloads pages are marketing/install material, not harness documentation.
+const DOCS_SITE_DIR = path.join(REPO_ROOT, 'docs-site/content/docs');
 
 async function collectPages(): Promise<PageInput[]> {
   const pages: PageInput[] = [];
@@ -37,6 +40,15 @@ async function collectPages(): Promise<PageInput[]> {
   for (const file of appDocFiles) {
     const content = await readFile(path.join(APP_DOCS_DIR, file), 'utf8');
     pages.push(...parseAppDoc(file, content));
+  }
+
+  const docsSiteFiles = (await readdir(DOCS_SITE_DIR, { recursive: true })).filter((f) =>
+    f.endsWith('.md'),
+  );
+  for (const file of docsSiteFiles.sort()) {
+    const relative = file.split(path.sep).join('/');
+    const content = await readFile(path.join(DOCS_SITE_DIR, file), 'utf8');
+    pages.push(...parseDocsSitePage(relative, content));
   }
 
   return pages;

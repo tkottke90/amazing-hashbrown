@@ -177,3 +177,21 @@ scenarios:
     type: tool-call
     input: What's 17 times 24?
     tool: '!search_harness_docs'
+
+  - id: tools-011-search-harness-docs-howto
+    name: Agent calls search_harness_docs for a how-do-I-set-this-up question about the app
+    purpose: >
+      The user documentation site's Docs Pages (install, connect a provider,
+      skills, wiki) are indexed into the search_harness_docs corpus, so
+      "how do I..." setup questions are now a primary use of the tool, not
+      just "what is X" terminology (tools-006). A model that answers a
+      provider-setup question from training data instead of looking it up
+      gives confident, wrong config for this app's own schema. This checks
+      only that the agent reaches for the tool on a how-to phrasing; the eval
+      harness never executes tools, so it cannot verify that the corpus then
+      answers the question — that is covered by the index builder's unit
+      tests.
+    type: tool-call
+    input: >
+      How do I connect this app to an Azure OpenAI deployment?
+    tool: search_harness_docs
