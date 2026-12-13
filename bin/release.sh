@@ -157,6 +157,21 @@ docker-save)
   fi
   ;;
 
+docker-save-multi)
+  # One tar carrying several tags of the same image, so a single `docker load`
+  # yields every name (the registry-prefixed one and the clean local one that the
+  # docs site tells users to run).
+  outfile="${1:?usage: docker-save-multi <outfile> <image:tag>...}"
+  shift
+  [ "$#" -ge 1 ] || { echo "usage: docker-save-multi <outfile> <image:tag>..." >&2; exit 1; }
+  run docker save -o "$outfile" "$@"
+  size_bytes=$(stat -f%z "$outfile" 2>/dev/null || stat -c%s "$outfile" 2>/dev/null || echo 0)
+  echo "OK: saved $* to $outfile ($(du -h "$outfile" 2>/dev/null | cut -f1))"
+  if [ "$size_bytes" -gt 1800000000 ]; then
+    echo "WARN: tar is $(du -h "$outfile" | cut -f1) — close to or over GitHub's 2GB release asset limit" >&2
+  fi
+  ;;
+
 changelog-range)
   # new_ref is the tag to diff up to — always a real tag now, dry runs
   # included (bump-version --dry-run creates a real, suffixed tag; see
@@ -214,7 +229,7 @@ publish)
   ;;
 
 *)
-  echo "usage: release.sh <preflight|pkg-info|build-guard|bump-version|detect-dry-run|verify-tag-version|docker-build-release|docker-tag-version|docker-save|changelog-range|release-upload-asset|registry-publish|publish> [args...]" >&2
+  echo "usage: release.sh <preflight|pkg-info|build-guard|bump-version|detect-dry-run|verify-tag-version|docker-build-release|docker-tag-version|docker-save|docker-save-multi|changelog-range|release-upload-asset|registry-publish|publish> [args...]" >&2
   exit 1
   ;;
 

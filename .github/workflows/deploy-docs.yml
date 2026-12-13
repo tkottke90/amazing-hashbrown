@@ -2,6 +2,15 @@ name: Deploy Docs
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['docs-site/**']
+  # Rebuild after a Release finishes so the Downloads page lists it. Triggering on the
+  # tag push or `release: published` would race the Image Tarball upload, which happens
+  # partway through the Release workflow.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
 
 concurrency:
   group: pages
@@ -9,9 +18,14 @@ concurrency:
 
 jobs:
   build:
+    # workflow_run fires for failed Releases too; only a successful one has a new tarball.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Last-updated dates come from git history.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -39,6 +53,10 @@ jobs:
         run: npm run build --workspace docs-site
         env:
           ELEVENTY_PATH_PREFIX: ${{ steps.pages.outputs.base_path }}
+          # CI=true makes a failed GitHub Releases fetch fail the build instead of
+          # falling back to fixture data.
+          CI: 'true'
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

@@ -61,9 +61,12 @@ jobs:
         run: |
           bin/release.sh docker-tag-version amazing-hashbrown:latest \
             "${{ steps.zot.outputs.host }}/amazing-hashbrown:${{ github.ref_name }}"
-          bin/release.sh docker-save \
+          # Also tag a clean name so users of the downloaded tar never need the registry host.
+          bin/release.sh docker-tag-version amazing-hashbrown:latest \
+            "amazing-hashbrown:${{ github.ref_name }}"
+          bin/release.sh docker-save-multi /tmp/amazing-hashbrown.tar \
             "${{ steps.zot.outputs.host }}/amazing-hashbrown:${{ github.ref_name }}" \
-            /tmp/amazing-hashbrown.tar
+            "amazing-hashbrown:${{ github.ref_name }}"
 
       - name: Upload image tar to GitHub Release
         if: steps.detect.outputs.is_dry_run != 'true'
