@@ -38,6 +38,7 @@ updated: 2026-12-01 # optional; overrides the git commit date
 - **Data-control wording is precise.** The app has no accounts and no telemetry; prompts leave the machine only via a remote provider the user configures; the one outbound call of its own accord is the opt-in update check. Never write "your data never leaves your machine" without that qualification. Issue #488 (opt-in agent feedback) will add an outbound path; when it ships, this wording and `concepts/your-data.md` must change in the same PR.
 - **Links to other pages are root-absolute:** `[Install](/docs/start-here/install/)`, `[Downloads](/downloads/)`. Not relative — the raw `.md` copy is read outside the site and absolute links are rewritten with the site URL there.
 - **No template syntax** (`{{`, `{%`) in a Docs Page. The raw Markdown export throws on it.
+- **No double square brackets** (`[[`) in a Docs Page, even in code spans. The Harness Docs index treats them as wikilinks and fails the API build on a broken one.
 - Don't repeat the page title as an `# H1`; the layout renders it. Start with prose, then `##` sections. Each `##` section should make sense on its own.
 
 ## Screenshots

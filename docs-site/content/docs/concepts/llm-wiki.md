@@ -19,7 +19,7 @@ The agent can create more domains, and workspaces can be bound to one so that wo
 
 ## Reading the graph
 
-Each dot in the graph is a page. A line joins two pages when one of them links to the other with a `[[wikilink]]`, and a dot grows with the number of links it has. Color marks the wiki domain the page belongs to. Switch to the **Document** view to read a page itself.
+Each dot in the graph is a page. A line joins two pages when one of them links to the other with a wiki link (a link written between double square brackets), and a dot grows with the number of links it has. Color marks the wiki domain the page belongs to. Switch to the **Document** view to read a page itself.
 
 ![The Router page in the Document view, with a Related Pages list linking to VLANs, DNS and NAS](/img/docs/wiki-page-light.png 'The Router page in the Document view. Its Related Pages list holds three links, which are the three lines leaving the Router dot in the graph above.')
 
