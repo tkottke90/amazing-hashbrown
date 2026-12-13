@@ -70,7 +70,7 @@ Releases up to and including v1.12.0 only contain the registry-prefixed image na
 
 ## Deploying
 
-`.github/workflows/deploy-docs.yml` runs on manual dispatch, on pushes to `main` that touch `docs-site/**`, and when the Release workflow completes successfully. It checks out full history (last-updated dates come from git). The site is served at `https://amazing-hashbrown.tdkottke.com`; the URL lives in `content/_data/site.js`.
+`.github/workflows/deploy-docs.yml` runs on manual dispatch, on pushes to `main` that touch `docs-site/**`, and when the Release workflow completes successfully. It checks out full history (last-updated dates come from git), builds with `ELEVENTY_PATH_PREFIX=/amazing-hashbrown/`, and syncs `_site` to `personal_website/amazing-hashbrown` in the DigitalOcean Space with `tkottke90/ci-actions/actions/s3-upload` (files removed from the build are deleted there too). The site is served at `https://tdkottke.com/amazing-hashbrown/`; that full base URL lives in `content/_data/site.js`, and changing where the site is served means changing both it and the prefix in the workflow.
 
 ## Tests
 

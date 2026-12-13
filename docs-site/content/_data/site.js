@@ -4,7 +4,8 @@ export default {
   name: 'amazing-hashbrown',
   tagline:
     'The agent harness built for local models, where you own your data and your agent learns as it works.',
-  url: 'https://amazing-hashbrown.tdkottke.com',
+  // Full base URL including the path prefix the deploy builds with (deploy-docs.yml).
+  url: 'https://tdkottke.com/amazing-hashbrown',
   repo: 'tkottke90/amazing-hashbrown',
   firstCleanTag: undefined,
 };
