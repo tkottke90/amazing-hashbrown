@@ -822,3 +822,29 @@ _Avoid_: Task outcome (that is a Task File's own record of its latest Run), resu
 **Gauge Metric**:
 A Telemetry Endpoint value that is the current total over what is stored right now, so it can fall when a Task, Run or thread is deleted — unlike the cumulative counters, which are never expected to decrease. Read as a level, not a rate (ADR-0078).
 _Avoid_: Counter (reserved for the cumulative, never-decreasing metrics)
+
+# Documentation Site
+
+The public website for people who use the app: a landing page, a Downloads page, and the documentation itself. Written for users, not contributors — the ADRs and the legacy `docs/App-Docs` stay internal.
+
+## Language
+
+**Release**:
+A published, non-prerelease GitHub Release for a version tag (`vX.Y.Z`). It is the unit the Downloads page lists and the only source of a version number shown on the site. A tag that was never published as a Release (a dry run) is not one.
+_Avoid_: Version (ambiguous with the `package.json` version, which can run ahead of what users can download), build, tag
+
+**Image Tarball**:
+The single file attached to a Release (`amazing-hashbrown.tar`): the app's Docker image, which a user unpacks into their local Docker with `docker load`. The only thing the Downloads page offers.
+_Avoid_: Installer, package, download (as a noun for the file)
+
+**Current Version**:
+The tag of the newest Release at the time the site was last built. Shown beside every Docs Page's last-updated date, so a reader can tell which version the page describes.
+_Avoid_: Latest version, app version
+
+**Docs Page**:
+One article in the documentation, authored as a single Markdown file. It also exists as a raw Markdown copy that readers can copy or hand to an AI assistant.
+_Avoid_: Article, topic, doc
+
+**Docs Section**:
+A named group of Docs Pages in the documentation's side navigation — Start here, Concepts, Guides, or Reference. A page belongs to exactly one.
+_Avoid_: Category, chapter
