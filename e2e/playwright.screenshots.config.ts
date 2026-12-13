@@ -32,7 +32,10 @@ export default defineConfig({
   webServer: [
     {
       // POSIX shell only (macOS/Linux/WSL). Starts from an empty config dir every run.
-      command: `rm -rf "${scratchConfigDir}" && mkdir -p "${scratchConfigDir}" && npm run dev:api`,
+      // Deliberately not `npm run dev:api`: that script hard-codes CONFIG_DIR='../config', which
+      // overrides the variable below and points the API at your real data. capture.spec.ts also
+      // refuses to run against a non-empty instance, in case isolation ever breaks again.
+      command: `rm -rf "${scratchConfigDir}" && mkdir -p "${scratchConfigDir}" && npm run build:libs && npm run dev --workspace api`,
       url: 'http://localhost:3000/api/v1/health',
       cwd: repoRoot,
       reuseExistingServer: false,

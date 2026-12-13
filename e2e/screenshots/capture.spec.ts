@@ -14,6 +14,19 @@ const THEME_KEY = 'hashbrown-theme'; // ui/src/hooks/use-theme.tsx
 
 mkdirSync(OUT, { recursive: true });
 
+// Safety net: seeding writes through the real API, so refuse to run unless this is a fresh,
+// throwaway instance. A fresh install has no workspaces; yours probably does.
+test.beforeAll(async ({ request }) => {
+  const res = await request.get('/api/v1/workspaces');
+  const workspaces: unknown = await res.json();
+  if (!res.ok() || !Array.isArray(workspaces) || workspaces.length > 0) {
+    throw new Error(
+      'The API at :3000 already has workspaces, so it is not the throwaway instance this script ' +
+        'expects. Refusing to seed demo data into it. Stop other API servers and re-run.',
+    );
+  }
+});
+
 for (const shot of SHOTS) {
   test(`screenshot: ${shot.id}`, async ({ page, request }) => {
     const route = await shot.setup({ page, request });

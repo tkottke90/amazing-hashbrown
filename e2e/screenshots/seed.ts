@@ -22,7 +22,9 @@ async function createWorkspaceWithTasks(request: APIRequestContext): Promise<str
   const ws = await post(request, '/api/v1/workspaces', {
     name: 'Homelab Ops',
     locationRoot: 'temporary',
-    directoryName: 'homelab-ops',
+    // `temporary` workspaces live in the OS temp dir, outside the throwaway config dir, so a fixed
+    // directory name would collide with the previous run.
+    directoryName: `homelab-ops-${Date.now()}`,
   });
   const titles = [
     'Review UPS battery runtime',
