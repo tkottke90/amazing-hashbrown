@@ -26,7 +26,7 @@ layout: base.njk
         <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
           <p class="text-sm text-fg-muted">Last updated {{ lastUpdated }}{% if releases.current %} · {{ releases.current }}{% endif %}</p>
           {% set rawUrl = site.url + (page.url | rawMarkdownPath) %}
-          <details class="relative" data-doc-menu data-markdown-url="{{ rawUrl }}">
+          <details class="relative" data-doc-menu data-markdown-url="{{ rawUrl }}" data-markdown-path="{{ page.url | rawMarkdownPath | htmlBaseUrl }}">
             <summary class="tdk-btn tdk-btn-outlined tdk-btn-sm">Use this page ▾</summary>
             <div class="tdk-menu absolute right-0 mt-1 w-56">
               <button type="button" data-copy-markdown class="tdk-menu-item">Copy as Markdown</button>

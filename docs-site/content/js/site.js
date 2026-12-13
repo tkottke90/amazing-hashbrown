@@ -25,10 +25,11 @@ document.addEventListener('click', async (event) => {
 
   const markdownButton = target.closest('[data-copy-markdown]');
   if (markdownButton) {
-    const url = markdownButton.closest('[data-doc-menu]').dataset.markdownUrl;
+    const path = markdownButton.closest('[data-doc-menu]').dataset.markdownPath;
     try {
-      // Same-origin path of the raw copy; the absolute URL is only for the AI prompts.
-      const res = await fetch(new URL(url).pathname);
+      // Same-origin path of the raw copy, with the deploy's path prefix applied by the build; the
+      // absolute data-markdown-url is only for the AI prompts (it can point at another host).
+      const res = await fetch(path);
       if (!res.ok) throw new Error(String(res.status));
       await navigator.clipboard.writeText(await res.text());
       status(markdownButton, 'Copied page as Markdown');
