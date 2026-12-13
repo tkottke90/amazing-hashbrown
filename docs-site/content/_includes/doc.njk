@@ -1,30 +1,41 @@
-{% extends "base.njk" %}
-{% block body %}
-<header class="border-b border-border px-6 py-4">
-  <a href="{{ '/' | url }}" class="font-heading text-lg font-semibold text-foreground">amazing-hashbrown docs</a>
-</header>
-<div class="flex">
-  <nav class="w-64 shrink-0 border-r border-border px-4 py-6">
-    {% for section in collections.docsBySection %}
-    <div class="mb-6">
-      <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{{ section.name }}</h2>
-      <ul>
-        {% for docPage in section.pages %}
-        <li>
-          <a
-            href="{{ docPage.url | url }}"
-            class="block rounded px-2 py-1 text-sm {% if docPage.url == page.url %}bg-accent text-accent-foreground{% else %}text-foreground{% endif %}"
-          >
-            {{ docPage.data.title }}
-          </a>
-        </li>
-        {% endfor %}
-      </ul>
-    </div>
-    {% endfor %}
-  </nav>
-  <main class="prose max-w-none flex-1 px-8 py-6">
-    {{ content | safe }}
+---
+layout: base.njk
+---
+{% set nav = collections.docPages | neighbours(page.url) %}
+<div class="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-8 md:flex-row">
+  <aside class="shrink-0 md:w-64" aria-label="Documentation">
+    <details class="md:hidden">
+      <summary class="cursor-pointer rounded-md border border-border px-3 py-2 text-sm font-semibold">Documentation menu</summary>
+      <div class="mt-4">{% include "docs-nav.njk" %}</div>
+    </details>
+    <div class="hidden md:block">{% include "docs-nav.njk" %}</div>
+  </aside>
+
+  <main class="min-w-0 flex-1">
+    <article>
+      <header class="mb-6 border-b border-border pb-4">
+        <h1 class="font-heading text-3xl font-bold">{{ title }}</h1>
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <p class="text-sm text-muted-foreground">Last updated {{ lastUpdated }}{% if releases.current %} · {{ releases.current }}{% endif %}</p>
+          {% set rawUrl = site.url + ((page.url | rawMarkdownPath) | url) %}
+          <details class="relative" data-doc-menu data-markdown-url="{{ rawUrl }}">
+            <summary class="cursor-pointer rounded-md border border-border px-3 py-1.5 text-sm hover:bg-accent">Use this page ▾</summary>
+            <div class="absolute right-0 z-10 mt-1 w-56 rounded-md border border-border bg-background p-1 shadow-lg">
+              <button type="button" data-copy-markdown class="block w-full rounded px-3 py-2 text-left text-sm hover:bg-accent">Copy as Markdown</button>
+              <a href="{{ rawUrl | openInClaude }}" target="_blank" rel="noopener" class="block rounded px-3 py-2 text-sm hover:bg-accent">Open in Claude</a>
+              <a href="{{ rawUrl | openInChatGpt }}" target="_blank" rel="noopener" class="block rounded px-3 py-2 text-sm hover:bg-accent">Open in ChatGPT</a>
+              <p class="px-3 py-1 text-xs text-muted-foreground" role="status" data-menu-status></p>
+            </div>
+          </details>
+        </div>
+      </header>
+      <div class="prose max-w-none prose-code:before:content-none prose-code:after:content-none prose-pre:bg-neutral-900 prose-pre:text-neutral-50">
+        {{ content | safe }}
+      </div>
+    </article>
+    <nav aria-label="Previous and next" class="mt-12 flex justify-between gap-4 border-t border-border pt-6 text-sm">
+      {% if nav.prev %}<a class="underline hover:text-primary" rel="prev" href="{{ nav.prev.url }}">← {{ nav.prev.data.title }}</a>{% else %}<span></span>{% endif %}
+      {% if nav.next %}<a class="underline hover:text-primary" rel="next" href="{{ nav.next.url }}">{{ nav.next.data.title }} →</a>{% endif %}
+    </nav>
   </main>
 </div>
-{% endblock %}

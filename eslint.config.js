@@ -28,10 +28,38 @@ export default tseslint.config(
     },
   },
   {
-    files: ['docs-site/.eleventy.js'],
+    // Plain-JS Node code that Eleventy loads directly (no build step, no `globals` package here).
+    files: [
+      'docs-site/.eleventy.js',
+      'docs-site/src/**/*.js',
+      'docs-site/content/_data/**/*.js',
+      'docs-site/content/docs/*.11tydata.js',
+    ],
     languageOptions: {
       globals: {
         process: 'readonly',
+        console: 'readonly',
+        fetch: 'readonly',
+        URL: 'readonly',
+      },
+    },
+  },
+  {
+    files: ['docs-site/src/**/*.test.js'],
+    languageOptions: {
+      globals: { describe: 'readonly', it: 'readonly' },
+    },
+  },
+  {
+    // The one client script the docs site ships to browsers.
+    files: ['docs-site/content/js/**/*.js'],
+    languageOptions: {
+      globals: {
+        document: 'readonly',
+        navigator: 'readonly',
+        fetch: 'readonly',
+        URL: 'readonly',
+        setTimeout: 'readonly',
       },
     },
   },

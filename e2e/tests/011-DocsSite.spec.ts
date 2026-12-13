@@ -1,0 +1,155 @@
+import { expect } from '@playwright/test';
+import { TAGS, TestSuite, suiteRunner } from '@tkottke90/playwrite-test-runner';
+
+// The public documentation site (docs-site/), served from the Playwright `docs-site` project's own
+// static server with the checked-in fake releases fixture — no network, no API, no LLM.
+// Fixture releases (docs-site/src/fixtures/releases.json): v1.13.0 is the first release with the
+// clean image name, v1.12.0..v1.10.14 are older, v1.10.13 is cut by the 5-release limit, and
+// v1.14.0-rc.1 is a prerelease that must never appear.
+const DOC_PAGE = '/docs/start-here/why/';
+
+export const DocsSite: TestSuite = {
+  id: 110,
+  name: 'Documentation Site',
+  purpose:
+    'People decide whether to try the app, and how to install it, from this site. A broken download command or a dead header link costs a user before they ever run it.',
+  tag: [TAGS.Smoke],
+  steps: [
+    {
+      tag: [TAGS.Smoke],
+      action: 'Open the landing page, Downloads page and a Docs Page, and use the header links',
+      expectedOutcome:
+        'The same header (Home, Downloads, Documentation) is on all three pages and each link lands on the right page',
+      test: async ({ page }) => {
+        await page.goto('/');
+        const header = page.getByRole('navigation', { name: 'Main' });
+        await expect(header.getByRole('link', { name: 'Home' })).toBeVisible();
+
+        await header.getByRole('link', { name: 'Downloads' }).click();
+        await expect(page.getByRole('heading', { level: 1, name: 'Downloads' })).toBeVisible();
+        await expect(header.getByRole('link', { name: 'Downloads' })).toHaveAttribute(
+          'aria-current',
+          'page',
+        );
+
+        await header.getByRole('link', { name: 'Documentation' }).click();
+        await expect(page).toHaveURL(/\/docs\//);
+        await expect(page.getByRole('article')).toBeVisible();
+
+        await header.getByRole('link', { name: 'Home' }).click();
+        await expect(page.getByRole('heading', { level: 1 })).toContainText('local models');
+      },
+    },
+    {
+      tag: [TAGS.Smoke],
+      action: 'Open Downloads and copy the latest release command',
+      expectedOutcome:
+        'The latest release is featured with a docker load one-liner for its own tag, and Copy puts that exact command on the clipboard',
+      test: async ({ page }) => {
+        await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+        await page.goto('/downloads/');
+
+        const latest = page.getByRole('region', { name: /Latest: v1\.13\.0/ });
+        await expect(latest).toBeVisible();
+        const command = latest.locator('code').first();
+        await expect(command).toContainText('/releases/download/v1.13.0/amazing-hashbrown.tar');
+        await expect(command).toContainText('| docker load');
+        // v1.13.0 already carries the clean image name, so no extra tag step.
+        await expect(command).not.toContainText('docker tag');
+
+        await latest.getByRole('button', { name: 'Copy' }).first().click();
+        const copied = await page.evaluate(() => navigator.clipboard.readText());
+        expect(copied).toBe((await command.textContent())?.trim());
+      },
+    },
+    {
+      tag: [TAGS.Smoke],
+      action: 'Look at the earlier releases on Downloads',
+      expectedOutcome:
+        'At most five releases are listed, a prerelease never is, older releases add a docker tag step, and a link goes to the rest on GitHub',
+      test: async ({ page }) => {
+        await page.goto('/downloads/');
+
+        await expect(page.getByText('v1.14.0-rc.1')).toHaveCount(0);
+        await expect(page.getByText('v1.10.13')).toHaveCount(0);
+        const earlier = page.getByRole('region', { name: 'Earlier releases' });
+        await expect(earlier.getByRole('listitem')).toHaveCount(4);
+
+        const old = earlier.getByRole('listitem').filter({ hasText: 'v1.12.0' });
+        await expect(old.locator('code')).toContainText(
+          'docker tag docker.artifacts.tdkottke.com/amazing-hashbrown:v1.12.0 amazing-hashbrown:v1.12.0',
+        );
+
+        await expect(page.getByRole('link', { name: 'All releases on GitHub' })).toHaveAttribute(
+          'href',
+          'https://github.com/tkottke90/amazing-hashbrown/releases',
+        );
+      },
+    },
+    {
+      tag: [TAGS.Smoke],
+      action: 'Open a Docs Page and read its sub-header',
+      expectedOutcome:
+        'The page shows a last-updated date and the current version, and the aside highlights this page',
+      test: async ({ page }) => {
+        await page.goto(DOC_PAGE);
+
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Why this exists' }),
+        ).toBeVisible();
+        await expect(page.getByText(/^Last updated \d{4}-\d{2}-\d{2} · v1\.13\.0$/)).toBeVisible();
+
+        const aside = page.getByRole('navigation', { name: 'Docs pages' });
+        await expect(aside.getByRole('link', { name: 'Why this exists' })).toHaveAttribute(
+          'aria-current',
+          'page',
+        );
+        await expect(page.getByRole('link', { name: /Install →/ })).toBeVisible();
+      },
+    },
+    {
+      tag: [TAGS.Smoke],
+      action: 'Use the "Use this page" menu on a Docs Page',
+      expectedOutcome:
+        "Copy as Markdown puts the raw page (without frontmatter) on the clipboard, and the Claude and ChatGPT links point at the page's .md URL",
+      test: async ({ page }) => {
+        await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+        await page.goto(DOC_PAGE);
+
+        await page.getByText('Use this page').click();
+        await page.getByRole('button', { name: 'Copy as Markdown' }).click();
+        await expect(page.getByRole('status')).toContainText('Copied');
+
+        const copied = await page.evaluate(() => navigator.clipboard.readText());
+        const raw = await (await page.request.get('/docs/start-here/why.md')).text();
+        expect(copied).toBe(raw);
+        expect(copied).not.toContain('section: Start here');
+
+        for (const [name, host] of [
+          ['Open in Claude', 'https://claude.ai/new'],
+          ['Open in ChatGPT', 'https://chatgpt.com/'],
+        ] as const) {
+          const href = (await page.getByRole('link', { name }).getAttribute('href')) ?? '';
+          expect(href.startsWith(host)).toBe(true);
+          expect(decodeURIComponent(href)).toContain('/docs/start-here/why.md');
+        }
+      },
+    },
+    {
+      tag: [TAGS.Smoke],
+      action: 'Open a Docs Page on a phone-sized screen',
+      expectedOutcome: 'The aside is collapsed behind a "Documentation menu" and opens on tap',
+      test: async ({ page }) => {
+        await page.setViewportSize({ width: 375, height: 800 });
+        await page.goto(DOC_PAGE);
+
+        const docsNav = page.getByRole('navigation', { name: 'Docs pages' });
+        await expect(docsNav).toHaveCount(0);
+        await page.getByText('Documentation menu').click();
+        await expect(docsNav).toBeVisible();
+      },
+    },
+  ],
+};
+
+suiteRunner(DocsSite);

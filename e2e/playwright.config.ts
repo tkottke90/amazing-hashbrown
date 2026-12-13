@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+// Runs only in the `docs-site` project below, against the docs site's own server.
+const DOCS_SITE_SPEC = '**/011-DocsSite.spec.ts';
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -39,6 +42,14 @@ export default defineConfig({
       env: { E2E_NOOP_TASK_EXECUTOR: 'true' },
     },
     {
+      // The public documentation site, built from the fake releases fixture (no network).
+      command: 'npm run serve:fixture --workspace docs-site',
+      url: 'http://localhost:8080',
+      cwd: repoRoot,
+      reuseExistingServer: !process.env['CI'],
+      timeout: 120_000,
+    },
+    {
       command: 'npm run dev:ui',
       url: 'http://localhost:5173',
       cwd: repoRoot,
@@ -55,7 +66,7 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
       grepInvert: /@user-workflow/,
-      testIgnore: ['**/settings-*.spec.ts'],
+      testIgnore: ['**/settings-*.spec.ts', DOCS_SITE_SPEC],
     },
     {
       // @user-workflow specs simulate a real user completing a task, so a
@@ -69,7 +80,7 @@ export default defineConfig({
         video: 'on',
       },
       grep: /@user-workflow/,
-      testIgnore: ['**/settings-*.spec.ts'],
+      testIgnore: ['**/settings-*.spec.ts', DOCS_SITE_SPEC],
     },
     {
       // All settings specs — both @smoke and @user-workflow — are run here with
@@ -82,6 +93,12 @@ export default defineConfig({
         video: 'on',
       },
       testMatch: ['**/settings-*.spec.ts'],
+    },
+    {
+      // The documentation site has its own server and base URL; none of the app's projects run it.
+      name: 'docs-site',
+      use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:8080' },
+      testMatch: [DOCS_SITE_SPEC],
     },
   ],
 });

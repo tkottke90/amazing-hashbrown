@@ -1,0 +1,58 @@
+---
+title: Downloads
+layout: base.njk
+permalink: /downloads/
+---
+<main class="mx-auto max-w-4xl px-6 py-12">
+  <h1 class="font-heading text-3xl font-bold">Downloads</h1>
+  <p class="mt-3 text-muted-foreground">
+    amazing-hashbrown ships as a Docker image. Each release attaches the image as a single tar file. The command below streams it straight into Docker, so no file is left on disk.
+  </p>
+
+  {% if releases.featured %}
+  {% set r = releases.featured %}
+  <section class="mt-8 rounded-lg border border-border p-6" aria-labelledby="latest">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 id="latest" class="font-heading text-xl font-semibold">Latest: {{ r.tag }}</h2>
+      <p class="text-sm text-muted-foreground">{{ r.date }} · {{ r.sizeLabel }} · <a class="underline hover:text-primary" href="{{ r.notesUrl }}">Release notes</a></p>
+    </div>
+    <h3 class="mt-4 text-sm font-semibold">1. Download and load the image</h3>
+    <div class="mt-2 flex items-start gap-2">
+      <pre class="flex-1 overflow-x-auto rounded-md bg-neutral-900 p-3 text-sm text-neutral-50 whitespace-pre-wrap break-all"><code id="cmd-{{ r.tag }}">{{ r.downloadCommand }}</code></pre>
+      <button type="button" data-copy-target="cmd-{{ r.tag }}" class="rounded-md border border-border px-3 py-2 text-sm hover:bg-accent">Copy</button>
+    </div>
+    <h3 class="mt-4 text-sm font-semibold">2. Run it</h3>
+    <div class="mt-2 flex items-start gap-2">
+      <pre class="flex-1 overflow-x-auto rounded-md bg-neutral-900 p-3 text-sm text-neutral-50 whitespace-pre-wrap break-all"><code id="run-{{ r.tag }}">{{ r.runCommand }}</code></pre>
+      <button type="button" data-copy-target="run-{{ r.tag }}" class="rounded-md border border-border px-3 py-2 text-sm hover:bg-accent">Copy</button>
+    </div>
+    <p class="mt-3 text-sm text-muted-foreground">
+      Then open <code>http://localhost:3000</code>. You still need to connect a model provider before chat works; see <a class="underline hover:text-primary" href="{{ collections.docPages[0].url }}">the docs</a>.
+    </p>
+  </section>
+
+  {% if releases.older.length %}
+  <section class="mt-10" aria-labelledby="older">
+    <h2 id="older" class="font-heading text-xl font-semibold">Earlier releases</h2>
+    <ul class="mt-4 divide-y divide-border rounded-lg border border-border">
+      {% for old in releases.older %}
+      <li class="p-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <span class="font-semibold">{{ old.tag }}</span>
+          <span class="text-sm text-muted-foreground">{{ old.date }} · {{ old.sizeLabel }} · <a class="underline hover:text-primary" href="{{ old.notesUrl }}">Release notes</a></span>
+        </div>
+        <div class="mt-2 flex items-start gap-2">
+          <pre class="flex-1 overflow-x-auto rounded-md bg-neutral-900 p-3 text-sm text-neutral-50 whitespace-pre-wrap break-all"><code id="cmd-{{ old.tag }}">{{ old.downloadCommand }}</code></pre>
+          <button type="button" data-copy-target="cmd-{{ old.tag }}" aria-label="Copy command for {{ old.tag }}" class="rounded-md border border-border px-3 py-2 text-sm hover:bg-accent">Copy</button>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% else %}
+  <p class="mt-8 rounded-lg border border-border p-6">No releases have been published yet.</p>
+  {% endif %}
+
+  <p class="mt-8"><a class="underline hover:text-primary" href="{{ releases.allReleasesUrl }}">All releases on GitHub</a></p>
+</main>
