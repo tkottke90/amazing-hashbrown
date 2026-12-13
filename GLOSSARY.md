@@ -846,7 +846,7 @@ One checkable unit of an Evaluation: a prompt (or seeded conversation) plus what
 _Avoid_: Scenario (bare), case, test, check
 
 **Evaluation Candidate**:
-The provider, model, and sampling parameters being evaluated, which a user changes between Evaluation Runs to compare options. Labelled "Model Under Test" in the UI. Never the Judge, even when the same model fills both roles.
+The provider, model id, and sampling parameters being evaluated, which a user changes between Evaluation Runs to compare options. Two are the same when provider name, model id, and the sent values of temperature, top_p, top_k, repeat_penalty and num_ctx all match; the seed is excluded because it varies per Trial. Labelled "Model Under Test" in the UI. Never the Judge, even when the same model fills both roles.
 _Avoid_: Model under test (as a glossary term; it is the UI label only), configuration, model
 
 **Evaluation Run**:
@@ -858,12 +858,16 @@ A view over one or more Evaluation Runs, derived from them and never stored. Poo
 _Avoid_: Results page, summary
 
 **Trial**:
-One execution of one Evaluation Scenario against one Evaluation Candidate. An Evaluation Run repeats each Evaluation Scenario for several Trials; "repeats" names only the setting for how many.
+One execution of one Evaluation Scenario against one Evaluation Candidate, ending as a pass, a fail, or errored. A Trial is errored when the model never got a fair attempt (timeout, dropped connection, rate limit, rejected parameter); it is retried once, and if still errored it counts as neither pass nor fail. An Evaluation Run repeats each Evaluation Scenario for several Trials; "repeats" names only the setting for how many.
 _Avoid_: Attempt, result (for a single execution)
 
 **Pass Rate**:
-An Evaluation Scenario's passed Trials over its total Trials. Pooled over many Scenarios, Evaluations or Runs it is still passed Trials over total Trials, never an average of percentages.
+An Evaluation Scenario's passed Trials over its passed and failed Trials; errored Trials are left out. Pooled over many Scenarios, Evaluations or Runs it is still passed Trials over total Trials, never an average of percentages.
 _Avoid_: Score, success rate
+
+**Reproducible**:
+An Evaluation Run preset of temperature 0, a fixed seed and one Trial per Evaluation Scenario, for debugging a failing Scenario rather than judging a model. Its Evaluation Candidate is an ordinary one at temperature 0.
+_Avoid_: Deterministic mode, pinned mode
 
 **Capability**:
 The named outcome a Built-In Evaluation is designed to establish about an Evaluation Candidate, such as calling tools correctly. Several Built-In Evaluations may serve one Capability. A catalog entry carrying a Capability Weight and any Role Floors.
