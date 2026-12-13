@@ -897,6 +897,10 @@ _Avoid_: Core capability, gate, minimum score
 The model that scores judge-scored Evaluation Scenarios. Always runs pinned at temperature 0, whatever the Evaluation Candidate uses. Optional per Evaluation Run: without one, judge-scored Evaluation Scenarios go unscored.
 _Avoid_: Judge model, evaluator
 
+**Rubric**:
+The list of yes/no criteria a Judge answers for one judge-scored Evaluation Scenario, each answered pass or fail with a one-line reason. The Scenario passes when every criterion passes, unless it sets a lower minimum.
+_Avoid_: Score, grade, 0-10 rating
+
 **Self-judging**:
-The Judge being the same model as the Evaluation Candidate, which biases the scores. Surfaced as a non-blocking warning, never a block.
+The Judge having the same provider name and model id as the Evaluation Candidate of that Evaluation Run, which biases the scores. Surfaced as a non-blocking warning, never a block.
 _Avoid_: Bias (the reason it matters, not the term)
