@@ -848,3 +848,7 @@ _Avoid_: Article, topic, doc
 **Docs Section**:
 A named group of Docs Pages in the documentation's side navigation — Start here, Concepts, Guides, or Reference. A page belongs to exactly one.
 _Avoid_: Category, chapter
+
+**Harness Docs**:
+The corpus behind the agent's `search_harness_docs` tool, built at release time. Distinct from the Docs Pages a person reads on the site, though Docs Pages are one of its sources.
+_Avoid_: Help docs, agent docs
