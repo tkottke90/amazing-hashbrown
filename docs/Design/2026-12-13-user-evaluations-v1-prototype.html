@@ -543,6 +543,10 @@
         height: 100%;
         background: var(--primary);
       }
+      .lb td {
+        padding: 7px 6px;
+        border-top: 1px solid var(--border);
+      }
       .click {
         cursor: pointer;
       }
@@ -702,9 +706,24 @@
           <div class="head">
             <div>
               <h1>Evaluations</h1>
-              <div class="sub">Reports from past checks. Compare any two.</div>
+              <div class="sub">How each model you have checked ranks for this app. It grows with every check.</div>
             </div>
             <button class="btn" data-go="start">New check</button>
+          </div>
+          <h2>Leaderboard</h2>
+          <div class="card" style="padding: 8px 12px">
+            <table style="width: 100%; border-collapse: collapse; font-size: 13px">
+              <tr class="dim" style="text-align: left">
+                <th></th><th>Model Under Test</th><th>Recommendation</th><th>Fit</th><th>Tools</th><th>Chains</th><th>Instructions</th><th>Writing</th><th>Cost</th><th>Checked</th>
+              </tr>
+              <tr class="lb"><td><input type="checkbox" style="width:auto" /></td><td><b>claude-sonnet-4</b><div class="dim">anthropic · model settings</div></td><td><b>Full Agent</b></td><td>94</td><td><span class="pill ok">Works</span></td><td><span class="pill ok">Works</span></td><td><span class="pill ok">Works</span></td><td><span class="pill ok">Works</span></td><td class="dim">$1.42</td><td class="dim">Yesterday</td></tr><tr class="lb"><td><input type="checkbox" style="width:auto" /></td><td><b>ornith-1.0-35b</b><div class="dim">ollama · temperature 0.3</div></td><td><b>Full Agent</b></td><td>91</td><td><span class="pill ok">Works</span></td><td><span class="pill ok">Works</span></td><td><span class="pill warn">Unreliable</span></td><td><span class="pill warn">Unreliable</span></td><td class="dim">$0.00</td><td class="dim">2h ago</td></tr><tr class="lb"><td><input type="checkbox" style="width:auto" /></td><td><b>ornith-1.0-35b</b><div class="dim">ollama · model settings (0.8)</div></td><td><b>Sub-Agent</b></td><td>82</td><td><span class="pill ok">Works</span></td><td><span class="pill warn">Unreliable</span></td><td><span class="pill warn">Unreliable</span></td><td><span class="pill ok">Works</span></td><td class="dim">$0.00</td><td class="dim">Sep 29</td></tr><tr class="lb"><td><input type="checkbox" style="width:auto" /></td><td><b>glm-4.6</b><div class="dim">lemonade · model settings</div></td><td><b>Sub-Agent</b></td><td>74</td><td><span class="pill ok">Works</span></td><td><span class="pill warn">Unreliable</span></td><td><span class="pill warn">Unreliable</span></td><td><span class="pill warn">Unreliable</span></td><td class="dim">$0.00</td><td class="dim">Sep 28</td></tr><tr class="lb"><td><input type="checkbox" style="width:auto" /></td><td><b>qwen3:4b</b><div class="dim">ollama · model settings</div></td><td><b>Not Recommended</b></td><td>38</td><td><span class="pill warn">Unreliable</span></td><td><span class="pill bad">Broken</span></td><td><span class="pill bad">Broken</span></td><td><span class="pill warn">Unreliable</span></td><td class="dim">$0.00</td><td class="dim">Sep 27</td></tr>
+            </table>
+            <div class="head" style="margin: 10px 0 0; align-items: center">
+              <div class="dim">
+                One row per model and settings, from its latest complete Report (all four Capabilities assessed). Older Reports stay in history. Check two rows to compare.
+              </div>
+              <button class="btn sm" data-go="compare">Compare selected</button>
+            </div>
           </div>
           <h2>Recent reports</h2>
           <div class="row">
