@@ -640,6 +640,7 @@
           <div class="card" style="max-width: 640px">
             <b style="font-size: 16px">Check a model</b>
             <label>Model Under Test</label>
+            <div class="dim" style="margin: -2px 0 6px"><label style="display: inline; margin: 0"><input type="checkbox" checked style="width: auto" /> Tool calling only</label> · searchable by provider and model</div>
             <select id="mut">
               <option>ornith-1.0-35b · ollama</option>
               <option>glm-4.6 · lemonade</option>
@@ -795,6 +796,7 @@
             <div>
               <button class="btn out" data-go="compare">Compare with…</button>
               <button class="btn out" data-go="start">Re-run</button>
+              <button class="btn">Open report</button>
             </div>
           </div>
           <div class="ladder">
@@ -810,15 +812,29 @@
                 loop: it is <b>unreliable at chaining tools</b>, and Full Agent needs that to be
                 Works well.
               </div>
-              <div class="dim" style="margin-top: 8px">Fit Score 81 / 100</div>
+              <div class="dim" style="margin-top: 8px">Fit Score 82 / 100</div>
             </div>
             <div class="card" style="flex: 1">
               <div class="kpis">
-                <div><small>Trials passed</small><b>97 / 123</b></div>
+                <div><small>Trials passed</small><b>95 / 117</b></div>
                 <div><small>Capabilities assessed</small><b>4 / 4</b></div>
                 <div><small>Cost</small><b>$0.00</b></div>
                 <div><small>Wall time</small><b>11 min 40 s</b></div>
               </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="head" style="margin: 0">
+              <div>
+                <b>Summary</b>
+                <span class="dim"> · generated at completion by qwen3:32b · editable</span>
+              </div>
+              <button class="btn out sm">Edit</button>
+            </div>
+            <div style="margin-top: 6px">
+              ornith-1.0-35b is solid at calling tools (92%) but drops to 61% when it has to chain
+              them: all 14 failed tries retry a failed tool call once and then give up. Writing and
+              summarizing held at 94%.
             </div>
           </div>
           <h2>Where it is strong and weak</h2>
@@ -831,15 +847,15 @@
               <td class="lab">
                 <b>Calls tools correctly</b><small>weight 35% · <span style="color: var(--success)">Works well</span></small>
               </td>
-              <td><div class="cell g" data-go="detail"><b>92%</b><small>34/37 tries</small><div class="bar"><i style="width: 92%"></i></div></div></td>
+              <td><div class="cell g" data-go="detail"><b>92%</b><small>33/36 tries</small><div class="bar"><i style="width: 92%"></i></div></div></td>
             </tr>
             <tr class="evrow">
               <td class="lab">Basic tool calls</td>
-              <td><div class="cell g" data-go="detail"><b>94%</b><small>17/18</small></div></td>
+              <td><div class="cell g" data-go="detail"><b>100%</b><small>24/24</small></div></td>
             </tr>
             <tr class="evrow">
               <td class="lab">Tool arguments</td>
-              <td><div class="cell a" data-go="detail"><b>89%</b><small>17/19</small></div></td>
+              <td><div class="cell a" data-go="detail"><b>75%</b><small>9/12</small></div></td>
             </tr>
             <tr>
               <td class="lab">
@@ -857,7 +873,7 @@
               <td class="lab">
                 <b>Writes and summarizes well</b><small>weight 15% · <span style="color: var(--success)">Works well</span> · judge-scored</small>
               </td>
-              <td><div class="cell g" data-go="judge"><b>90%</b><small>18/20 tries</small><div class="bar"><i style="width: 90%"></i></div></div></td>
+              <td><div class="cell g" data-go="judge"><b>94%</b><small>17/18 tries</small><div class="bar"><i style="width: 94%"></i></div></div></td>
             </tr>
           </table>
           <details>
@@ -879,7 +895,7 @@
           </div>
           <div class="head">
             <div>
-              <h1>Tool arguments · ornith-1.0-35b <span class="pill warn" style="vertical-align: middle">Unreliable</span></h1>
+              <h1>Tool arguments · ornith-1.0-35b <span class="pill" style="vertical-align: middle">75% · 9/12 tries</span></h1>
               <div class="sub">
                 Does the model fill in tool arguments correctly: the right fields, types and
                 nesting? Serves Calls tools correctly.
@@ -891,6 +907,13 @@
             <span>1 Recommendation</span><span>2 Capability</span
             ><span class="cur">3 Evaluation</span><span class="cur">4 Scenario</span
             ><span class="cur">5 Trial</span>
+          </div>
+          <div class="row" style="margin-bottom: 12px">
+            <div class="card kpis" style="margin: 0; grid-template-columns: 1fr; align-content: start"><div><small>Tries passed</small><b>9 / 12</b></div></div>
+            <div class="card kpis" style="margin: 0; grid-template-columns: 1fr; align-content: start"><div><small>Cost</small><b>$0.00</b></div></div>
+            <div class="card kpis" style="margin: 0; grid-template-columns: 1fr; align-content: start"><div><small>Tokens / s</small><b>39.8</b></div></div>
+            <div class="card kpis" style="margin: 0; grid-template-columns: 1fr; align-content: start"><div><small>Latency p50 / p95</small><b style="font-size: 15px">9.4 / 31.2 s</b></div></div>
+            <div class="card kpis" style="margin: 0; grid-template-columns: 1fr; align-content: start"><div><small>Tokens</small><b>18.4k</b></div></div>
           </div>
           <div class="split">
             <div class="card list" style="padding: 0">
@@ -934,7 +957,7 @@
           </div>
           <div class="head">
             <div>
-              <h1>Workspace summaries · ornith-1.0-35b <span class="pill ok" style="vertical-align: middle">Works well</span></h1>
+              <h1>Workspace summaries · ornith-1.0-35b <span class="pill" style="vertical-align: middle">89% · 8/9 tries</span></h1>
               <div class="sub">Judge-scored · judge claude-sonnet-4 · temperature 0</div>
             </div>
           </div>
@@ -1001,7 +1024,7 @@
                 Chaining tools went from Unreliable to Works well, which clears the Full Agent
                 floor. Writing slipped to Unreliable but is not a floor.
               </div>
-              <div class="dim" style="margin-top: 8px">Fit Score 81 → 91</div>
+              <div class="dim" style="margin-top: 8px">Fit Score 82 → 91</div>
             </div>
             <div class="card" style="flex: 1">
               <div class="dim">What changed</div>
@@ -1032,8 +1055,8 @@
             </tr>
             <tr>
               <td class="lab"><b>Writes and summarizes well</b></td>
-              <td><div class="cell g"><b>90%</b></div></td>
-              <td><div class="cell a"><b>86%</b><span class="delta dn">-4</span></div></td>
+              <td><div class="cell g"><b>94%</b></div></td>
+              <td><div class="cell a"><b>86%</b><span class="delta dn">-8</span></div></td>
             </tr>
           </table>
           <div class="note">
