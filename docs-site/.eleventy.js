@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { openInChatGptUrl, openInClaudeUrl } from './src/open-in-ai.js';
 import { toRawMarkdown } from './src/raw-markdown.js';
+import { installFigures, pngSize } from './src/figure.js';
 import { themeInitScript } from './src/theme.js';
 
 const require = createRequire(import.meta.url);
@@ -50,6 +51,11 @@ export default function (eleventyConfig) {
   }
 
   eleventyConfig.addShortcode('themeInit', themeInitScript);
+
+  // Screenshots: `![alt](/img/docs/x-light.png "caption")` renders as a captioned light/dark figure.
+  eleventyConfig.amendLibrary('md', (md) =>
+    installFigures(md, (src) => pngSize(readFileSync(join('content', src)))),
+  );
 
   // /docs/concepts/llm-wiki/ -> /docs/concepts/llm-wiki.md
   eleventyConfig.addFilter('rawMarkdownPath', (url) => `${url.replace(/\/$/, '')}.md`);

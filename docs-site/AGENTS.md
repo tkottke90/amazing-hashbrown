@@ -40,6 +40,15 @@ updated: 2026-12-01 # optional; overrides the git commit date
 - **No template syntax** (`{{`, `{%`) in a Docs Page. The raw Markdown export throws on it.
 - Don't repeat the page title as an `# H1`; the layout renders it. Start with prose, then `##` sections. Each `##` section should make sense on its own.
 
+## Screenshots
+
+Screenshots are generated, not hand-captured: `npm run docs:screenshots` (repo root) drives the real UI with Playwright against a throwaway config directory, using mocked or seeded demo data, and writes `docs-site/content/img/docs/<id>-light.png` and `<id>-dark.png`. The PNGs are committed. Stop `npm run dev:api` / `dev:ui` first; the script starts its own servers and never reuses yours, so it cannot touch your real data.
+
+- Screens are defined in `e2e/screenshots/shots.ts` (one entry each: id, alt, caption, setup, ready). To add one: add an entry, run the command, commit both PNGs, then reference it from a page. All shots use one demo story (a home-lab owner) so images agree with the docs text.
+- In a page, write plain Markdown: `![Alt text](/img/docs/wiki-graph-light.png "Caption")`. The `-light.png` name is what makes it a figure; the dark sibling is picked up automatically and shown in dark mode. Alt text and a caption are both required (the build throws without them): alt text is the only thing an AI reader of the "Copy as Markdown" export gets.
+- `src/images.test.js` fails if a page references a missing PNG or a screenshot is no longer referenced. It does not regenerate anything.
+- **Screenshots go stale silently.** If a change alters a screen that has a screenshot, re-run the command and commit the new images in the same PR.
+
 ## Theme
 
 Styling comes from the owner's personal TDK_Design theme, `src/tdk-design.css`, imported by `src/tailwind.css` (which holds only site-specific rules: prose colour mapping, Prism tokens). Change tokens in the theme file; don't override them elsewhere.

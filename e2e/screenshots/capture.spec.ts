@@ -1,0 +1,34 @@
+import { test } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { SHOTS } from './shots.js';
+
+// Not a test of the app: this is the generator for the docs-site screenshots. See
+// playwright.screenshots.config.ts for how to run it and why it uses a throwaway config directory.
+const OUT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../docs-site/content/img/docs',
+);
+const THEME_KEY = 'hashbrown-theme'; // ui/src/hooks/use-theme.tsx
+
+mkdirSync(OUT, { recursive: true });
+
+for (const shot of SHOTS) {
+  test(`screenshot: ${shot.id}`, async ({ page, request }) => {
+    const route = await shot.setup({ page, request });
+    await page.goto(route);
+
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [THEME_KEY, theme]);
+      await page.reload();
+      await shot.ready(page);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({
+        path: path.join(OUT, `${shot.id}-${theme}.png`),
+        animations: 'disabled',
+        caret: 'hide',
+      });
+    }
+  });
+}

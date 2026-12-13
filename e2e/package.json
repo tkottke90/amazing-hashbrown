@@ -6,6 +6,7 @@
   "scripts": {
     "test:local": "playwright test",
     "test:local:ui": "playwright test --ui --headed",
+    "docs:screenshots": "playwright test --config playwright.screenshots.config.ts",
     "test:ci": "playwright test --grep-invert \"@llm|@local\""
   },
   "devDependencies": {

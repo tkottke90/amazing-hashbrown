@@ -29,11 +29,13 @@ Read `docs-site/AGENTS.md` first for what a Docs Page is, the Docs Sections, and
 
 3. **Find the pages each change touches.** List `docs-site/content/docs/**/*.md` and read the pages whose subject matches. For each user-visible change, decide one of: a page states something that is now wrong; a page is now incomplete; no page covers it. Search the pages for the old names, defaults and option keys rather than relying on titles. Done when every user-visible change maps to a page or to "no page covers this".
 
-4. **Check the data-control claims.** If the branch adds an outbound network call, a new place data is written, or telemetry of any kind, flag `concepts/your-data.md` and the home page's "You control your data" card as must-update, and check the wording rules in `docs-site/AGENTS.md`.
+4. **Check the screenshots.** If the branch changes a screen that appears in `e2e/screenshots/shots.ts` (match the route and components), say the screenshots need regenerating with `npm run docs:screenshots`, and flag any Docs Page whose caption or alt text describes UI that changed. If a changed screen has no screenshot but a Docs Page describes it at length, suggest adding one.
 
-5. **Check the agent corpus.** Docs Pages are indexed into the Harness Docs behind `search_harness_docs`. If a recommended edit adds or renames a heading, note that the index rebuilds on the next build, and that a changed agent-facing answer is an LLM-facing change that needs an eval scenario per the root `AGENTS.md`.
+5. **Check the data-control claims.** If the branch adds an outbound network call, a new place data is written, or telemetry of any kind, flag `concepts/your-data.md` and the home page's "You control your data" card as must-update, and check the wording rules in `docs-site/AGENTS.md`.
 
-6. **Report.** Present a ranked list, most important first. For each item give: the page (or the new page and its Docs Section), what is wrong or missing, and the branch change that caused it (file path). Mark each **must update** (page is now wrong) or **should add** (gap). Finish by asking which items the user wants applied. Do not edit any file until they answer.
+6. **Check the agent corpus.** Docs Pages are indexed into the Harness Docs behind `search_harness_docs`. If a recommended edit adds or renames a heading, note that the index rebuilds on the next build, and that a changed agent-facing answer is an LLM-facing change that needs an eval scenario per the root `AGENTS.md`.
+
+7. **Report.** Present a ranked list, most important first. For each item give: the page (or the new page and its Docs Section), what is wrong or missing, and the branch change that caused it (file path). Mark each **must update** (page is now wrong) or **should add** (gap). Finish by asking which items the user wants applied. Do not edit any file until they answer.
 
 ## Output shape
 

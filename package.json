@@ -32,6 +32,7 @@
     "test:e2e": "npm run test:local --workspace e2e",
     "test:e2e:ui": "npm run test:local:ui --workspace e2e",
     "test:e2e:ci": "npm run test:ci --workspace e2e",
+    "docs:screenshots": "npm run docs:screenshots --workspace e2e",
     "eval": "tsx bin/eval.ts",
     "eval:new": "tsx bin/eval-new.ts",
     "eval:from-trace": "tsx bin/eval-from-trace.ts",

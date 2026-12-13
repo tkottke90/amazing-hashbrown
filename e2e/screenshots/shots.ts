@@ -1,0 +1,128 @@
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  APPROVAL_CHAT_ID,
+  APPROVAL_CHAT_MESSAGES,
+  FIRST_CHAT_ID,
+  FIRST_CHAT_MESSAGES,
+  mockThreadWithMessages,
+} from './fixtures/chat.js';
+import { mockSkillsList } from './fixtures/skills.js';
+import { mockWikiGraph } from './fixtures/wiki.js';
+import { seedDashboard, seedWorkspaceWithTasks } from './seed.js';
+
+export interface Shot {
+  /** File stem: written as `<id>-light.png` and `<id>-dark.png` in docs-site/content/img/docs. */
+  id: string;
+  /** What a Docs Page should use as alt text and caption (the page author may reword). */
+  alt: string;
+  caption: string;
+  /** Mock or seed what this screen needs; returns the route to open. */
+  setup: (ctx: { page: Page; request: APIRequestContext }) => Promise<string>;
+  /** Resolve once the screen has finished loading, by waiting on something specific. */
+  ready: (page: Page) => Promise<void>;
+}
+
+// Every screen uses one demo story (a home-lab owner), so the images agree with each other and with
+// the examples in the docs text. To add a screenshot: add an entry here, run
+// `npm run docs:screenshots`, commit the PNGs, then reference `<id>-light.png` from a Docs Page.
+export const SHOTS: Shot[] = [
+  {
+    id: 'first-chat-reply',
+    alt: 'A chat where the agent searches the wiki and answers with what it found',
+    caption:
+      'The agent searched the wiki, then answered. The tool call it made is shown above the reply.',
+    setup: async ({ page }) => {
+      await mockThreadWithMessages(page, FIRST_CHAT_ID, 'My router', FIRST_CHAT_MESSAGES);
+      return `/chat/${FIRST_CHAT_ID}`;
+    },
+    ready: async (page) => {
+      await expect(page.getByText('Want me to add the new firewall rules')).toBeVisible();
+    },
+  },
+  {
+    id: 'human-in-the-loop-approval',
+    alt: 'A chat showing the agent asking for approval before it runs a shell command',
+    caption:
+      'Before running a shell command the agent stops and asks. Nothing runs until you approve.',
+    setup: async ({ page }) => {
+      await mockThreadWithMessages(
+        page,
+        APPROVAL_CHAT_ID,
+        'Clean up backups',
+        APPROVAL_CHAT_MESSAGES,
+      );
+      return `/chat/${APPROVAL_CHAT_ID}`;
+    },
+    ready: async (page) => {
+      await expect(page.getByText('rm backups/2026-09-*.tar.gz')).toBeVisible();
+    },
+  },
+  {
+    id: 'wiki-graph',
+    alt: 'The wiki graph: pages as dots, connected by the links between them',
+    caption: 'The LLM Wiki as a graph. Each dot is a page; lines are links between pages.',
+    setup: async ({ page }) => {
+      await mockWikiGraph(page);
+      return '/wiki';
+    },
+    ready: async (page) => {
+      await expect(page.locator('canvas, svg').first()).toBeVisible();
+      // d3-force needs a moment to settle before the layout is stable enough to capture.
+      await page.waitForTimeout(2500);
+    },
+  },
+  {
+    id: 'workspaces-list',
+    alt: 'The workspaces page listing a workspace named Homelab Ops',
+    caption:
+      'The Workspaces page. Each workspace is a folder the agent works in, with its own tasks.',
+    setup: async ({ request }) => {
+      await seedWorkspaceWithTasks(request);
+      return '/workspaces';
+    },
+    ready: async (page) => {
+      await expect(page.getByText('Homelab Ops').first()).toBeVisible();
+    },
+  },
+  {
+    id: 'workspace-task-board',
+    alt: 'A workspace task board with one running task and three waiting in the backlog',
+    caption:
+      'A workspace’s task board. Tasks move across the lanes as the agent works through them.',
+    setup: async ({ request }) => {
+      const workspaceId = await seedWorkspaceWithTasks(request);
+      return `/workspaces/${workspaceId}`;
+    },
+    ready: async (page) => {
+      await page.getByRole('button', { name: /tasks/i }).click();
+      await expect(page.locator('[data-column="backlog"]')).toBeVisible();
+      await expect(page.locator('[data-testid="task-card"]').first()).toBeVisible();
+    },
+  },
+  {
+    id: 'dashboard',
+    alt: 'The dashboard: a grid of widgets including a summary, a big number and two charts',
+    caption: 'The Dashboard is a grid of widgets. The agent can create and update them for you.',
+    setup: async ({ request }) => {
+      await seedDashboard(request);
+      return '/';
+    },
+    ready: async (page) => {
+      await expect(page.getByText('Backups this month')).toBeVisible();
+      await expect(page.getByText('Soil moisture')).toBeVisible();
+    },
+  },
+  {
+    id: 'skills-list',
+    alt: 'The Skills settings page listing four skills with their slash commands',
+    caption:
+      'Skills in Settings. Each one is a slash command you can run, and can be switched off.',
+    setup: async ({ page }) => {
+      await mockSkillsList(page);
+      return '/settings?section=skills';
+    },
+    ready: async (page) => {
+      await expect(page.getByText('backup-check').first()).toBeVisible();
+    },
+  },
+];

@@ -47,7 +47,7 @@ export default tseslint.config(
   {
     files: ['docs-site/src/**/*.test.js'],
     languageOptions: {
-      globals: { describe: 'readonly', it: 'readonly' },
+      globals: { describe: 'readonly', it: 'readonly', Buffer: 'readonly' },
     },
   },
   {

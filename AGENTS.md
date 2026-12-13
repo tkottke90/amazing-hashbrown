@@ -85,6 +85,8 @@ User-facing docs live in `docs-site/` (the public site; read `docs-site/AGENTS.m
 
 **A change that alters user-visible behaviour updates the matching Docs Page in the same PR.** User-visible means: something a person sees or sets in the UI, `config.yaml` options and defaults, environment variables, providers, skills, the install/run steps, or what leaves the machine. Run the `docs-recommendations` skill on your branch before opening the PR; it lists the pages to update and changes nothing. There is no CI gate for this, so it depends on you.
 
+Documentation screenshots are generated with `npm run docs:screenshots` (see `docs-site/AGENTS.md`). A UI change that alters a captured screen re-runs it and commits the new PNGs; this is manual, nothing in CI regenerates them.
+
 Docs Pages are also indexed into the agent's `search_harness_docs` corpus, so a stale page makes the agent give wrong answers about the app.
 
 ## Git Workflow

@@ -207,6 +207,17 @@ function splitDocsPageFrontmatter(path: string, markdown: string): { title: stri
   return { title, body: markdown.slice(match[0].length) };
 }
 
+/** A screenshot is useless to the agent and its URL is noise in the index, so keep the alt text and
+ * caption, which describe what the image shows: `![alt](/img/x-light.png "caption")` becomes
+ * `Figure: alt. caption`. */
+function figuresToText(body: string): string {
+  return body.replace(
+    /!\[([^\]]*)\]\([^)\s]+(?:\s+"([^"]*)")?\)/g,
+    (_match, alt: string, caption?: string) =>
+      `Figure: ${alt.trim()}${caption ? `. ${caption.trim()}` : ''}`,
+  );
+}
+
 /** Parses one docs-site Docs Page (docs-site/content/docs/**) the way parseAppDoc parses an App
  * Doc, with two differences: the frontmatter `title` becomes the page's own top-level heading so
  * its intro text is not dropped, and every section title is prefixed with the Docs Page title so
@@ -214,7 +225,10 @@ function splitDocsPageFrontmatter(path: string, markdown: string): { title: stri
  * docs-site/content/docs, e.g. `start-here/install.md`. */
 export function parseDocsSitePage(relativePath: string, markdown: string): PageInput[] {
   const { title, body } = splitDocsPageFrontmatter(relativePath, markdown);
-  const pages = parseAppDoc(relativePath.replace(/\//g, '-'), `# ${title}\n\n${body}`);
+  const pages = parseAppDoc(
+    relativePath.replace(/\//g, '-'),
+    `# ${title}\n\n${figuresToText(body)}`,
+  );
   return pages.map((page) =>
     page.title === title || page.title.startsWith(`${title} (part `)
       ? page

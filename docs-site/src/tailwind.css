@@ -44,6 +44,33 @@ pre code {
   content: none;
 }
 
+/* Screenshot figures: one image per theme, swapped by the theme attribute. */
+.figure {
+  margin: 2rem 0;
+}
+.figure img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.figure figcaption {
+  margin-top: 0.5rem;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+.figure-dark {
+  display: none;
+}
+[data-theme='dark'] .figure-light {
+  display: none;
+}
+[data-theme='dark'] .figure-dark {
+  display: block;
+}
+
 /* Prism tokens (the syntax-highlight plugin ships no theme), tuned for the dark block. */
 .token.comment,
 .token.prolog,
