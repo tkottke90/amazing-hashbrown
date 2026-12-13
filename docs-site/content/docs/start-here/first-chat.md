@@ -22,6 +22,8 @@ The sidebar takes you to the main areas of the app:
 
 Start a new chat and type a question. The reply streams in as the model produces it. When the agent uses a tool, such as searching the wiki, you see the tool call in the thread.
 
+![A chat thread where the agent searches the wiki and then answers with what it found](/img/docs/first-chat-reply-light.png 'The agent searched the wiki, then answered. The tool call it made is shown above the reply.')
+
 Use the provider menu on the chat input to pick which provider and model answers. Pin the ones you use most as favorites so they sit at the top of that menu.
 
 ## Slash commands

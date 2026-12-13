@@ -211,10 +211,13 @@ function splitDocsPageFrontmatter(path: string, markdown: string): { title: stri
  * caption, which describe what the image shows: `![alt](/img/x-light.png "caption")` becomes
  * `Figure: alt. caption`. */
 function figuresToText(body: string): string {
+  // Prettier rewrites a Markdown image title's quotes to single quotes, so accept either style.
   return body.replace(
-    /!\[([^\]]*)\]\([^)\s]+(?:\s+"([^"]*)")?\)/g,
-    (_match, alt: string, caption?: string) =>
-      `Figure: ${alt.trim()}${caption ? `. ${caption.trim()}` : ''}`,
+    /!\[([^\]]*)\]\([^)\s]+(?:\s+(?:"([^"]*)"|'([^']*)'))?\)/g,
+    (_match, alt: string, dq?: string, sq?: string) => {
+      const caption = dq ?? sq;
+      return `Figure: ${alt.trim()}${caption ? `. ${caption.trim()}` : ''}`;
+    },
   );
 }
 

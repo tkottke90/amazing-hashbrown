@@ -15,6 +15,8 @@ A wiki is organized into **wiki domains**, each one a named knowledge base. Two 
 
 The agent can create more domains, and workspaces can be bound to one so that work lands in the right place. You browse and edit the wiki on the **Wiki** page. Because pages are plain files, you can also edit them with any editor.
 
+![The Wiki page graph view: pages as dots, linked by lines, colored by wiki domain](/img/docs/wiki-graph-light.png 'The graph view on the Wiki page. Each dot is a page, each line a link between pages, and the colors mark wiki domains.')
+
 ## How the agent uses it
 
 During a turn the agent can search the wiki, read a page, and read the wiki's index. Search uses an embedding model when one is configured and falls back to keyword matching when it is not, so wiki search keeps working, with lower-quality ranking, if your embedding model is unavailable.

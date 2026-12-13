@@ -191,6 +191,34 @@ export const DocsSite: TestSuite = {
         expect(foreign).toEqual([]);
       },
     },
+    {
+      tag: [TAGS.Smoke],
+      action: 'Open a Docs Page that has a screenshot and switch the theme',
+      expectedOutcome:
+        'The figure shows its caption and a loaded image, and switching theme swaps in the dark screenshot',
+      test: async ({ page }) => {
+        await page.emulateMedia({ colorScheme: 'light' });
+        await page.goto('/docs/start-here/first-chat/');
+
+        const figure = page.getByRole('figure');
+        await figure.scrollIntoViewIfNeeded();
+        await expect(figure.getByText(/searched the wiki, then answered/)).toBeVisible();
+        const loaded = (selector: string) =>
+          figure.locator(selector).evaluate((img: HTMLImageElement) => img.naturalWidth > 0);
+        await expect(figure.locator('.figure-light')).toBeVisible();
+        await expect.poll(() => loaded('.figure-light')).toBe(true);
+        await expect(figure.locator('.figure-dark')).toBeHidden();
+
+        try {
+          await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+          await expect(figure.locator('.figure-dark')).toBeVisible();
+          await expect.poll(() => loaded('.figure-dark')).toBe(true);
+          await expect(figure.locator('.figure-light')).toBeHidden();
+        } finally {
+          await page.evaluate(() => localStorage.removeItem('theme'));
+        }
+      },
+    },
   ],
 };
 

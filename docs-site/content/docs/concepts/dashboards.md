@@ -6,6 +6,8 @@ order: 6
 
 The **Dashboard** is the home page of the app: a grid of cards called **widgets**, each showing one piece of information. You can have several dashboards and switch between them, each with its own widgets, name, description and density (compact or roomy spacing).
 
+![A dashboard with a note widget, a big number, a line chart and a pie chart](/img/docs/dashboard-light.png 'A dashboard with a note, a big number, a line chart and a pie chart.')
+
 ## Widget types
 
 | Type       | What it shows                                                                                     |

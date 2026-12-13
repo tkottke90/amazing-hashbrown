@@ -16,6 +16,8 @@ When the agent needs a decision, it calls its `ask_user` tool. The run pauses an
 
 Answer it and the run continues from where it stopped. The same mechanism covers approvals.
 
+![A chat thread where the agent asks for approval before running a shell command, with Deny, Approve and remember, and Approve buttons](/img/docs/human-in-the-loop-approval-light.png 'An approval prompt for a shell command. The run is paused until you answer with Deny, Approve or Approve & remember.')
+
 ## Tasks that need you
 
 A task that cannot go on without you moves to the **waiting on you** state, and a task that is blocked by something outside the agent is marked blocked. Both show up in the **Inbox** and on the task board. A task can also be handed off to you with notes explaining why. Resolving a hand-off gives the next run your guidance to work from.

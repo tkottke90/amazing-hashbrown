@@ -12,9 +12,13 @@ A **thread** is one conversation. Threads are stored in the local database and l
 
 A **workspace** groups the work for one project: its tasks, a chat that knows about those tasks, and optionally a dedicated wiki. Create one with `/create-workspace`, or from the **Workspaces** page. Workspace chat carries context across threads, so you do not need to re-explain the project each time a new thread starts.
 
+![The Workspaces page listing three workspaces with their task counts](/img/docs/workspaces-list-light.png 'The Workspaces page lists each workspace with its task count.')
+
 ## Tasks
 
-A **task** is a unit of work the agent can do on its own. Tasks sit on a board with lanes such as pending, running, waiting on you, blocked and done. Create one by asking the agent in a workspace chat, or from the board. A task can also run on a schedule: once at a set time, or repeating on a cron schedule. A repeating task stops after its configured number of runs, pauses itself after repeated failures, and can disable itself when its own agent decides no more runs are needed. You can re-enable it afterwards.
+A **task** is a unit of work the agent can do on its own. Tasks sit on a board with the lanes Backlog, Scheduled, Queue, Needs attention and Done. Create one by asking the agent in a workspace chat, or from the board. A task can also run on a schedule: once at a set time, or repeating on a cron schedule. A repeating task stops after its configured number of runs, pauses itself after repeated failures, and can disable itself when its own agent decides no more runs are needed. You can re-enable it afterwards.
+
+![A workspace task board with one task running in the Queue lane and three waiting in the Backlog lane](/img/docs/workspace-task-board-light.png 'A workspace’s task board, with one task running and three waiting in the Backlog.')
 
 Each time a task runs, that is a **run**, and its conversation is kept so you can see what happened. A run ends when the agent finishes, hits a limit, or asks you something it cannot decide.
 

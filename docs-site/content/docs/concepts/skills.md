@@ -29,3 +29,5 @@ Scripts run as separate processes under a time limit. Only enable skills whose s
 ## Where skills live
 
 Skills are stored under the `skillsRoot` directory (default `./skills` in the config directory). A workspace can also carry its own skills in its `.agents/skills` folder, which appear in the slash menu while you are in that workspace.
+
+![The Skills page in Settings listing four skills, each with an Edit button and an Enabled or Disabled toggle](/img/docs/skills-list-light.png 'The Skills page in Settings. Each skill can be edited, enabled or disabled.')
