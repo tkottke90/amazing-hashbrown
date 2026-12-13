@@ -54,13 +54,13 @@ export const FIRST_CHAT_MESSAGES = [
     toolName: 'search_wiki',
     inputs: { query: 'router' },
     outputs: 'Found 1 page: entities/router.md (Router)',
-    status: 'complete',
+    status: 'done',
   },
   {
     id: 'm3',
     kind: 'assistant',
     seq: 3,
-    status: 'complete',
+    status: 'done',
     sentAt: '2026-12-01T10:00:08.000Z',
     content:
       'Your wiki has one page on it: **Router**. It is the gateway for the home network and runs the DHCP server. ' +

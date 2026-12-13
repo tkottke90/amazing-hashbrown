@@ -54,7 +54,8 @@ export const SHOTS: Shot[] = [
       return `/chat/${APPROVAL_CHAT_ID}`;
     },
     ready: async (page) => {
-      await expect(page.getByText('rm backups/2026-09-*.tar.gz')).toBeVisible();
+      // The command appears in both a summary line and the full code block; wait on the block.
+      await expect(page.getByTestId('code-block')).toContainText('rm backups/2026-09-*.tar.gz');
     },
   },
   {

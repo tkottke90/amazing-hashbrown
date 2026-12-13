@@ -10,7 +10,15 @@ async function post(request: APIRequestContext, url: string, data: unknown) {
   return res.json();
 }
 
-export async function seedWorkspaceWithTasks(request: APIRequestContext): Promise<string> {
+// Workspace names are unique, and two shots need the same workspace, so seed it once per run.
+let seededWorkspaceId: Promise<string> | undefined;
+
+export function seedWorkspaceWithTasks(request: APIRequestContext): Promise<string> {
+  seededWorkspaceId ??= createWorkspaceWithTasks(request);
+  return seededWorkspaceId;
+}
+
+async function createWorkspaceWithTasks(request: APIRequestContext): Promise<string> {
   const ws = await post(request, '/api/v1/workspaces', {
     name: 'Homelab Ops',
     locationRoot: 'temporary',
