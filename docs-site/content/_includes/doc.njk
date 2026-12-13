@@ -25,7 +25,7 @@ layout: base.njk
         <h1 class="text-3xl">{{ title }}</h1>
         <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
           <p class="text-sm text-fg-muted">Last updated {{ lastUpdated }}{% if releases.current %} · {{ releases.current }}{% endif %}</p>
-          {% set rawUrl = site.url + ((page.url | rawMarkdownPath) | url) %}
+          {% set rawUrl = site.url + (page.url | rawMarkdownPath) %}
           <details class="relative" data-doc-menu data-markdown-url="{{ rawUrl }}">
             <summary class="tdk-btn tdk-btn-outlined tdk-btn-sm">Use this page ▾</summary>
             <div class="tdk-menu absolute right-0 mt-1 w-56">
