@@ -18,11 +18,30 @@ mkdirSync(OUT, { recursive: true });
 // throwaway instance. A fresh install has no workspaces; yours probably does.
 test.beforeAll(async ({ request }) => {
   const res = await request.get('/api/v1/workspaces');
-  const workspaces: unknown = await res.json();
-  if (!res.ok() || !Array.isArray(workspaces) || workspaces.length > 0) {
+  const body = await res.text();
+  if (!res.ok()) {
     throw new Error(
-      'The API at :3000 already has workspaces, so it is not the throwaway instance this script ' +
-        'expects. Refusing to seed demo data into it. Stop other API servers and re-run.',
+      `GET /api/v1/workspaces answered ${res.status()}, not a list, so the API is not ready or ` +
+        `the UI proxy points elsewhere. Body: ${body.slice(0, 300)}`,
+    );
+  }
+  let workspaces: unknown;
+  try {
+    workspaces = JSON.parse(body);
+  } catch {
+    throw new Error(`GET /api/v1/workspaces did not return JSON: ${body.slice(0, 300)}`);
+  }
+  if (!Array.isArray(workspaces)) {
+    throw new Error(
+      `GET /api/v1/workspaces returned something other than a list: ${body.slice(0, 300)}`,
+    );
+  }
+  if (workspaces.length > 0) {
+    const names = workspaces.map((w) => (w as { name?: string }).name ?? '?').join(', ');
+    throw new Error(
+      `The API on :3000 already has ${workspaces.length} workspace(s) (${names}), so it is not the ` +
+        'throwaway instance this script expects. Refusing to seed demo data into it. Stop other ' +
+        'API servers (lsof -i :3000) and check that CONFIG_DIR is not overridden by your shell or .env.',
     );
   }
 });
