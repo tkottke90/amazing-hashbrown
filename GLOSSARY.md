@@ -834,11 +834,11 @@ A named set of one or more Evaluation Scenarios that a user runs against an Eval
 _Avoid_: Suite, test suite, eval set
 
 **Built-In Evaluation**:
-An Evaluation shipped with the app and read-only to the user. Built-in skills ship with Built-In Evaluations.
+An Evaluation shipped with the app and read-only to the user, written for users rather than copied wholesale from the developer suites. Declares exactly one Capability as its goal. Built-in skills ship with Built-In Evaluations.
 _Avoid_: System suite, default eval
 
 **Custom Evaluation**:
-An Evaluation a user adds, as opposed to one shipped with the app.
+An Evaluation a user adds, as opposed to one shipped with the app. Declares no Capability, so it reports its own Pass Rate and does not feed a Recommendation.
 _Avoid_: Skill Evaluation, user suite
 
 **Evaluation Scenario**:
@@ -866,12 +866,28 @@ An Evaluation Scenario's passed Trials over its total Trials.
 _Avoid_: Score, success rate
 
 **Capability**:
-A named ability the harness needs from an Evaluation Candidate, such as calling tools correctly. Evaluation Scenarios roll up into Capabilities.
+The named outcome a Built-In Evaluation is designed to establish about an Evaluation Candidate, such as calling tools correctly. Several Built-In Evaluations may serve one Capability. A catalog entry carrying a Capability Weight and any Role Floors.
 _Avoid_: Category, skill (collides with skills), feature
 
 **Verdict**:
-The plain-language outcome for one Capability, plus one overall Verdict for the Evaluation Candidate.
-_Avoid_: Score, grade, rating
+The plain-language outcome for one Capability: Works well, Unreliable, Doesn't work, or Not assessed. Highlights where an Evaluation Candidate is strong or weak.
+_Avoid_: Score, grade, rating, overall verdict (see Recommendation)
+
+**Recommendation**:
+The overall outcome for an Evaluation Candidate: Full Agent (can drive the main chat and task agent loop), Sub-Agent (can handle a bounded, delegated task but not the main loop), or Not Recommended. Full Agent implies Sub-Agent. Given only when every Capability has a Verdict.
+_Avoid_: Overall Verdict, rating, compatibility
+
+**Fit Score**:
+The Capability-Weight-weighted sum across an Evaluation Candidate's Capabilities. Together with the Role Floors, determines the Recommendation.
+_Avoid_: Score (bare), grade
+
+**Capability Weight**:
+A Capability's share of the Fit Score. Catalog data, the same for every user.
+_Avoid_: Priority, importance
+
+**Role Floor**:
+The minimum Verdict a named Capability must reach for an Evaluation Candidate to receive a given Recommendation, so a strength elsewhere cannot mask a fatal weakness. Catalog data.
+_Avoid_: Core capability, gate, minimum score
 
 **Judge**:
 The model that scores judge-scored Evaluation Scenarios. Always runs pinned at temperature 0, whatever the Evaluation Candidate uses. Optional per Evaluation Run: without one, judge-scored Evaluation Scenarios go unscored.
