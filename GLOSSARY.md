@@ -822,3 +822,53 @@ _Avoid_: Task outcome (that is a Task File's own record of its latest Run), resu
 **Gauge Metric**:
 A Telemetry Endpoint value that is the current total over what is stored right now, so it can fall when a Task, Run or thread is deleted — unlike the cumulative counters, which are never expected to decrease. Read as a level, not a rate (ADR-0078).
 _Avoid_: Counter (reserved for the cumulative, never-decreasing metrics)
+
+# User-Facing Evaluations
+
+How an app user measures a model, and a skill, against the harness: choosing what to evaluate, repeating checks, and reading a plain-language outcome. Developer evals measure code against a fixed model; user evaluations measure a model against the fixed system.
+
+## Language
+
+**Evaluation Candidate**:
+The provider, model, and sampling parameters being evaluated — the thing a user changes between evaluations to compare options. Labelled "Model Under Test" in the UI. Never the Judge, even when the same model fills both roles.
+_Avoid_: Model under test (as a glossary term; it is the UI label only), configuration, model
+
+**Scenario**:
+One checkable unit of an evaluation: a prompt (or seeded conversation) plus what a correct response looks like. A skill's authored cases are Scenarios, not a separate concept.
+_Avoid_: Case, test, check
+
+**Suite**:
+A named set of Scenarios. Either a Built-in Suite or a Skill Suite.
+_Avoid_: Test suite, eval set
+
+**Built-in Suite**:
+A Suite shipped with the app and read-only to the user.
+_Avoid_: System suite
+
+**Skill Suite**:
+The Suite of Scenarios belonging to one skill, authored by that skill's author.
+_Avoid_: Skill evals, skill tests
+
+**Trial**:
+One execution of one Scenario against one Evaluation Candidate. A Scenario is run for several Trials; "repeats" names only the setting for how many.
+_Avoid_: Attempt, result (for a single execution)
+
+**Pass Rate**:
+A Scenario's passed Trials over its total Trials.
+_Avoid_: Score, success rate
+
+**Capability**:
+A named ability the harness needs from an Evaluation Candidate, such as calling tools correctly. Scenarios roll up into Capabilities.
+_Avoid_: Category, skill (collides with skills), feature
+
+**Verdict**:
+The plain-language outcome for one Capability, plus one overall Verdict for the Evaluation Candidate.
+_Avoid_: Score, grade, rating
+
+**Judge**:
+The model that scores judge-scored Scenarios. Always runs pinned at temperature 0, whatever the Evaluation Candidate uses.
+_Avoid_: Judge model, evaluator
+
+**Self-judging**:
+The Judge being the same model as an Evaluation Candidate, which biases the scores. Surfaced as a non-blocking warning, never a block.
+_Avoid_: Bias (the reason it matters, not the term)
