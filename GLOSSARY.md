@@ -862,7 +862,7 @@ One execution of one Evaluation Scenario against one Evaluation Candidate. An Ev
 _Avoid_: Attempt, result (for a single execution)
 
 **Pass Rate**:
-An Evaluation Scenario's passed Trials over its total Trials.
+An Evaluation Scenario's passed Trials over its total Trials. Pooled over many Scenarios, Evaluations or Runs it is still passed Trials over total Trials, never an average of percentages.
 _Avoid_: Score, success rate
 
 **Capability**:
