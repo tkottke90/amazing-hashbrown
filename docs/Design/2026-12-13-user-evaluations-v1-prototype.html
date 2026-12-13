@@ -1,281 +1,1131 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>User-facing Evaluations: v1 rough prototype</title>
-<style>
-  :root {
-    --blue: #6c4bff; --blue-50: #f3f2ff; --blue-100: #e9e7ff; --blue-700: #4f15ec;
-    --ink: #0f172a; --mute: #64748b; --line: #e2e8f0; --bg: #f8fafc; --card: #fff;
-    --green: #15803d; --green-bg: #f0fdf4; --amber: #b45309; --amber-bg: #fffbeb;
-    --red: #b91c1c; --red-bg: #fef2f2; --grey-bg: #f1f5f9;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
-  .proto-bar { background: #1e1b4b; color: #e0e7ff; padding: 10px 16px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; position: sticky; top: 0; z-index: 10; }
-  .proto-bar b { margin-right: 6px; }
-  .proto-bar button { background: #312e81; color: #e0e7ff; border: 1px solid #4338ca; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
-  .proto-bar button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
-  .proto-note { background: var(--amber-bg); color: var(--amber); padding: 6px 16px; font-size: 12px; border-bottom: 1px solid #fde68a; }
-  .app { display: grid; grid-template-columns: 190px 1fr; min-height: calc(100vh - 90px); }
-  .nav { background: #fff; border-right: 1px solid var(--line); padding: 14px 10px; }
-  .nav div { padding: 7px 10px; border-radius: 6px; color: var(--mute); margin-bottom: 2px; }
-  .nav div.act { background: var(--blue-100); color: var(--blue-700); font-weight: 600; }
-  main { padding: 24px 32px 60px; max-width: 1040px; }
-  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 22px 0 8px; } h3 { font-size: 14px; margin: 0 0 4px; }
-  p.sub { color: var(--mute); margin: 0 0 18px; }
-  .screen { display: none; } .screen.show { display: block; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
-  .row { display: flex; gap: 12px; flex-wrap: wrap; } .row > * { flex: 1; min-width: 220px; }
-  .btn { background: var(--blue); color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer; }
-  .btn.ghost { background: #fff; color: var(--blue-700); border: 1px solid var(--blue-300, #b4adff); }
-  .btn.sm { padding: 5px 10px; font-size: 12px; }
-  label { display: block; font-size: 12px; font-weight: 600; color: var(--mute); margin: 10px 0 4px; }
-  select, input[type=text], input[type=number], textarea { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; background: #fff; }
-  .chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-  .works { background: var(--green-bg); color: var(--green); } .unrel { background: var(--amber-bg); color: var(--amber); }
-  .broken { background: var(--red-bg); color: var(--red); } .na { background: var(--grey-bg); color: var(--mute); }
-  .bar { height: 8px; background: var(--grey-bg); border-radius: 99px; overflow: hidden; } .bar > i { display: block; height: 100%; background: var(--blue); }
-  .warn { background: var(--amber-bg); border: 1px solid #fde68a; color: #78350f; padding: 10px 12px; border-radius: 8px; margin: 10px 0; font-size: 13px; }
-  .info { background: var(--blue-50); border: 1px solid var(--blue-100); color: #312e81; padding: 10px 12px; border-radius: 8px; margin: 10px 0; font-size: 13px; }
-  details { margin-top: 12px; } summary { cursor: pointer; color: var(--blue-700); font-weight: 600; }
-  .reco { border: 2px solid var(--blue); background: var(--blue-50); }
-  .reco .big { font-size: 26px; font-weight: 800; color: var(--blue-700); }
-  .crumb { color: var(--mute); font-size: 12px; margin-bottom: 10px; } .crumb a { color: var(--blue-700); cursor: pointer; }
-  .dots span { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 3px; } .dots .p { background: var(--green); } .dots .f { background: #fca5a5; }
-  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-size: 12px; color: var(--mute); }
-  .click { cursor: pointer; } .click:hover { border-color: var(--blue); }
-  pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8px; overflow: auto; font-size: 12px; margin: 6px 0; white-space: pre-wrap; }
-  .ladder { display: flex; gap: 6px; margin: 0 0 18px; flex-wrap: wrap; } .ladder span { font-size: 11px; padding: 3px 8px; border-radius: 99px; background: var(--grey-bg); color: var(--mute); } .ladder span.cur { background: var(--blue); color: #fff; }
-  .delta { font-weight: 700; color: var(--green); } .diff { background: #fef9c3; padding: 0 4px; border-radius: 3px; }
-  .mini { border: 1px dashed #94a3b8; border-radius: 10px; padding: 12px; background: #fff; }
-  .small { font-size: 12px; color: var(--mute); }
-</style>
-</head>
-<body>
-<div class="proto-bar">
-  <b>Rough prototype, invented data</b>
-  <button data-go="entry">0 Entry points</button>
-  <button data-go="start" class="on">1 First run</button>
-  <button data-go="running">2 Running</button>
-  <button data-go="report">3 Report</button>
-  <button data-go="evaluation">4 Evaluation</button>
-  <button data-go="judge">5 Judge detail</button>
-  <button data-go="compare">6 Compare</button>
-  <button data-go="skill">7 Skill evals</button>
-</div>
-<div class="proto-note">For discussion only. Terms follow GLOSSARY.md (Evaluation, Evaluation Run, Evaluation Report, Verdict, Recommendation). All numbers, weights and bands are placeholders.</div>
-
-<div class="app">
-  <aside class="nav">
-    <div>Chat</div><div>Workspaces</div><div>Wiki</div><div>Dashboard</div><div class="act">Evaluations</div><div>Settings</div>
-  </aside>
-  <main>
-
-  <!-- 0 ENTRY POINTS -->
-  <section class="screen" id="entry">
-    <h1>Three ways in</h1>
-    <p class="sub">Each lands on the same flow. The moment of need decides where the user starts.</p>
-    <div class="row">
-      <div class="mini"><h3>A. Right after adding a model</h3>
-        <p class="small">Settings &rsaquo; Model providers</p>
-        <div style="padding:8px;border:1px solid var(--line);border-radius:8px">ornith-1.0-35b <span class="small">local</span>
-          <button class="btn sm" style="float:right" data-go="start">Check this model</button></div>
-        <p class="small">Pre-fills the model; the user lands on screen 1 one click from a result.</p></div>
-      <div class="mini"><h3>B. Evaluations in the sidebar</h3>
-        <p class="small">Evaluations</p>
-        <div style="padding:8px;border:1px solid var(--line);border-radius:8px">First visit: screen 1. Later visits: the list of past Evaluation Reports with a "New check" button.</div>
-        <p class="small">The home for history and comparison.</p></div>
-      <div class="mini"><h3>C. A skill's Evals tab</h3>
-        <p class="small">Skill drawer &rsaquo; Evals</p>
-        <div style="padding:8px;border:1px solid var(--line);border-radius:8px">3 scenarios <button class="btn sm" style="float:right" data-go="skill">Run on a model</button></div>
-        <p class="small">Skill authors start here; no Recommendation, just Pass Rates.</p></div>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>User-facing Evaluations: v1 rough prototype</title>
+    <style>
+      :root {
+        --background: oklch(0.145 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --primary: #907fff;
+        --primary-foreground: #1f076e;
+        --ring: #6c4bff;
+        --destructive: #f571ae;
+        --success: oklch(0.72 0.15 155);
+        --warning: oklch(0.8 0.15 80);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --radius: 0.625rem;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--background);
+        color: var(--foreground);
+        font:
+          14px/1.45 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      .proto {
+        background: #1c1917;
+        border-bottom: 1px solid var(--border);
+        padding: 8px 14px;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        align-items: center;
+        font-size: 12px;
+        color: #a8a29e;
+      }
+      .proto b {
+        color: #e7e5e4;
+        margin-right: 6px;
+      }
+      .proto button {
+        background: transparent;
+        color: #d6d3d1;
+        border: 1px solid #44403c;
+        border-radius: 6px;
+        padding: 3px 9px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .proto button.on {
+        background: var(--primary);
+        color: var(--primary-foreground);
+        border-color: var(--primary);
+        font-weight: 600;
+      }
+      .shell {
+        display: grid;
+        grid-template-columns: 250px 1fr;
+        height: calc(100vh - 42px);
+      }
+      aside {
+        background: var(--card);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        padding: 12px;
+        min-height: 0;
+      }
+      .newconv {
+        border: 1px solid var(--input);
+        border-radius: 8px;
+        padding: 8px 12px;
+        color: var(--muted-foreground);
+        text-align: center;
+        margin-bottom: 10px;
+      }
+      .threads {
+        flex: 1;
+        overflow: hidden;
+      }
+      .thread {
+        padding: 7px 8px;
+        border-radius: 6px;
+        color: #d4d4d4;
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .thread small {
+        display: block;
+        color: var(--muted-foreground);
+        font-size: 11px;
+      }
+      .navi {
+        padding: 7px 10px;
+        border-radius: 6px;
+        color: var(--muted-foreground);
+        cursor: default;
+      }
+      .navi.act {
+        background: var(--muted);
+        color: var(--foreground);
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .toggle {
+        font-size: 12px;
+        color: var(--muted-foreground);
+        padding: 10px 8px 0;
+        display: flex;
+        justify-content: space-between;
+      }
+      main {
+        overflow: auto;
+        padding: 28px 36px 80px;
+      }
+      .view {
+        display: none;
+        max-width: 1100px;
+      }
+      .view.show {
+        display: block;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted-foreground);
+        margin: 26px 0 10px;
+        font-weight: 600;
+      }
+      .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        margin-bottom: 14px;
+      }
+      .sub {
+        color: var(--muted-foreground);
+        font-size: 13px;
+        margin-top: 4px;
+      }
+      .crumb {
+        color: var(--muted-foreground);
+        font-size: 13px;
+        margin-bottom: 14px;
+      }
+      .crumb a {
+        cursor: pointer;
+      }
+      .crumb a:hover {
+        color: var(--foreground);
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px;
+        margin-bottom: 12px;
+      }
+      .btn {
+        background: var(--primary);
+        color: var(--primary-foreground);
+        border: 0;
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .btn.out {
+        background: transparent;
+        color: var(--foreground);
+        border: 1px solid var(--input);
+        font-weight: 500;
+      }
+      .btn.sm {
+        padding: 4px 10px;
+        font-size: 12px;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        color: var(--muted-foreground);
+        margin: 14px 0 5px;
+      }
+      select,
+      input,
+      textarea {
+        width: 100%;
+        background: transparent;
+        color: var(--foreground);
+        border: 1px solid var(--input);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font: inherit;
+      }
+      select option {
+        background: var(--card);
+      }
+      .row {
+        display: flex;
+        gap: 12px;
+      }
+      .row > * {
+        flex: 1;
+        min-width: 0;
+      }
+      .pill {
+        display: inline-block;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 1px 9px;
+        font-size: 11px;
+        color: var(--muted-foreground);
+      }
+      .pill.ok {
+        background: color-mix(in oklch, var(--success) 18%, transparent);
+        color: var(--success);
+        border-color: transparent;
+      }
+      .pill.warn {
+        background: color-mix(in oklch, var(--warning) 16%, transparent);
+        color: var(--warning);
+        border-color: transparent;
+      }
+      .pill.bad {
+        background: color-mix(in oklch, var(--destructive) 18%, transparent);
+        color: var(--destructive);
+        border-color: transparent;
+      }
+      .pill.na {
+        background: var(--muted);
+        color: var(--muted-foreground);
+        border-color: transparent;
+      }
+      .notice {
+        border: 1px solid color-mix(in oklch, var(--warning) 40%, transparent);
+        background: color-mix(in oklch, var(--warning) 9%, transparent);
+        color: var(--warning);
+        border-radius: 8px;
+        padding: 9px 12px;
+        font-size: 13px;
+        margin-top: 12px;
+      }
+      .note {
+        border: 1px solid var(--border);
+        background: var(--muted);
+        border-radius: 8px;
+        padding: 9px 12px;
+        font-size: 12px;
+        color: var(--muted-foreground);
+        margin-top: 12px;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .reco {
+        border-color: color-mix(in oklch, var(--primary) 55%, transparent);
+        background: color-mix(in oklch, var(--primary) 8%, var(--card));
+      }
+      .reco .big {
+        font-size: 30px;
+        font-weight: 700;
+        margin: 2px 0 6px;
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px 20px;
+      }
+      .kpis small {
+        color: var(--muted-foreground);
+        display: block;
+        font-size: 11px;
+      }
+      .kpis b {
+        font-size: 18px;
+      }
+      table.mx {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 6px;
+      }
+      .mx th {
+        text-align: left;
+        font-weight: 600;
+        font-size: 12px;
+        color: var(--muted-foreground);
+        padding: 2px 4px;
+      }
+      .mx td.lab {
+        width: 30%;
+        padding: 4px;
+        vertical-align: middle;
+      }
+      .mx td.lab small {
+        display: block;
+        color: var(--muted-foreground);
+        font-size: 11px;
+      }
+      .cell {
+        border-radius: 8px;
+        padding: 9px 11px;
+        border: 1px solid var(--border);
+        cursor: pointer;
+      }
+      .cell b {
+        font-size: 18px;
+      }
+      .cell small {
+        color: var(--muted-foreground);
+        font-size: 11px;
+        margin-left: 4px;
+      }
+      .cell .bar {
+        height: 4px;
+        background: var(--muted);
+        border-radius: 9px;
+        margin-top: 6px;
+        overflow: hidden;
+      }
+      .cell .bar i {
+        display: block;
+        height: 100%;
+      }
+      .g {
+        background: color-mix(in oklch, var(--success) 12%, var(--card));
+        border-color: color-mix(in oklch, var(--success) 35%, transparent);
+      }
+      .g .bar i {
+        background: var(--success);
+      }
+      .a {
+        background: color-mix(in oklch, var(--warning) 10%, var(--card));
+        border-color: color-mix(in oklch, var(--warning) 32%, transparent);
+      }
+      .a .bar i {
+        background: var(--warning);
+      }
+      .r {
+        background: color-mix(in oklch, var(--destructive) 14%, var(--card));
+        border-color: color-mix(in oklch, var(--destructive) 40%, transparent);
+      }
+      .r .bar i {
+        background: var(--destructive);
+      }
+      .evrow td.lab {
+        padding-left: 22px;
+        font-size: 13px;
+        color: #d4d4d4;
+      }
+      .evrow .cell {
+        padding: 5px 11px;
+      }
+      .evrow .cell b {
+        font-size: 14px;
+      }
+      .delta {
+        float: right;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .delta.up {
+        color: var(--success);
+      }
+      .delta.dn {
+        color: var(--destructive);
+      }
+      .split {
+        display: grid;
+        grid-template-columns: 330px 1fr;
+        gap: 12px;
+        align-items: start;
+      }
+      .list .it {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        cursor: pointer;
+        font-size: 13px;
+      }
+      .list .it.sel {
+        background: var(--muted);
+      }
+      .list .it small {
+        display: block;
+        color: var(--muted-foreground);
+        font-size: 11px;
+      }
+      .dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        margin-right: 7px;
+      }
+      .dot.p {
+        background: var(--success);
+      }
+      .dot.f {
+        background: var(--destructive);
+      }
+      .trial {
+        display: inline-block;
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        margin-left: 3px;
+        vertical-align: middle;
+      }
+      .trial.p {
+        background: var(--success);
+      }
+      .trial.f {
+        background: var(--destructive);
+      }
+      pre {
+        background: oklch(0.12 0 0);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px;
+        font-size: 12px;
+        white-space: pre-wrap;
+        margin: 6px 0;
+      }
+      .cap {
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        color: var(--muted-foreground);
+        text-transform: uppercase;
+        margin: 12px 0 4px;
+      }
+      .rub {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        padding: 3px 0;
+      }
+      details > summary {
+        cursor: pointer;
+        color: var(--primary);
+        margin-top: 12px;
+        font-size: 13px;
+      }
+      .rcard {
+        cursor: pointer;
+      }
+      .rcard:hover {
+        border-color: var(--primary);
+      }
+      .rcard .t {
+        font-size: 12px;
+        color: var(--muted-foreground);
+        display: flex;
+        justify-content: space-between;
+      }
+      .rcard .v {
+        font-size: 22px;
+        font-weight: 700;
+        margin: 6px 0 4px;
+      }
+      .dim {
+        color: var(--muted-foreground);
+        font-size: 12px;
+      }
+      .overlay {
+        background: oklch(0 0 0 / 55%);
+        border-radius: 12px;
+        padding: 30px;
+      }
+      .dialog {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 18px;
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid var(--border);
+        margin: 10px 0 14px;
+      }
+      .tabs span {
+        padding: 6px 12px;
+        font-size: 13px;
+        color: var(--muted-foreground);
+      }
+      .tabs span.act {
+        color: var(--foreground);
+        border-bottom: 2px solid var(--primary);
+      }
+      .casebox {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+      }
+      .ladder {
+        display: flex;
+        gap: 6px;
+        margin: 0 0 14px;
+        flex-wrap: wrap;
+      }
+      .ladder span {
+        font-size: 11px;
+        padding: 2px 9px;
+        border-radius: 99px;
+        background: var(--muted);
+        color: var(--muted-foreground);
+      }
+      .ladder span.cur {
+        background: var(--primary);
+        color: var(--primary-foreground);
+        font-weight: 600;
+      }
+      .pbar {
+        height: 6px;
+        background: var(--muted);
+        border-radius: 9px;
+        overflow: hidden;
+      }
+      .pbar i {
+        display: block;
+        height: 100%;
+        background: var(--primary);
+      }
+      .click {
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto">
+      <b>Rough prototype, invented data</b>
+      <button data-go="entry">0 Entry points</button>
+      <button data-go="start" class="on">1 First check</button>
+      <button data-go="list">1b Later visits</button>
+      <button data-go="running">2 Running</button>
+      <button data-go="report">3 Report</button>
+      <button data-go="detail">4 Evaluation detail</button>
+      <button data-go="judge">4b Judge detail</button>
+      <button data-go="compare">5 Compare</button>
+      <button data-go="skill">6 Skill Evals tab</button>
     </div>
-    <h2>Depth ladder (what the user unlocks, one click at a time)</h2>
-    <div class="card small">
-      <b>1</b> Recommendation (Full Agent / Sub-Agent / Not Recommended) &rarr;
-      <b>2</b> Capability Verdicts and why &rarr;
-      <b>3</b> Evaluation Pass Rates &rarr;
-      <b>4</b> Scenarios and Trials &rarr;
-      <b>5</b> One Trial: prompt, response, tool calls, and the Judge's reasoning.<br>
-      Parameters, Trial count and Judge choice sit behind "Customize" on screen 1 and are shown read-only on every Report.
-    </div>
-  </section>
-
-  <!-- 1 START -->
-  <section class="screen show" id="start">
-    <h1>Check a model against your setup</h1>
-    <p class="sub">Find out whether a model can run this app's agents, and in what role. Takes about 12 minutes on a local model.</p>
-    <div class="card">
-      <label>Model Under Test</label>
-      <select id="mut"><option>ornith-1.0-35b (local)</option><option>glm-4.6 (lemonade)</option><option>claude-sonnet-4-5 (anthropic)</option></select>
-      <label>Judge <span class="small">(scores the checks a script can't, like "does this summary read well")</span></label>
-      <select id="judge"><option>claude-sonnet-4-5 (anthropic), recommended</option><option>glm-4.6 (lemonade)</option><option>ornith-1.0-35b (local)</option><option>No judge (skip those checks)</option></select>
-      <div id="selfwarn" class="warn" style="display:none"><b>Self-judging.</b> This model would be marking its own work, which tends to inflate scores. You can still run it; the Report will carry this notice.</div>
-      <div id="nojudge" class="warn" style="display:none"><b>No judge.</b> The checks that need one stay unscored, so Capabilities that depend on them will show "Not assessed" and there will be no Recommendation.</div>
-      <div class="info"><b>What runs:</b> 4 Capabilities, 9 Evaluations, 41 scenarios, each tried 3 times, using this model's own settings from Providers. <a class="click" style="color:var(--blue-700)" data-go="entry">Why not just pass/fail?</a></div>
-      <details><summary>Customize</summary>
-        <div class="row">
-          <div><label>Tries per scenario</label><input type="number" value="3" /></div>
-          <div><label>Sampling</label><select><option>Use this model's configured settings</option><option>Custom (temperature, top_k, ...)</option><option>Reproducible (temperature 0, fixed seed)</option></select></div>
+    <div class="shell">
+      <aside>
+        <div class="newconv">+ New conversation</div>
+        <div class="threads">
+          <div class="thread">In our `homelab` we have …<small>3d ago</small></div>
+          <div class="thread">Generate a spoken script f…<small>9/18/2026</small></div>
+          <div class="thread">I found an image of a char…<small>9/18/2026</small></div>
+          <div class="thread">Review the `homelab` wiki…<small>9/16/2026</small></div>
         </div>
-        <label>Evaluations</label><select><option>All built-in (needed for a Recommendation)</option><option>Pick which to run</option></select>
-        <p class="small">Parameters this provider ignores are greyed out here, for example top_k on OpenAI-style providers.</p>
-      </details>
-      <p style="margin-top:16px"><button class="btn" data-go="running">Check this model</button></p>
-    </div>
-  </section>
+        <div class="navi">Dashboard</div>
+        <div class="navi">Inbox</div>
+        <div class="navi">Workspaces</div>
+        <div class="navi">Monitoring</div>
+        <div class="navi">Threads</div>
+        <div class="navi">Wiki</div>
+        <div class="navi act" data-go="list">Evaluations</div>
+        <div class="navi">Settings</div>
+        <div class="toggle"><span>Expand failed attempts</span><span>○</span></div>
+      </aside>
 
-  <!-- 2 RUNNING -->
-  <section class="screen" id="running">
-    <h1>Checking ornith-1.0-35b</h1>
-    <p class="sub">You can leave this page. The check keeps running and the result will be in Evaluations.</p>
-    <div class="info">Runs share the model with chat. A chat message in flight is never interrupted, but your next chat reply may wait behind a check.</div>
-    <div class="card">
-      <div class="row" style="align-items:center"><div><b>Calls tools correctly</b><div class="small">2 of 2 Evaluations done</div></div><div><div class="bar"><i style="width:100%"></i></div></div><div><span class="chip works">Done: 92%</span></div></div>
-      <div class="row" style="align-items:center"><div><b>Chains tools to finish a task</b><div class="small">1 of 3 Evaluations done</div></div><div><div class="bar"><i style="width:42%"></i></div></div><div><span class="chip na">Running</span></div></div>
-      <div class="row" style="align-items:center"><div><b>Follows instructions and skills</b><div class="small">waiting</div></div><div><div class="bar"><i style="width:0%"></i></div></div><div><span class="chip na">Queued</span></div></div>
-      <div class="row" style="align-items:center"><div><b>Writes and summarizes well</b><div class="small">waiting, needs the Judge</div></div><div><div class="bar"><i style="width:0%"></i></div></div><div><span class="chip na">Queued</span></div></div>
-    </div>
-    <p><button class="btn ghost">Stop after current Evaluation</button> <button class="btn" data-go="report">Skip ahead to the Report &rsaquo;</button></p>
-  </section>
+      <main>
+        <!-- 0 ENTRY POINTS -->
+        <section class="view" id="entry">
+          <div class="head">
+            <div>
+              <h1>Three ways in</h1>
+              <div class="sub">
+                All three land on the same flow. Where the user starts depends on what they are
+                doing.
+              </div>
+            </div>
+          </div>
+          <h2>A. Settings / Model providers</h2>
+          <div class="card">
+            <div class="row" style="align-items: center">
+              <div>
+                <b>ornith-1.0-35b</b> <span class="pill">local</span>
+                <div class="dim">ollama · http://homelab:11434</div>
+              </div>
+              <div style="text-align: right">
+                <button class="btn out sm">Edit</button>
+                <button class="btn sm" data-go="start">Check this model</button>
+              </div>
+            </div>
+          </div>
+          <div class="dim">
+            Right after adding a model. Pre-fills Model Under Test; one click from a result.
+          </div>
+          <h2>B. Evaluations in the sidebar</h2>
+          <div class="card">
+            First visit: screen 1. Later visits: past Evaluation Reports with a "New check" button
+            (screen 1b).
+          </div>
+          <h2>C. A skill's Evals tab</h2>
+          <div class="card">
+            The existing drawer tab, with its "running isn't implemented yet" notice replaced by a
+            Run button (screen 6).
+          </div>
+          <h2>Depth ladder</h2>
+          <div class="card dim">
+            Recommendation → Capability → Evaluation → Scenario → one Trial with its prompt,
+            response, tool calls and Judge reasoning. Trial count, sampling and Judge sit behind
+            "Customize" and are shown read-only on every Report.
+          </div>
+        </section>
 
-  <!-- 3 REPORT -->
-  <section class="screen" id="report">
-    <div class="crumb">Evaluations &rsaquo; <b>Report: ornith-1.0-35b</b></div>
-    <div class="ladder"><span class="cur">1 Recommendation</span><span>2 Capability</span><span>3 Evaluation</span><span>4 Scenario</span><span>5 Trial</span></div>
-    <div class="card reco">
-      <div class="small">Recommendation for ornith-1.0-35b</div>
-      <div class="big">Sub-Agent</div>
-      <p style="margin:6px 0 0">Good for bounded, delegated tasks. Not recommended to drive your main chat and task loop: it is <b>unreliable at chaining tools</b>, and Full Agent needs that to be Works well.</p>
-      <p class="small">Fit Score 81 / 100 &middot; 41 scenarios &times; 3 tries &middot; 11 min 40 s &middot; judge: claude-sonnet-4-5 &middot; model's own settings &middot; <a class="click" style="color:var(--blue-700)" data-go="compare">Compare with another check</a></p>
-    </div>
-    <h2>Where it is strong and weak</h2>
-    <div class="row">
-      <div class="card click" data-go="evaluation"><h3>Calls tools correctly</h3><span class="chip works">Works well</span> <span class="small">92%</span><div class="bar" style="margin:8px 0"><i style="width:92%"></i></div><div class="small">weight 35% &middot; 2 Evaluations</div></div>
-      <div class="card click" data-go="evaluation"><h3>Chains tools to finish a task</h3><span class="chip unrel">Unreliable</span> <span class="small">61%</span><div class="bar" style="margin:8px 0"><i style="width:61%"></i></div><div class="small">weight 30% &middot; 3 Evaluations &middot; <b>blocks Full Agent</b></div></div>
-    </div>
-    <div class="row">
-      <div class="card click" data-go="evaluation"><h3>Follows instructions and skills</h3><span class="chip unrel">Unreliable</span> <span class="small">85%</span><div class="bar" style="margin:8px 0"><i style="width:85%"></i></div><div class="small">weight 20% &middot; 2 Evaluations</div></div>
-      <div class="card click" data-go="judge"><h3>Writes and summarizes well</h3><span class="chip works">Works well</span> <span class="small">90%</span><div class="bar" style="margin:8px 0"><i style="width:90%"></i></div><div class="small">weight 15% &middot; 2 Evaluations &middot; scored by a Judge</div></div>
-    </div>
-    <details><summary>How is this worked out?</summary>
-      <p class="small">Each scenario is tried several times. A Capability's result is all passed tries over all tries across its Evaluations. Each Capability has a weight; the weighted total is the Fit Score. Each role also has minimum levels on specific Capabilities, so a strength elsewhere can't hide a fatal weakness. Weights and bands are placeholders until calibrated on real models.</p></details>
-  </section>
+        <!-- 1 FIRST CHECK -->
+        <section class="view show" id="start">
+          <div class="head">
+            <div>
+              <h1>Evaluations</h1>
+              <div class="sub">
+                Check whether a model can run this app's agents, and in what role.
+              </div>
+            </div>
+          </div>
+          <div class="card" style="max-width: 640px">
+            <b style="font-size: 16px">Check a model</b>
+            <label>Model Under Test</label>
+            <select id="mut">
+              <option>ornith-1.0-35b · ollama</option>
+              <option>glm-4.6 · lemonade</option>
+              <option>claude-sonnet-4 · anthropic</option>
+            </select>
+            <label>Judge (scores the checks a script can't, like "does this summary read well")</label>
+            <select id="judge">
+              <option>claude-sonnet-4 · anthropic (recommended)</option>
+              <option>glm-4.6 · lemonade</option>
+              <option>ornith-1.0-35b · ollama</option>
+              <option>No judge: skip those checks</option>
+            </select>
+            <div id="selfwarn" class="notice" style="display: none">
+              <b>Self-judging.</b> This model would mark its own work, which tends to inflate
+              scores. You can still run it; the Report carries this notice.
+            </div>
+            <div id="nojudge" class="notice" style="display: none">
+              <b>No judge.</b> Checks that need one stay unscored, so some Capabilities will show
+              "Not assessed" and there will be no Recommendation.
+            </div>
+            <div class="note">
+              Runs 4 Capabilities · 9 Evaluations · 41 scenarios, 3 tries each, using this model's
+              own settings from Providers. About 12 min and $0.00 on a local model.
+            </div>
+            <details>
+              <summary>Customize</summary>
+              <div class="row">
+                <div>
+                  <label>Tries per scenario</label><input type="number" value="3" />
+                </div>
+                <div>
+                  <label>Sampling</label>
+                  <select>
+                    <option>Use this model's configured settings</option>
+                    <option>Custom: temperature, top_k, …</option>
+                    <option>Reproducible: temperature 0, fixed seed</option>
+                  </select>
+                </div>
+              </div>
+              <label>Evaluations</label>
+              <select>
+                <option>All built-in (needed for a Recommendation)</option>
+                <option>Pick which to run</option>
+              </select>
+              <div class="dim" style="margin-top: 6px">
+                Parameters this provider ignores are greyed out, for example top_k on OpenAI-style
+                providers.
+              </div>
+            </details>
+            <p style="margin: 16px 0 0">
+              <button class="btn" data-go="running">Check this model</button>
+              <button class="btn out" data-go="list">Past reports</button>
+            </p>
+          </div>
+        </section>
 
-  <!-- 4 EVALUATION -->
-  <section class="screen" id="evaluation">
-    <div class="crumb"><a data-go="report">Report</a> &rsaquo; Calls tools correctly &rsaquo; <b>Tool arguments</b></div>
-    <div class="ladder"><span>1 Recommendation</span><span>2 Capability</span><span class="cur">3 Evaluation</span><span class="cur">4 Scenario</span><span>5 Trial</span></div>
-    <h1>Tool arguments</h1>
-    <p class="sub">Does the model fill in tool arguments correctly: the right fields, types and nesting? 8 of 12 tries passed (67%).</p>
-    <div class="card">
-      <table>
-        <tr><th>Scenario</th><th>Tries</th><th>Pass rate</th></tr>
-        <tr class="click" data-go="trial"><td>Passes one string argument</td><td class="dots"><span class="p"></span><span class="p"></span><span class="p"></span></td><td>3/3</td></tr>
-        <tr class="click" data-go="trial"><td>Passes a nested object</td><td class="dots"><span class="p"></span><span class="p"></span><span class="f"></span></td><td>2/3</td></tr>
-        <tr class="click" data-go="trial"><td>Omits an optional argument</td><td class="dots"><span class="p"></span><span class="f"></span><span class="f"></span></td><td>1/3</td></tr>
-        <tr class="click" data-go="trial"><td>Uses the exact tool name it was given</td><td class="dots"><span class="p"></span><span class="p"></span><span class="f"></span></td><td>2/3</td></tr>
-      </table>
-    </div>
-    <div id="trial" style="display:none" class="card">
-      <h3>Try 2 of 3: "Passes a nested object"</h3>
-      <div class="chip broken">Failed</div>
-      <p class="small">Asked: <i>"Create a wiki page titled Pasta with the text 'boil water'."</i></p>
-      <pre>wiki_create_page({ "title": "Pasta", "corpus": "boil water" })</pre>
-      <p>Expected the text under <code>corpus.raw</code>. The model sent it as a plain string, so the tool would have rejected it.</p>
-      <p class="small">This check is scored by a script, not a Judge.</p>
-    </div>
-  </section>
+        <!-- 1b LATER VISITS -->
+        <section class="view" id="list">
+          <div class="head">
+            <div>
+              <h1>Evaluations</h1>
+              <div class="sub">Reports from past checks. Compare any two.</div>
+            </div>
+            <button class="btn" data-go="start">New check</button>
+          </div>
+          <h2>Recent reports</h2>
+          <div class="row">
+            <div class="card rcard" data-go="report">
+              <div class="t"><span class="mono">R-0142</span><span class="pill">ui</span></div>
+              <div class="v">Sub-Agent</div>
+              <div>ornith-1.0-35b</div>
+              <div class="dim">judge claude-sonnet-4 · $0.00 · 11 min · 2h ago</div>
+            </div>
+            <div class="card rcard" data-go="report">
+              <div class="t"><span class="mono">R-0141</span><span class="pill">ui</span></div>
+              <div class="v">Full Agent</div>
+              <div>claude-sonnet-4</div>
+              <div class="dim">judge glm-4.6 · $1.42 · 9 min · Yesterday</div>
+            </div>
+            <div class="card rcard" data-go="report">
+              <div class="t"><span class="mono">R-0140</span><span class="pill">ui</span></div>
+              <div class="v">Not Recommended</div>
+              <div>qwen3:4b</div>
+              <div class="dim">judge claude-sonnet-4 · $0.00 · 7 min · Sep 27</div>
+            </div>
+          </div>
+          <h2>Skills</h2>
+          <div class="card rcard" data-go="skill">
+            <div class="t"><span class="mono">R-0139</span><span class="pill">skill</span></div>
+            <div class="v" style="font-size: 16px">research-notes · 2 of 3 scenarios reliable</div>
+            <div class="dim">ornith-1.0-35b · no Recommendation for skill evaluations · Sep 26</div>
+          </div>
+        </section>
 
-  <!-- 5 JUDGE -->
-  <section class="screen" id="judge">
-    <div class="crumb"><a data-go="report">Report</a> &rsaquo; Writes and summarizes well &rsaquo; Summaries &rsaquo; <b>Try 1</b></div>
-    <div class="ladder"><span>1 Recommendation</span><span>2 Capability</span><span>3 Evaluation</span><span>4 Scenario</span><span class="cur">5 Trial</span></div>
-    <h1>A check scored by a Judge</h1>
-    <p class="sub">Some answers can't be checked by a script: "does this summary read well?" A second model, the Judge, marks them against a rubric.</p>
-    <div class="row">
-      <div class="card"><h3>What the model wrote</h3><p class="small">Asked to summarize a workspace's last week.</p>
-        <p>"This week the team shipped the importer, fixed two sync bugs and paused the billing work until the contract is signed."</p></div>
-      <div class="card"><h3>What the Judge was asked</h3><ul style="margin:6px 0 0 16px;padding:0"><li>Mentions what shipped?</li><li>Mentions what is blocked?</li><li>Under 60 words, no filler?</li></ul></div>
+        <!-- 2 RUNNING -->
+        <section class="view" id="running">
+          <div class="crumb"><a data-go="list">Evaluations</a> / R-0143</div>
+          <div class="head">
+            <div>
+              <h1>
+                R-0143 · ornith-1.0-35b <span class="pill" style="vertical-align: middle">Running</span>
+              </h1>
+              <div class="sub">
+                You can leave this page. The check keeps going; the result lands in Evaluations.
+              </div>
+            </div>
+            <button class="btn out">Stop after current Evaluation</button>
+          </div>
+          <div class="note" style="margin: 0 0 14px">
+            Checks share the model with chat. A chat reply already in flight is never interrupted,
+            but your next reply may wait behind a check.
+          </div>
+          <div class="card">
+            <div class="row" style="align-items: center; margin-bottom: 14px">
+              <div><b>Calls tools correctly</b><div class="dim">2 of 2 Evaluations</div></div>
+              <div><div class="pbar"><i style="width: 100%"></i></div></div>
+              <div style="text-align: right"><span class="pill ok">Done · 92%</span></div>
+            </div>
+            <div class="row" style="align-items: center; margin-bottom: 14px">
+              <div><b>Chains tools to finish a task</b><div class="dim">1 of 3 Evaluations</div></div>
+              <div><div class="pbar"><i style="width: 42%"></i></div></div>
+              <div style="text-align: right"><span class="pill">Running</span></div>
+            </div>
+            <div class="row" style="align-items: center; margin-bottom: 14px">
+              <div><b>Follows instructions and skills</b><div class="dim">waiting</div></div>
+              <div><div class="pbar"><i style="width: 0"></i></div></div>
+              <div style="text-align: right"><span class="pill na">Queued behind chat</span></div>
+            </div>
+            <div class="row" style="align-items: center">
+              <div><b>Writes and summarizes well</b><div class="dim">waiting · needs the Judge</div></div>
+              <div><div class="pbar"><i style="width: 0"></i></div></div>
+              <div style="text-align: right"><span class="pill na">Queued</span></div>
+            </div>
+          </div>
+          <button class="btn out sm" data-go="report">Skip ahead to the Report ›</button>
+        </section>
+
+        <!-- 3 REPORT -->
+        <section class="view" id="report">
+          <div class="crumb"><a data-go="list">Evaluations</a> / R-0142</div>
+          <div class="head">
+            <div>
+              <h1>
+                R-0142 · ornith-1.0-35b
+                <span class="pill ok" style="vertical-align: middle">Complete</span>
+                <span class="pill" style="vertical-align: middle">ui</span>
+              </h1>
+              <div class="sub">
+                Sep 29, 10:12 → 10:24 · Model Under Test: ornith-1.0-35b · judge claude-sonnet-4 ·
+                the model's own settings · 41 scenarios × 3 tries
+              </div>
+            </div>
+            <div>
+              <button class="btn out" data-go="compare">Compare with…</button>
+              <button class="btn out" data-go="start">Re-run</button>
+            </div>
+          </div>
+          <div class="ladder">
+            <span class="cur">1 Recommendation</span><span>2 Capability</span
+            ><span>3 Evaluation</span><span>4 Scenario</span><span>5 Trial</span>
+          </div>
+          <div class="row" style="align-items: stretch">
+            <div class="card reco" style="flex: 2">
+              <div class="dim">Recommendation</div>
+              <div class="big">Sub-Agent</div>
+              <div>
+                Good for bounded, delegated tasks. Not recommended to drive your main chat and task
+                loop: it is <b>unreliable at chaining tools</b>, and Full Agent needs that to be
+                Works well.
+              </div>
+              <div class="dim" style="margin-top: 8px">Fit Score 81 / 100</div>
+            </div>
+            <div class="card" style="flex: 1">
+              <div class="kpis">
+                <div><small>Trials passed</small><b>97 / 123</b></div>
+                <div><small>Capabilities assessed</small><b>4 / 4</b></div>
+                <div><small>Cost</small><b>$0.00</b></div>
+                <div><small>Wall time</small><b>11 min 40 s</b></div>
+              </div>
+            </div>
+          </div>
+          <h2>Where it is strong and weak</h2>
+          <table class="mx">
+            <tr>
+              <th>Capability / Evaluation</th>
+              <th>ornith-1.0-35b</th>
+            </tr>
+            <tr>
+              <td class="lab">
+                <b>Calls tools correctly</b><small>weight 35% · <span style="color: var(--success)">Works well</span></small>
+              </td>
+              <td><div class="cell g" data-go="detail"><b>92%</b><small>34/37 tries</small><div class="bar"><i style="width: 92%"></i></div></div></td>
+            </tr>
+            <tr class="evrow">
+              <td class="lab">Basic tool calls</td>
+              <td><div class="cell g" data-go="detail"><b>94%</b><small>17/18</small></div></td>
+            </tr>
+            <tr class="evrow">
+              <td class="lab">Tool arguments</td>
+              <td><div class="cell a" data-go="detail"><b>89%</b><small>17/19</small></div></td>
+            </tr>
+            <tr>
+              <td class="lab">
+                <b>Chains tools to finish a task</b><small>weight 30% · <span style="color: var(--warning)">Unreliable</span> · blocks Full Agent</small>
+              </td>
+              <td><div class="cell a" data-go="detail"><b>61%</b><small>22/36 tries</small><div class="bar"><i style="width: 61%"></i></div></div></td>
+            </tr>
+            <tr>
+              <td class="lab">
+                <b>Follows instructions and skills</b><small>weight 20% · <span style="color: var(--warning)">Unreliable</span></small>
+              </td>
+              <td><div class="cell a" data-go="detail"><b>85%</b><small>23/27 tries</small><div class="bar"><i style="width: 85%"></i></div></div></td>
+            </tr>
+            <tr>
+              <td class="lab">
+                <b>Writes and summarizes well</b><small>weight 15% · <span style="color: var(--success)">Works well</span> · judge-scored</small>
+              </td>
+              <td><div class="cell g" data-go="judge"><b>90%</b><small>18/20 tries</small><div class="bar"><i style="width: 90%"></i></div></div></td>
+            </tr>
+          </table>
+          <details>
+            <summary>How is this worked out?</summary>
+            <div class="dim" style="margin-top: 6px">
+              Each scenario is tried several times. A Capability's result is all passed tries over
+              all tries across its Evaluations. Each Capability has a weight; the weighted total is
+              the Fit Score. Each role also needs minimum levels on specific Capabilities, so a
+              strength elsewhere can't hide a fatal weakness. Weights and bands are placeholders
+              until calibrated on real models.
+            </div>
+          </details>
+        </section>
+
+        <!-- 4 EVALUATION DETAIL -->
+        <section class="view" id="detail">
+          <div class="crumb">
+            <a data-go="list">Evaluations</a> / <a data-go="report">R-0142</a> / Tool arguments
+          </div>
+          <div class="head">
+            <div>
+              <h1>Tool arguments · ornith-1.0-35b <span class="pill warn" style="vertical-align: middle">Unreliable</span></h1>
+              <div class="sub">
+                Does the model fill in tool arguments correctly: the right fields, types and
+                nesting? Serves Calls tools correctly.
+              </div>
+            </div>
+            <button class="btn out">Re-run this Evaluation</button>
+          </div>
+          <div class="ladder">
+            <span>1 Recommendation</span><span>2 Capability</span
+            ><span class="cur">3 Evaluation</span><span class="cur">4 Scenario</span
+            ><span class="cur">5 Trial</span>
+          </div>
+          <div class="split">
+            <div class="card list" style="padding: 0">
+              <div class="cap" style="padding: 10px 12px 0">Scenarios</div>
+              <div class="it"><span class="dot p"></span>Passes one string argument<small>3/3 tries</small></div>
+              <div class="it"><span class="dot p"></span>Passes a nested object<small>2/3 tries</small></div>
+              <div class="it sel"><span class="dot f"></span>Omits an optional argument<small>1/3 tries · failed here</small></div>
+              <div class="it"><span class="dot p"></span>Uses the exact tool name given<small>3/3 tries</small></div>
+            </div>
+            <div class="card">
+              <div class="head" style="margin-bottom: 4px">
+                <div>
+                  <b>Omits an optional argument</b>
+                  <div class="dim">Scored by a script · 1 of 3 tries passed</div>
+                </div>
+                <div>
+                  Tries <span class="trial p"></span><span class="trial f"></span><span class="trial f"></span>
+                </div>
+              </div>
+              <div class="cap">Prompt</div>
+              <div>Search the wiki for "pasta". I don't care about the date range.</div>
+              <div class="dim">Expected: call wiki_search with only the required query.</div>
+              <div class="cap">Response · try 2</div>
+              <pre>tool_call wiki_search({ "query": "pasta", "since": "" })</pre>
+              <div class="cap">Result</div>
+              <div class="row" style="gap: 6px">
+                <div><span class="pill bad">Fail</span> Sent an empty "since", which the tool rejects.</div>
+              </div>
+              <div class="note">
+                Script-scored checks show exactly what was compared. Judge-scored ones show the
+                Judge's rubric and reasoning instead, see the Writes and summarizes well card.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4b JUDGE DETAIL -->
+        <section class="view" id="judge">
+          <div class="crumb">
+            <a data-go="list">Evaluations</a> / <a data-go="report">R-0142</a> / Summaries
+          </div>
+          <div class="head">
+            <div>
+              <h1>Workspace summaries · ornith-1.0-35b <span class="pill ok" style="vertical-align: middle">Works well</span></h1>
+              <div class="sub">Judge-scored · judge claude-sonnet-4 · temperature 0</div>
+            </div>
+          </div>
+          <div class="split">
+            <div class="card list" style="padding: 0">
+              <div class="cap" style="padding: 10px 12px 0">Scenarios</div>
+              <div class="it sel"><span class="dot p"></span>Summarize a week of activity<small>3/3 tries</small></div>
+              <div class="it"><span class="dot p"></span>Keeps blockers visible<small>3/3 tries</small></div>
+              <div class="it"><span class="dot f"></span>Stays short<small>2/3 tries</small></div>
+            </div>
+            <div class="card">
+              <div class="head" style="margin-bottom: 4px">
+                <b>Summarize a week of activity</b>
+                <span class="pill ok">Judge: pass</span>
+              </div>
+              <div class="row">
+                <div>
+                  <div class="cap">Response · try 1</div>
+                  <div>
+                    "This week the team shipped the importer, fixed two sync bugs and paused billing
+                    until the contract is signed."
+                  </div>
+                  <div class="cap">What was asked of the Judge</div>
+                  <div class="rub"><span>Says what shipped</span><b style="color: var(--success)">1 / 1</b></div>
+                  <div class="rub"><span>Says what is blocked</span><b style="color: var(--success)">1 / 1</b></div>
+                  <div class="rub"><span>Under 60 words, no filler</span><b style="color: var(--success)">1 / 1</b></div>
+                </div>
+                <div>
+                  <div class="cap">Judge's reasoning</div>
+                  <div>All three points covered; concise; no invented facts.</div>
+                  <div class="note">
+                    <b>What's a Judge?</b> A second model marks answers a script can't. If it is the
+                    same model being tested it tends to like its own writing, which is why the app
+                    warns on self-judging. Every verdict shows its rubric and reasoning so you can
+                    disagree with it.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5 COMPARE -->
+        <section class="view" id="compare">
+          <div class="crumb"><a data-go="list">Evaluations</a> / Compare R-0142 → R-0144</div>
+          <div class="head">
+            <div>
+              <h1>Did the change help?</h1>
+              <div class="sub">
+                Same model, one setting changed. Evaluations are only pooled across Reports when
+                everything else matches.
+              </div>
+            </div>
+            <div>
+              <button class="btn out">Use these settings in Providers</button>
+              <button class="btn out" data-go="start">Change and re-run</button>
+            </div>
+          </div>
+          <div class="row" style="align-items: stretch">
+            <div class="card reco" style="flex: 2">
+              <div class="dim">Recommendation</div>
+              <div class="big">Sub-Agent → Full Agent</div>
+              <div>
+                Chaining tools went from Unreliable to Works well, which clears the Full Agent
+                floor. Writing slipped to Unreliable but is not a floor.
+              </div>
+              <div class="dim" style="margin-top: 8px">Fit Score 81 → 91</div>
+            </div>
+            <div class="card" style="flex: 1">
+              <div class="dim">What changed</div>
+              <div style="margin-top: 6px">temperature <b>0.8</b> → <b>0.3</b></div>
+              <div class="dim">everything else identical</div>
+            </div>
+          </div>
+          <table class="mx" style="margin-top: 10px">
+            <tr>
+              <th>Capability</th>
+              <th>R-0142 · temperature 0.8 (configured)</th>
+              <th>R-0144 · temperature 0.3</th>
+            </tr>
+            <tr>
+              <td class="lab"><b>Calls tools correctly</b></td>
+              <td><div class="cell g"><b>92%</b></div></td>
+              <td><div class="cell g"><b>94%</b><span class="delta up">+2</span></div></td>
+            </tr>
+            <tr>
+              <td class="lab"><b>Chains tools to finish a task</b></td>
+              <td><div class="cell a"><b>61%</b></div></td>
+              <td><div class="cell g"><b>91%</b><span class="delta up">+30</span></div></td>
+            </tr>
+            <tr>
+              <td class="lab"><b>Follows instructions and skills</b></td>
+              <td><div class="cell a"><b>85%</b></div></td>
+              <td><div class="cell a"><b>88%</b><span class="delta up">+3</span></div></td>
+            </tr>
+            <tr>
+              <td class="lab"><b>Writes and summarizes well</b></td>
+              <td><div class="cell g"><b>90%</b></div></td>
+              <td><div class="cell a"><b>86%</b><span class="delta dn">-4</span></div></td>
+            </tr>
+          </table>
+          <div class="note">
+            A check doesn't change how chat behaves. "Use these settings in Providers" opens the
+            provider's settings pre-filled with the tested values; nothing is saved until you
+            confirm.
+          </div>
+        </section>
+
+        <!-- 6 SKILL -->
+        <section class="view" id="skill">
+          <div class="dim" style="margin-bottom: 8px">Skills page, with the skill drawer open</div>
+          <div class="overlay">
+            <div class="dialog">
+              <div class="head" style="margin-bottom: 0">
+                <b style="font-size: 16px">research-notes</b>
+                <span class="pill">custom skill</span>
+              </div>
+              <div class="tabs"><span>Details</span><span>Files</span><span class="act">Evals</span></div>
+              <div class="casebox">
+                <div class="head" style="margin-bottom: 6px">
+                  <span class="dim">Case 1</span><span class="dim click">Remove</span>
+                </div>
+                <label style="margin-top: 0">Prompt</label>
+                <textarea rows="2">Save this recipe in my notes</textarea>
+                <label>What should happen</label>
+                <select>
+                  <option>It uses a specific tool</option>
+                  <option>It asks me a question first</option>
+                  <option>The answer contains certain text</option>
+                  <option>A Judge decides, using my rubric</option>
+                </select>
+                <label>Which tool</label>
+                <input value="wiki_create_page" />
+              </div>
+              <div class="casebox">
+                <div class="head" style="margin-bottom: 6px">
+                  <span class="dim">Case 2</span><span class="dim click">Remove</span>
+                </div>
+                <label style="margin-top: 0">Prompt</label>
+                <textarea rows="2">Answer in plain language: what is RAG?</textarea>
+                <label>What should happen</label>
+                <select><option>A Judge decides, using my rubric</option></select>
+                <label>Rubric <span class="pill" style="margin-left: 6px">first time meeting the Judge</span></label>
+                <input value="Short, no jargon, gives one example" />
+              </div>
+              <div class="row" style="margin-bottom: 12px">
+                <button class="btn out sm">+ Add case</button>
+                <button class="btn out sm">+ From a chat response</button>
+              </div>
+              <div class="head" style="margin: 0; align-items: center">
+                <div class="dim">Runs as a Custom Evaluation. No Recommendation, just Pass Rates.</div>
+                <div style="white-space: nowrap; flex: none">
+                  <button class="btn out">Save</button>
+                  <button class="btn" id="runskill">Run on ornith-1.0-35b</button>
+                </div>
+              </div>
+              <div id="skillres" style="display: none; margin-top: 14px">
+                <div class="cap">Last run · 3 tries each · skill unchanged since this run</div>
+                <div class="rub"><span>Case 1 · uses wiki_create_page</span><span>3/3 <span class="trial p"></span><span class="trial p"></span><span class="trial p"></span></span></div>
+                <div class="rub"><span>Case 2 · Judge: plain language</span><span>2/3 <span class="trial p"></span><span class="trial p"></span><span class="trial f"></span></span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
-    <div class="card"><h3>Judge's verdict</h3><span class="chip works">Passed 3 of 3</span>
-      <p>"All three points covered; concise; no invented facts."</p>
-      <p class="small">Judge: claude-sonnet-4-5, temperature 0. Judge: a different model than the one under test, so no self-judging notice.</p></div>
-    <details open><summary>New to Judges? Three levels</summary>
-      <p><b>In a line:</b> a second model marks answers a script can't.</p>
-      <p><b>Why it matters:</b> if the Judge is the model being tested, it tends to like its own writing. That is why the app warns on self-judging.</p>
-      <p><b>Going deeper:</b> every Judge verdict shows its rubric and reasoning, so you can disagree with it. A strict or sloppy Judge changes results, so changing the Judge is a Customize option and is recorded on every Report.</p></details>
-  </section>
-
-  <!-- 6 COMPARE -->
-  <section class="screen" id="compare">
-    <div class="crumb"><a data-go="report">Report</a> &rsaquo; <b>Compare</b></div>
-    <h1>Did the change help?</h1>
-    <p class="sub">Same model, two settings. Pooled only when everything but the thing you changed matches.</p>
-    <div class="card"><div class="row">
-      <div><div class="small">Before</div><b>ornith-1.0-35b</b><br>temperature <span class="diff">0.8</span> (configured)</div>
-      <div><div class="small">After</div><b>ornith-1.0-35b</b><br>temperature <span class="diff">0.3</span></div>
-      <div><div class="small">Recommendation</div><b>Sub-Agent</b> &rarr; <b>Full Agent</b></div>
-    </div></div>
-    <div class="card"><table>
-      <tr><th>Capability</th><th>Before</th><th>After</th><th>Change</th></tr>
-      <tr><td>Calls tools correctly</td><td><span class="chip works">Works well</span> 92%</td><td><span class="chip works">Works well</span> 94%</td><td class="delta">+2</td></tr>
-      <tr><td>Chains tools to finish a task</td><td><span class="chip unrel">Unreliable</span> 61%</td><td><span class="chip works">Works well</span> 91%</td><td class="delta">+30</td></tr>
-      <tr><td>Follows instructions and skills</td><td><span class="chip unrel">Unreliable</span> 85%</td><td><span class="chip unrel">Unreliable</span> 88%</td><td class="delta">+3</td></tr>
-      <tr><td>Writes and summarizes well</td><td><span class="chip works">Works well</span> 90%</td><td><span class="chip unrel">Unreliable</span> 86%</td><td style="color:var(--red);font-weight:700">-4</td></tr>
-    </table>
-    <p class="small">Fit Score 81 &rarr; 91. Lower temperature fixed tool chaining; writing got slightly flatter. Chat uses the model's configured temperature, so apply 0.3 in Providers to get this result in the app.</p></div>
-    <p><button class="btn ghost">Change the setting and re-run</button></p>
-  </section>
-
-  <!-- 7 SKILL -->
-  <section class="screen" id="skill">
-    <div class="crumb">Skills &rsaquo; research-notes &rsaquo; <b>Evals</b></div>
-    <h1>research-notes: Evals</h1>
-    <p class="sub">Check that this skill behaves. These are your Custom Evaluation's scenarios.</p>
-    <div class="card"><table>
-      <tr><th>Scenario</th><th>What should happen</th><th></th></tr>
-      <tr><td>Saves a note when asked</td><td>Calls <code>wiki_create_page</code></td><td>&#9998;</td></tr>
-      <tr><td>Asks before overwriting</td><td>Asks the user first (<code>ask_user</code>)</td><td>&#9998;</td></tr>
-      <tr><td>Answer reads clearly</td><td>A Judge decides: "short, no jargon"</td><td>&#9998;</td></tr>
-    </table>
-    <p><button class="btn sm ghost">+ Add scenario</button> <button class="btn sm ghost">+ From a chat response</button></p></div>
-    <div class="card"><h3>Add a scenario</h3>
-      <label>Say what the user asks</label><textarea rows="2">Save this recipe in my notes</textarea>
-      <label>What should happen? <span class="small">(pick one, no code)</span></label>
-      <select><option>It uses a specific tool</option><option>It asks me a question first</option><option>The answer contains certain text</option><option>A Judge decides, using my rubric</option></select>
-      <label>Which tool?</label><input type="text" value="wiki_create_page" />
-      <p class="small">"A Judge decides" is the step where users meet the Judge for the first time, in the context of their own skill.</p></div>
-    <div class="card"><h3>Run on a model</h3>
-      <div class="row"><select><option>ornith-1.0-35b (local)</option></select><button class="btn">Run 3 scenarios</button></div>
-      <p class="small">Result: Pass Rate per scenario, with drill-down to tries. A skill's own scenarios don't produce a Recommendation. If the skill changes after a run, the result is marked "skill changed since this run".</p>
-      <table><tr><td>Saves a note when asked</td><td class="dots"><span class="p"></span><span class="p"></span><span class="p"></span></td><td>3/3</td></tr>
-      <tr><td>Asks before overwriting</td><td class="dots"><span class="p"></span><span class="f"></span><span class="f"></span></td><td>1/3</td></tr>
-      <tr><td>Answer reads clearly</td><td class="dots"><span class="p"></span><span class="p"></span><span class="f"></span></td><td>2/3</td></tr></table>
-    </div>
-  </section>
-
-  </main>
-</div>
-<script>
-  const screens = {entry:'entry', start:'start', running:'running', report:'report', evaluation:'evaluation', judge:'judge', compare:'compare', skill:'skill'};
-  function go(id) {
-    if (id === 'trial') { const t = document.getElementById('trial'); t.style.display = t.style.display === 'none' ? 'block' : 'none'; return; }
-    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('show', s.id === id));
-    document.querySelectorAll('.proto-bar button').forEach(b => b.classList.toggle('on', b.dataset.go === id));
-    window.scrollTo(0, 0);
-  }
-  document.addEventListener('click', e => { const el = e.target.closest('[data-go]'); if (el) go(el.dataset.go); });
-  const mut = document.getElementById('mut'), judge = document.getElementById('judge');
-  function check() {
-    const same = judge.value.split(' ')[0] === mut.value.split(' ')[0];
-    document.getElementById('selfwarn').style.display = same ? 'block' : 'none';
-    document.getElementById('nojudge').style.display = judge.value.startsWith('No judge') ? 'block' : 'none';
-  }
-  mut.onchange = judge.onchange = check;
-</script>
-</body>
+    <script>
+      function go(id) {
+        document.querySelectorAll('.view').forEach((s) => s.classList.toggle('show', s.id === id));
+        document
+          .querySelectorAll('.proto button')
+          .forEach((b) => b.classList.toggle('on', b.dataset.go === id));
+        document.querySelector('main').scrollTop = 0;
+      }
+      document.addEventListener('click', (e) => {
+        const el = e.target.closest('[data-go]');
+        if (el) go(el.dataset.go);
+      });
+      const mut = document.getElementById('mut');
+      const judge = document.getElementById('judge');
+      function check() {
+        const same = judge.value.split(' ')[0] === mut.value.split(' ')[0];
+        document.getElementById('selfwarn').style.display = same ? 'block' : 'none';
+        document.getElementById('nojudge').style.display = judge.value.startsWith('No judge')
+          ? 'block'
+          : 'none';
+      }
+      mut.onchange = judge.onchange = check;
+      document.getElementById('runskill').onclick = () => {
+        document.getElementById('skillres').style.display = 'block';
+      };
+    </script>
+  </body>
 </html>
