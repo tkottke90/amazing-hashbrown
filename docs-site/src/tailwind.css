@@ -1,43 +1,114 @@
 @import 'tailwindcss';
+@import './tdk-design.css';
+@import './fonts.css';
 
 @plugin '@tailwindcss/typography';
 
-/* Color tokens ported from ui/src/style.css — copy-once, not shared across workspaces. */
-@theme {
-  --color-blue-50: #f3f2ff;
-  --color-blue-100: #e9e7ff;
-  --color-blue-200: #d4d2ff;
-  --color-blue-300: #b4adff;
-  --color-blue-400: #907fff;
-  --color-blue-500: #6c4bff;
-  --color-blue-600: #5c26ff;
-  --color-blue-700: #4f15ec;
-  --color-blue-800: #4712d7;
-  --color-blue-900: #3810a2;
-  --color-blue-950: #1f076e;
+/*
+ * Site-specific rules only. Tokens, component classes and the base layer come from
+ * tdk-design.css (the owner's personal theme) — edit tokens there, don't override them here.
+ */
 
-  --color-night-shadz-50: #fdf2f7;
-  --color-night-shadz-100: #fce7f2;
-  --color-night-shadz-200: #fbcfe5;
-  --color-night-shadz-300: #faa7cf;
-  --color-night-shadz-400: #f571ae;
-  --color-night-shadz-500: #ed478f;
-  --color-night-shadz-600: #dc266c;
-  --color-night-shadz-700: #ba1650;
-  --color-night-shadz-800: #9e1644;
-  --color-night-shadz-900: #84173c;
-  --color-night-shadz-950: #51061f;
-
-  --color-background: oklch(1 0 0);
-  --color-foreground: oklch(0.145 0 0);
-  --color-border: oklch(0.922 0 0);
-  --color-muted-foreground: oklch(0.556 0 0);
-  --color-accent: oklch(0.97 0 0);
-  --color-accent-foreground: oklch(0.205 0 0);
-  --color-primary: var(--color-blue-600);
-  --color-primary-foreground: var(--color-blue-50);
+/* Typography's prose colours are static hex; map them to theme tokens so dark mode works. */
+.prose {
+  --tw-prose-body: var(--fg);
+  --tw-prose-headings: var(--fg);
+  --tw-prose-lead: var(--fg-muted);
+  --tw-prose-links: var(--link);
+  --tw-prose-bold: var(--fg);
+  --tw-prose-counters: var(--fg-muted);
+  --tw-prose-bullets: var(--fg-subtle);
+  --tw-prose-hr: var(--border);
+  --tw-prose-quotes: var(--fg);
+  --tw-prose-quote-borders: var(--border-strong);
+  --tw-prose-captions: var(--fg-muted);
+  --tw-prose-code: var(--fg);
+  --tw-prose-pre-code: var(--color-steel-blue-50);
+  --tw-prose-pre-bg: var(--color-steel-blue-950);
+  --tw-prose-th-borders: var(--border-strong);
+  --tw-prose-td-borders: var(--border);
 }
 
-body {
-  @apply bg-background text-foreground;
+/* Command and fenced blocks stay dark in both themes; undo the theme's inline-code chip inside them. */
+pre {
+  border: 1px solid var(--border-strong);
+}
+pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.prose :where(code):not(:where(pre *))::before,
+.prose :where(code):not(:where(pre *))::after {
+  content: none;
+}
+
+/* Screenshot figures: one image per theme, swapped by the theme attribute. */
+.figure {
+  margin: 2rem 0;
+}
+.figure img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.figure figcaption {
+  margin-top: 0.5rem;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+.figure-dark {
+  display: none;
+}
+[data-theme='dark'] .figure-light {
+  display: none;
+}
+[data-theme='dark'] .figure-dark {
+  display: block;
+}
+
+/* Prism tokens (the syntax-highlight plugin ships no theme), tuned for the dark block. */
+.token.comment,
+.token.prolog,
+.token.doctype,
+.token.cdata {
+  color: var(--color-steel-blue-300);
+  font-style: italic;
+}
+.token.punctuation,
+.token.operator {
+  color: var(--color-steel-blue-200);
+}
+.token.property,
+.token.tag,
+.token.constant,
+.token.symbol,
+.token.number,
+.token.boolean {
+  color: var(--color-chestnut-rose-300);
+}
+.token.string,
+.token.char,
+.token.attr-value,
+.token.inserted {
+  color: var(--color-apple-300);
+}
+.token.keyword,
+.token.atrule,
+.token.selector,
+.token.attr-name {
+  color: var(--color-steel-blue-100);
+  font-weight: 600;
+}
+.token.function,
+.token.class-name,
+.token.builtin {
+  color: var(--color-chestnut-rose-200);
+}
+.token.deleted {
+  color: var(--color-chestnut-rose-300);
 }

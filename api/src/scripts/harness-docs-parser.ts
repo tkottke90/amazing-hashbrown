@@ -195,6 +195,50 @@ export function parseAppDoc(filename: string, markdown: string): PageInput[] {
   return pages.map(toPageInput);
 }
 
+/** Splits a docs-site Docs Page into its frontmatter `title` and Markdown body. A page with no
+ * frontmatter title is a content error, so this throws rather than guessing one. */
+function splitDocsPageFrontmatter(path: string, markdown: string): { title: string; body: string } {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(markdown);
+  const titleLine = match ? /^title:\s*(.+?)\s*$/m.exec(match[1]!) : null;
+  if (!match || !titleLine) {
+    throw new Error(`docs-site page ${path} has no frontmatter title`);
+  }
+  const title = titleLine[1]!.replace(/^(['"])(.*)\1$/, '$2');
+  return { title, body: markdown.slice(match[0].length) };
+}
+
+/** A screenshot is useless to the agent and its URL is noise in the index, so keep the alt text and
+ * caption, which describe what the image shows: `![alt](/img/x-light.png "caption")` becomes
+ * `Figure: alt. caption`. */
+function figuresToText(body: string): string {
+  // Prettier rewrites a Markdown image title's quotes to single quotes, so accept either style.
+  return body.replace(
+    /!\[([^\]]*)\]\([^)\s]+(?:\s+(?:"([^"]*)"|'([^']*)'))?\)/g,
+    (_match, alt: string, dq?: string, sq?: string) => {
+      const caption = dq ?? sq;
+      return `Figure: ${alt.trim()}${caption ? `. ${caption.trim()}` : ''}`;
+    },
+  );
+}
+
+/** Parses one docs-site Docs Page (docs-site/content/docs/**) the way parseAppDoc parses an App
+ * Doc, with two differences: the frontmatter `title` becomes the page's own top-level heading so
+ * its intro text is not dropped, and every section title is prefixed with the Docs Page title so
+ * two pages that both have an "Upgrading" heading never collide. `relativePath` is relative to
+ * docs-site/content/docs, e.g. `start-here/install.md`. */
+export function parseDocsSitePage(relativePath: string, markdown: string): PageInput[] {
+  const { title, body } = splitDocsPageFrontmatter(relativePath, markdown);
+  const pages = parseAppDoc(
+    relativePath.replace(/\//g, '-'),
+    `# ${title}\n\n${figuresToText(body)}`,
+  );
+  return pages.map((page) =>
+    page.title === title || page.title.startsWith(`${title} (part `)
+      ? page
+      : { ...page, title: `${title}: ${page.title}` },
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Oversized-section splitting: batch by table rows, then list items, then
 // paragraphs — whichever structure the content actually has — accumulating

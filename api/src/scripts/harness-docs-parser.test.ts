@@ -1,6 +1,11 @@
 import { describe, it } from 'mocha';
 import { expect } from 'chai';
-import { parseAppDoc, parseGlossary, MAX_PAGE_CHARS } from './harness-docs-parser.js';
+import {
+  parseAppDoc,
+  parseDocsSitePage,
+  parseGlossary,
+  MAX_PAGE_CHARS,
+} from './harness-docs-parser.js';
 
 enum TestTypes {
   UNIT = '[unit]',
@@ -189,6 +194,70 @@ describe('scripts/harness-docs-parser', () => {
       const pages = parseAppDoc('configuration.md', markdown);
 
       expect(pages.filter((p) => p.title.includes('part'))).to.have.lengthOf(0);
+    });
+  });
+
+  describe('parseDocsSitePage', () => {
+    const page = [
+      '---',
+      "title: 'Install'",
+      'section: Start here',
+      'order: 2',
+      '---',
+      '',
+      'Intro paragraph.',
+      '',
+      '## Upgrading',
+      '',
+      'Load the new image.',
+    ].join('\n');
+
+    it(`keeps the intro text under the frontmatter title instead of dropping it ${TestTypes.UNIT}`, () => {
+      const pages = parseDocsSitePage('start-here/install.md', page);
+      const intro = pages.find((p) => p.title === 'Install');
+      expect(intro?.body).to.contain('Intro paragraph.');
+    });
+
+    it(`never leaks frontmatter into a page body ${TestTypes.UNIT}`, () => {
+      const pages = parseDocsSitePage('start-here/install.md', page);
+      expect(pages.every((p) => !p.body.includes('section: Start here'))).to.equal(true);
+    });
+
+    it(`prefixes section titles with the page title so equal headings on two pages do not collide ${TestTypes.UNIT}`, () => {
+      const other = page.replace("title: 'Install'", 'title: Configuration');
+      const a = parseDocsSitePage('start-here/install.md', page).map((p) => p.title);
+      const b = parseDocsSitePage('reference/configuration.md', other).map((p) => p.title);
+      expect(a).to.include('Install: Upgrading');
+      expect(b).to.include('Configuration: Upgrading');
+    });
+
+    it(`tags pages with the path so a page's origin is traceable ${TestTypes.UNIT}`, () => {
+      const pages = parseDocsSitePage('start-here/install.md', page);
+      expect(pages[0]?.tags).to.deep.equal(['start-here-install']);
+    });
+
+    it(`indexes a screenshot as its alt text and caption, not its image URL ${TestTypes.UNIT}`, () => {
+      const withFigure = `${page}\n\n![The wiki graph](/img/docs/wiki-graph-light.png "Pages as nodes")\n`;
+      const body = parseDocsSitePage('start-here/install.md', withFigure)
+        .map((p) => p.body)
+        .join('\n');
+      expect(body).to.contain('Figure: The wiki graph. Pages as nodes');
+      expect(body).not.to.contain('/img/docs/');
+    });
+
+    it(`indexes a single-quoted image title the same way, since Prettier rewrites the quotes ${TestTypes.UNIT}`, () => {
+      const withFigure = `${page}\n\n![The wiki graph](/img/docs/wiki-graph-light.png 'Pages as nodes')\n`;
+      const body = parseDocsSitePage('start-here/install.md', withFigure)
+        .map((p) => p.body)
+        .join('\n');
+      expect(body).to.contain('Figure: The wiki graph. Pages as nodes');
+      expect(body).not.to.contain('/img/docs/');
+    });
+
+    it(`fails loudly when a Docs Page has no frontmatter title ${TestTypes.UNIT}`, () => {
+      expect(() => parseDocsSitePage('x.md', '## Only a heading\n\ntext')).to.throw(
+        /no frontmatter title/,
+      );
     });
   });
 });

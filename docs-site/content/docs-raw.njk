@@ -1,0 +1,9 @@
+---
+pagination:
+  data: collections.docPages
+  size: 1
+  alias: docPage
+permalink: "{{ docPage.url | rawMarkdownPath }}"
+eleventyExcludeFromCollections: true
+---
+{{ docPage.inputPath | rawMarkdown(site.url) | safe }}

@@ -5,10 +5,11 @@ Instructions for agents (and humans) working in this repository.
 ## What this is
 
 `amazing-hashbrown` is a local LLM agent harness: a persona knowledge base and
-autonomous assistant. It's an npm-workspaces monorepo with two apps:
+autonomous assistant. It's an npm-workspaces monorepo with two apps and a docs site:
 
 - `api/` — Express REST API, LangChain agents, knowledge base (see `api/AGENTS.md`)
 - `ui/` — Preact web frontend (see `ui/AGENTS.md`)
+- `docs-site/` — the public documentation site (see `docs-site/AGENTS.md`)
 
 Read the `AGENTS.md` in whichever workspace you're changing before making
 edits there — it has directory-specific conventions this file doesn't repeat.
@@ -65,6 +66,7 @@ cp .env.example .env
 ```sh
 npm run dev:api       # start the API in watch mode
 npm run dev:ui        # start the Vite dev server (proxies /api to the API)
+npm run dev:docs      # start the documentation site (docs-site/) with live reload
 npm run build         # build both workspaces
 npm test              # run api (Mocha) and ui (Jest) test suites
 npm run test:e2e      # full Playwright E2E suite (requires Ollama running locally)
@@ -76,6 +78,16 @@ npm run format        # Prettier --write across the whole repo
 There is no per-workspace lint/format script — ESLint and Prettier are
 configured once at the repo root (`eslint.config.js`, `.prettierrc.json`) and
 apply to both `api/` and `ui/`.
+
+## Documentation
+
+User-facing docs live in `docs-site/` (the public site; read `docs-site/AGENTS.md` before editing). `docs/App-Docs` and the ADRs are internal.
+
+**A change that alters user-visible behaviour updates the matching Docs Page in the same PR.** User-visible means: something a person sees or sets in the UI, `config.yaml` options and defaults, environment variables, providers, skills, the install/run steps, or what leaves the machine. Run the `docs-recommendations` skill on your branch before opening the PR; it lists the pages to update and changes nothing. There is no CI gate for this, so it depends on you.
+
+Documentation screenshots are generated with `npm run docs:screenshots` (see `docs-site/AGENTS.md`). A UI change that alters a captured screen re-runs it and commits the new PNGs; this is manual, nothing in CI regenerates them.
+
+Docs Pages are also indexed into the agent's `search_harness_docs` corpus, so a stale page makes the agent give wrong answers about the app.
 
 ## Git Workflow
 

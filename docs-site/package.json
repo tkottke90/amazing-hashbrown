@@ -5,16 +5,23 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently \"tailwindcss -i ./src/tailwind.css -o ./content/css/site.css --watch\" \"eleventy --serve\"",
-    "build": "tailwindcss -i ./src/tailwind.css -o ./content/css/site.css --minify && eleventy"
+    "build": "tailwindcss -i ./src/tailwind.css -o ./content/css/site.css --minify && eleventy",
+    "test": "mocha",
+    "serve:fixture": "tailwindcss -i ./src/tailwind.css -o ./content/css/site.css && DOCS_RELEASES_FIXTURE=1 eleventy --serve --port=8080"
   },
   "dependencies": {
     "@11ty/eleventy": "3.1.6",
     "@11ty/eleventy-plugin-syntaxhighlight": "5.0.2"
   },
   "devDependencies": {
+    "@fontsource/source-code-pro": "5.3.2",
+    "@fontsource/source-sans-3": "5.3.2",
     "@tailwindcss/cli": "4.3.3",
     "@tailwindcss/typography": "0.5.20",
+    "chai": "5.1.0",
     "concurrently": "10.0.5",
+    "markdown-it": "14.3.3",
+    "mocha": "10.7.0",
     "tailwindcss": "4.3.3"
   }
 }

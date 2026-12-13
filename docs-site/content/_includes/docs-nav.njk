@@ -1,0 +1,17 @@
+<nav aria-label="Docs pages">
+        {% for section in collections.docsBySection %}
+        <div class="mb-6">
+          <h2 class="mb-2 text-xs font-bold uppercase tracking-caps text-fg-muted">{{ section.name }}</h2>
+          <ul>
+            {% for docPage in section.pages %}
+            <li>
+              <a href="{{ docPage.url }}" {% if docPage.url == page.url %}aria-current="page"{% endif %}
+                class="block rounded-md px-2 py-1 text-sm no-underline {% if docPage.url == page.url %}bg-accent-soft-bg font-bold text-accent-soft-fg{% else %}text-fg hover:bg-surface-sunken{% endif %}">
+                {{ docPage.data.title }}
+              </a>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+      </nav>

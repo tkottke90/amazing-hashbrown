@@ -2,59 +2,75 @@ name: Deploy Docs
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['docs-site/**']
+  # Rebuild after a Release finishes so the Downloads page lists it. Triggering on the
+  # tag push or `release: published` would race the Image Tarball upload, which happens
+  # partway through the Release workflow.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions:
+  contents: read
 
 concurrency:
-  group: pages
+  group: deploy-docs
   cancel-in-progress: false
 
 jobs:
   build:
+    name: Build
+    # workflow_run fires for failed Releases too; only a successful one has a new tarball.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
         with:
+          # Last-updated dates come from git history.
+          fetch-depth: 0
+      - uses: tkottke90/ci-actions/actions/setup-npm@v1.1.0
+        with:
+          npm-token: ${{ secrets.NPM_TOKEN }}
+          registry-host: ${{ vars.NPM_DOMAIN }}
           node-version: 24
-          cache: npm
-
-      - name: Setup npmrc
-        run: |
-          touch ~/.npmrc
-          echo "registry=https://${NPM_DOMAIN}/" >> ~/.npmrc
-          echo "save-exact=true" >> ~/.npmrc
-          echo "//${NPM_DOMAIN}/:_authToken=${NPM_TOKEN}" >> ~/.npmrc
-        env:
-          NPM_DOMAIN: ${{ vars.NPM_DOMAIN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Install Dependencies
-        run: npm ci
-
-      - name: Configure GitHub Pages
-        id: pages
-        uses: actions/configure-pages@v5
-
       - name: Build docs site
         run: npm run build --workspace docs-site
         env:
-          ELEVENTY_PATH_PREFIX: ${{ steps.pages.outputs.base_path }}
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+          # Served at https://tdkottke.com/amazing-hashbrown/ (see content/_data/site.js).
+          ELEVENTY_PATH_PREFIX: /amazing-hashbrown/
+          # CI=true makes a failed GitHub Releases fetch fail the build instead of
+          # falling back to fixture data.
+          CI: 'true'
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
         with:
+          name: docs-site
           path: docs-site/_site
+          if-no-files-found: error
 
   deploy:
+    name: Deploy site
     needs: build
     runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: docs-site
+          path: site
+      # Mirrors the site into amazing-hashbrown/ in the Space: files removed from the
+      # build are deleted there too, and nothing outside amazing-hashbrown/ is touched.
+      # HTML is sent with no-cache so a deploy shows up immediately.
+      - uses: tkottke90/ci-actions/actions/s3-upload@v1.1.0
+        with:
+          provider: do-spaces
+          source: site
+          destination: personal_website/amazing-hashbrown
+          mode: sync
+          html-cache-control: no-cache
+          bucket: ${{ vars.DO_SPACES_BUCKET }}
+          region: ${{ vars.DO_SPACES_REGION }}
+          public-url: ${{ vars.DO_SPACES_PUBLIC_URL }}
+          access-key-id: ${{ secrets.DO_SPACES_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.DO_SPACES_SECRET_ACCESS_KEY }}
