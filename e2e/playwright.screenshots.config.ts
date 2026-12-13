@@ -44,7 +44,9 @@ export default defineConfig({
       // Deliberately not `npm run dev:api`: that script hard-codes CONFIG_DIR='../config', which
       // overrides the variable below and points the API at your real data. capture.spec.ts also
       // refuses to run against a non-empty instance, in case isolation ever breaks again.
-      command: `rm -rf "${scratchConfigDir}" ${DEMO_WORKSPACE_DIRS.map((dir) => `"${dir}"`).join(' ')} && mkdir -p "${scratchConfigDir}" && npm run build:libs && npm run dev --workspace api`,
+      // The config.yaml is required: without a `database` section the API falls back to ./app.db
+      // in its working directory (api/app.db), which survives between runs and holds old demo data.
+      command: `rm -rf "${scratchConfigDir}" ${DEMO_WORKSPACE_DIRS.map((dir) => `"${dir}"`).join(' ')} && mkdir -p "${scratchConfigDir}" && printf 'database:\\n  path: app.db\\n' > "${scratchConfigDir}/config.yaml" && npm run build:libs && npm run dev --workspace api`,
       url: 'http://localhost:3000/api/v1/health',
       cwd: repoRoot,
       reuseExistingServer: false,
