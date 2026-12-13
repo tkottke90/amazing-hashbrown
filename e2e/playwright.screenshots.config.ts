@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SCRATCH_CONFIG_DIR } from './screenshots/paths.js';
 
 // Generates the screenshots used by the documentation site (docs-site/content/img/docs).
 // Run with `npm run docs:screenshots` from the repo root. It is NOT part of `npm run test:e2e*` or CI.
@@ -10,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 // reuses a running server, so it can't read or write your real threads, wiki or settings. Stop
 // `npm run dev:api` / `dev:ui` first; Playwright will refuse to start if the ports are taken.
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const scratchConfigDir = path.join(os.tmpdir(), 'hashbrown-docs-screenshots');
+const scratchConfigDir = SCRATCH_CONFIG_DIR;
 // `temporary` workspaces are created under <tmpdir>/projects, outside the throwaway config dir.
 // These are the directory names screenshots/seed.ts uses; clear them so a re-run doesn't collide.
 const DEMO_WORKSPACE_DIRS = ['homelab-ops', 'garden-sensors', 'media-server'].map((name) =>

@@ -1,7 +1,8 @@
 import { test } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { SCRATCH_CONFIG_DIR } from './paths.js';
 import { SHOTS } from './shots.js';
 
 // Not a test of the app: this is the generator for the docs-site screenshots. See
@@ -17,6 +18,14 @@ mkdirSync(OUT, { recursive: true });
 // Safety net: seeding writes through the real API, so refuse to run unless this is a fresh,
 // throwaway instance. A fresh install has no workspaces; yours probably does.
 test.beforeAll(async ({ request }) => {
+  // The API creates app.db in its CONFIG_DIR on boot. If it is not in the throwaway dir, the API
+  // is running against some other config (probably your real one), whatever it answers below.
+  if (!existsSync(path.join(SCRATCH_CONFIG_DIR, 'app.db'))) {
+    throw new Error(
+      `The API did not create app.db in the throwaway config dir ${SCRATCH_CONFIG_DIR}, so it is ` +
+        'using a different CONFIG_DIR. Refusing to run.',
+    );
+  }
   const res = await request.get('/api/v1/workspaces');
   const body = await res.text();
   if (!res.ok()) {
