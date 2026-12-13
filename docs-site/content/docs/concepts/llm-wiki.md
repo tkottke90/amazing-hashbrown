@@ -17,6 +17,12 @@ The agent can create more domains, and workspaces can be bound to one so that wo
 
 ![The Wiki page graph view: pages as dots, linked by lines, colored by wiki domain](/img/docs/wiki-graph-light.png 'The graph view on the Wiki page. Each dot is a page, each line a link between pages, and the colors mark wiki domains.')
 
+## Reading the graph
+
+Each dot in the graph is a page. A line joins two pages when one of them links to the other with a `[[wikilink]]`, and a dot grows with the number of links it has. Color marks the wiki domain the page belongs to. Switch to the **Document** view to read a page itself.
+
+![The Router page in the Document view, with a Related Pages list linking to VLANs, DNS and NAS](/img/docs/wiki-page-light.png 'The Router page in the Document view. Its Related Pages list holds three links, which are the three lines leaving the Router dot in the graph above.')
+
 ## How the agent uses it
 
 During a turn the agent can search the wiki, read a page, and read the wiki's index. Search uses an embedding model when one is configured and falls back to keyword matching when it is not, so wiki search keeps working, with lower-quality ranking, if your embedding model is unavailable.
