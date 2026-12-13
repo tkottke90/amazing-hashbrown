@@ -157,6 +157,7 @@ vite.config.ts.timestamp-*
 # Playwright E2E artifacts
 e2e/playwright-report/
 e2e/test-results/
+e2e/test-results-screenshots/
 
 # Evaluation run artifacts (YAML results, HTML reports, review manifests)
 eval-results/

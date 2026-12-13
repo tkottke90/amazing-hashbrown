@@ -29,6 +29,7 @@ test.beforeAll(async ({ request }) => {
 
 for (const shot of SHOTS) {
   test(`screenshot: ${shot.id}`, async ({ page, request }) => {
+    if (shot.viewport) await page.setViewportSize(shot.viewport);
     const route = await shot.setup({ page, request });
     await page.goto(route);
 

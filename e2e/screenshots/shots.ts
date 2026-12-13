@@ -18,6 +18,8 @@ export interface Shot {
   caption: string;
   /** Mock or seed what this screen needs; returns the route to open. */
   setup: (ctx: { page: Page; request: APIRequestContext }) => Promise<string>;
+  /** Override the default 1280x800 viewport for screens that need more room. */
+  viewport?: { width: number; height: number };
   /** Resolve once the screen has finished loading, by waiting on something specific. */
   ready: (page: Page) => Promise<void>;
 }
@@ -67,14 +69,15 @@ export const SHOTS: Shot[] = [
       return '/wiki';
     },
     ready: async (page) => {
-      await expect(page.locator('canvas, svg').first()).toBeVisible();
-      // d3-force needs a moment to settle before the layout is stable enough to capture.
+      // d3-force needs a moment to settle, then zoom to fit so the graph fills the canvas.
       await page.waitForTimeout(2500);
+      await page.getByRole('button', { name: 'Recenter graph' }).click();
+      await page.waitForTimeout(1000);
     },
   },
   {
     id: 'workspaces-list',
-    alt: 'The workspaces page listing a workspace named Homelab Ops',
+    alt: 'The workspaces page listing three workspaces with their task counts',
     caption:
       'The Workspaces page. Each workspace is a folder the agent works in, with its own tasks.',
     setup: async ({ request }) => {
@@ -102,6 +105,7 @@ export const SHOTS: Shot[] = [
   },
   {
     id: 'dashboard',
+    viewport: { width: 1280, height: 1100 },
     alt: 'The dashboard: a grid of widgets including a summary, a big number and two charts',
     caption: 'The Dashboard is a grid of widgets. The agent can create and update them for you.',
     setup: async ({ request }) => {

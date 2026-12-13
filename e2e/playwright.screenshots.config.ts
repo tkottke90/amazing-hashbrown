@@ -11,6 +11,11 @@ import { fileURLToPath } from 'node:url';
 // `npm run dev:api` / `dev:ui` first; Playwright will refuse to start if the ports are taken.
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const scratchConfigDir = path.join(os.tmpdir(), 'hashbrown-docs-screenshots');
+// `temporary` workspaces are created under <tmpdir>/projects, outside the throwaway config dir.
+// These are the directory names screenshots/seed.ts uses; clear them so a re-run doesn't collide.
+const DEMO_WORKSPACE_DIRS = ['homelab-ops', 'garden-sensors', 'media-server'].map((name) =>
+  path.join(os.tmpdir(), 'projects', name),
+);
 
 export default defineConfig({
   testDir: './screenshots',
@@ -26,6 +31,9 @@ export default defineConfig({
     baseURL: 'http://localhost:5173',
     ...devices['Desktop Chrome'],
     viewport: { width: 1280, height: 800 },
+    // Fixed so the images (timestamps in chat, dates in lists) are identical on every machine.
+    timezoneId: 'UTC',
+    locale: 'en-US',
     deviceScaleFactor: 1,
     launchOptions: { executablePath: process.env['PLAYWRIGHT_CHROMIUM_PATH'] },
   },
@@ -35,7 +43,7 @@ export default defineConfig({
       // Deliberately not `npm run dev:api`: that script hard-codes CONFIG_DIR='../config', which
       // overrides the variable below and points the API at your real data. capture.spec.ts also
       // refuses to run against a non-empty instance, in case isolation ever breaks again.
-      command: `rm -rf "${scratchConfigDir}" && mkdir -p "${scratchConfigDir}" && npm run build:libs && npm run dev --workspace api`,
+      command: `rm -rf "${scratchConfigDir}" ${DEMO_WORKSPACE_DIRS.map((dir) => `"${dir}"`).join(' ')} && mkdir -p "${scratchConfigDir}" && npm run build:libs && npm run dev --workspace api`,
       url: 'http://localhost:3000/api/v1/health',
       cwd: repoRoot,
       reuseExistingServer: false,

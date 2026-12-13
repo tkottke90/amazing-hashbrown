@@ -18,31 +18,39 @@ export function seedWorkspaceWithTasks(request: APIRequestContext): Promise<stri
   return seededWorkspaceId;
 }
 
+// Names double as the directory names under <tmpdir>/projects, which the screenshot config clears
+// before each run (see DEMO_WORKSPACE_DIRS there): keep the two lists in step.
+async function createWorkspace(request: APIRequestContext, name: string, directoryName: string) {
+  return post(request, '/api/v1/workspaces', { name, locationRoot: 'temporary', directoryName });
+}
+
+async function createTasks(request: APIRequestContext, workspaceId: string, titles: string[]) {
+  const tasks = [];
+  for (const title of titles) {
+    tasks.push(await post(request, '/api/v1/tasks', { title, workspaceId, assignedTo: 'agent' }));
+  }
+  return tasks;
+}
+
 async function createWorkspaceWithTasks(request: APIRequestContext): Promise<string> {
-  const ws = await post(request, '/api/v1/workspaces', {
-    name: 'Homelab Ops',
-    locationRoot: 'temporary',
-    // `temporary` workspaces live in the OS temp dir, outside the throwaway config dir, so a fixed
-    // directory name would collide with the previous run.
-    directoryName: `homelab-ops-${Date.now()}`,
-  });
-  const titles = [
+  const ws = await createWorkspace(request, 'Homelab Ops', 'homelab-ops');
+  const tasks = await createTasks(request, ws.id, [
     'Review UPS battery runtime',
     'Rotate the NAS backup drives',
     'Write up the new VLAN layout',
     'Check certificate expiry dates',
-  ];
-  const tasks = [];
-  for (const title of titles) {
-    tasks.push(
-      await post(request, '/api/v1/tasks', { title, workspaceId: ws.id, assignedTo: 'agent' }),
-    );
-  }
+  ]);
   // One task in flight, so the board shows more than a single lane.
   const patch = await request.patch(`/api/v1/tasks/${tasks[0].id}`, {
     data: { status: 'running' },
   });
   if (!patch.ok()) throw new Error(`PATCH task failed: ${patch.status()}`);
+
+  // Two more workspaces so the list page is not a single row.
+  const garden = await createWorkspace(request, 'Garden Sensors', 'garden-sensors');
+  await createTasks(request, garden.id, ['Calibrate the soil probes', 'Add a rain gauge reading']);
+  const media = await createWorkspace(request, 'Media Server', 'media-server');
+  await createTasks(request, media.id, ['Move the photo library to the new volume']);
   return ws.id as string;
 }
 
