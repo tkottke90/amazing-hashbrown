@@ -7,7 +7,7 @@ import {
   mockThreadWithMessages,
 } from './fixtures/chat.js';
 import { mockSkillsList } from './fixtures/skills.js';
-import { mockWikiGraph } from './fixtures/wiki.js';
+import { mockWikiDocument, mockWikiGraph, ROUTER_PAGE_ROUTE } from './fixtures/wiki.js';
 import { seedDashboard, seedWorkspaceWithTasks } from './seed.js';
 
 export interface Shot {
@@ -73,6 +73,20 @@ export const SHOTS: Shot[] = [
       await page.waitForTimeout(2500);
       await page.getByRole('button', { name: 'Recenter graph' }).click();
       await page.waitForTimeout(1000);
+    },
+  },
+  {
+    id: 'wiki-page',
+    alt: 'A wiki page in the Document view: the Router page, with links to the VLANs, DNS and NAS pages',
+    caption:
+      'The same wiki as a document. The Router page links to three other pages, which are the three lines leaving its dot in the graph.',
+    setup: async ({ page }) => {
+      await mockWikiDocument(page);
+      return ROUTER_PAGE_ROUTE;
+    },
+    ready: async (page) => {
+      await expect(page.getByRole('link', { name: 'VLANs' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'NAS' })).toBeVisible();
     },
   },
   {
