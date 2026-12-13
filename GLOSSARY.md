@@ -825,40 +825,48 @@ _Avoid_: Counter (reserved for the cumulative, never-decreasing metrics)
 
 # User-Facing Evaluations
 
-How an app user measures a model, and a skill, against the harness: choosing what to evaluate, repeating checks, and reading a plain-language outcome. Developer evals measure code against a fixed model; user evaluations measure a model against the fixed system.
+How an app user measures a model, and a skill, against the harness: choosing what to evaluate, repeating checks, and reading a plain-language outcome. Developer evals measure code against a fixed model; user evaluations measure a model against the fixed system. "Evaluation" is the root word of the vocabulary.
 
 ## Language
 
+**Evaluation**:
+A named set of one or more Evaluation Scenarios that a user runs against an Evaluation Candidate. Either a Built-In Evaluation or a Custom Evaluation.
+_Avoid_: Suite, test suite, eval set
+
+**Built-In Evaluation**:
+An Evaluation shipped with the app and read-only to the user. Built-in skills ship with Built-In Evaluations.
+_Avoid_: System suite, default eval
+
+**Custom Evaluation**:
+An Evaluation a user adds, as opposed to one shipped with the app.
+_Avoid_: Skill Evaluation, user suite
+
+**Evaluation Scenario**:
+One checkable unit of an Evaluation: a prompt (or seeded conversation) plus what a correct response looks like. A skill's authored cases are Evaluation Scenarios, not a separate concept.
+_Avoid_: Scenario (bare), case, test, check
+
 **Evaluation Candidate**:
-The provider, model, and sampling parameters being evaluated — the thing a user changes between evaluations to compare options. Labelled "Model Under Test" in the UI. Never the Judge, even when the same model fills both roles.
+The provider, model, and sampling parameters being evaluated, which a user changes between Evaluation Runs to compare options. Labelled "Model Under Test" in the UI. Never the Judge, even when the same model fills both roles.
 _Avoid_: Model under test (as a glossary term; it is the UI label only), configuration, model
 
-**Scenario**:
-One checkable unit of an evaluation: a prompt (or seeded conversation) plus what a correct response looks like. A skill's authored cases are Scenarios, not a separate concept.
-_Avoid_: Case, test, check
+**Evaluation Run**:
+One persisted execution of one Evaluation against one Evaluation Candidate, with an optional Judge for judge-scored Evaluation Scenarios. Records its Trials, results, start time, duration, and a snapshot of its setup (repeat count, sampling, and for a skill's Evaluation the skill's content hash). Choosing several Evaluations or Candidates together starts several Evaluation Runs.
+_Avoid_: Run (bare — a Task Run is a different thing), Suite Run, eval run
 
-**Suite**:
-A named set of Scenarios. Either a Built-in Suite or a Skill Suite.
-_Avoid_: Test suite, eval set
-
-**Built-in Suite**:
-A Suite shipped with the app and read-only to the user.
-_Avoid_: System suite
-
-**Skill Suite**:
-The Suite of Scenarios belonging to one skill, authored by that skill's author.
-_Avoid_: Skill evals, skill tests
+**Evaluation Report**:
+A view over one or more Evaluation Runs, derived from them and never stored. Pools Evaluation Runs into one Pass Rate only when Evaluation, Evaluation Candidate and skill content hash are all identical; otherwise it compares them.
+_Avoid_: Results page, summary
 
 **Trial**:
-One execution of one Scenario against one Evaluation Candidate. A Scenario is run for several Trials; "repeats" names only the setting for how many.
+One execution of one Evaluation Scenario against one Evaluation Candidate. An Evaluation Run repeats each Evaluation Scenario for several Trials; "repeats" names only the setting for how many.
 _Avoid_: Attempt, result (for a single execution)
 
 **Pass Rate**:
-A Scenario's passed Trials over its total Trials.
+An Evaluation Scenario's passed Trials over its total Trials.
 _Avoid_: Score, success rate
 
 **Capability**:
-A named ability the harness needs from an Evaluation Candidate, such as calling tools correctly. Scenarios roll up into Capabilities.
+A named ability the harness needs from an Evaluation Candidate, such as calling tools correctly. Evaluation Scenarios roll up into Capabilities.
 _Avoid_: Category, skill (collides with skills), feature
 
 **Verdict**:
@@ -866,9 +874,9 @@ The plain-language outcome for one Capability, plus one overall Verdict for the 
 _Avoid_: Score, grade, rating
 
 **Judge**:
-The model that scores judge-scored Scenarios. Always runs pinned at temperature 0, whatever the Evaluation Candidate uses.
+The model that scores judge-scored Evaluation Scenarios. Always runs pinned at temperature 0, whatever the Evaluation Candidate uses. Optional per Evaluation Run: without one, judge-scored Evaluation Scenarios go unscored.
 _Avoid_: Judge model, evaluator
 
 **Self-judging**:
-The Judge being the same model as an Evaluation Candidate, which biases the scores. Surfaced as a non-blocking warning, never a block.
+The Judge being the same model as the Evaluation Candidate, which biases the scores. Surfaced as a non-blocking warning, never a block.
 _Avoid_: Bias (the reason it matters, not the term)
