@@ -30,6 +30,10 @@ jobs:
 
       - name: Run Build
         run: npm run build
+        env:
+          # Build check only: don't hit the GitHub Releases API (rate limits would fail unrelated PRs).
+          # deploy-docs.yml builds the real site with live release data.
+          DOCS_RELEASES_FIXTURE: '1'
 
       - name: Run Tests
         run: npm test
