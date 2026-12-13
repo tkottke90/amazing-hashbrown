@@ -860,6 +860,12 @@ Where an Evaluation Run is in its life: queued, running, complete, stopped (the 
 A view over one or more Evaluation Runs, derived from them and never stored. Pools Evaluation Runs into one Pass Rate only when Evaluation, Evaluation Candidate and skill content hash are all identical; otherwise it compares them.
 _Avoid_: Results page, summary
 
+**Catalog Version**:
+A whole number identifying the state of the Built-In Evaluations, their Evaluation Scenarios and Capability groupings. Stamped on every Evaluation Run. Reports pool only Runs with the same Catalog Version; a Report from an older one stays readable and is marked as such.
+
+**Leaderboard**:
+The list of Evaluation Candidates a user has checked, one row per Candidate, each showing its latest complete Evaluation Report. A Candidate with only partial Reports appears as Incomplete.
+
 **Trial**:
 One execution of one Evaluation Scenario against one Evaluation Candidate, ending as a pass, a fail, or errored. A Trial is errored when the model never got a fair attempt (timeout, dropped connection, rate limit, rejected parameter); it is retried once, and if still errored it counts as neither pass nor fail. An Evaluation Run repeats each Evaluation Scenario for several Trials; "repeats" names only the setting for how many.
 _Avoid_: Attempt, result (for a single execution)
