@@ -853,6 +853,9 @@ The provider, model id, and sampling parameters being evaluated, which a user ch
 One persisted execution of one Evaluation against one Evaluation Candidate, with an optional Judge for judge-scored Evaluation Scenarios. Records its Trials, results, start time, duration, and a snapshot of its setup (repeat count, sampling, and for a skill's Evaluation the skill's content hash). Choosing several Evaluations or Candidates together starts several Evaluation Runs.
 _Avoid_: Run (bare — a Task Run is a different thing), Suite Run, eval run
 
+**Run Status**:
+Where an Evaluation Run is in its life: queued, running, complete, stopped (the user ended it, or it ended itself after repeated provider failures), or interrupted (the app restarted mid-Run). Stopped and interrupted Runs keep their finished Trials and are never resumed; running again starts a new Evaluation Run.
+
 **Evaluation Report**:
 A view over one or more Evaluation Runs, derived from them and never stored. Pools Evaluation Runs into one Pass Rate only when Evaluation, Evaluation Candidate and skill content hash are all identical; otherwise it compares them.
 _Avoid_: Results page, summary
