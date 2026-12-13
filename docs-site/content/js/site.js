@@ -37,3 +37,23 @@ document.addEventListener('click', async (event) => {
     }
   }
 });
+
+// Theme toggle. The initial theme is applied by the inline <head> script; this only flips and persists it.
+const themeButton = document.querySelector('[data-theme-toggle]');
+
+function syncThemeButton() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  themeButton?.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+}
+
+syncThemeButton();
+themeButton?.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try {
+    localStorage.setItem('theme', next);
+  } catch {
+    // Storage blocked: the toggle still works for this page view.
+  }
+  syncThemeButton();
+});

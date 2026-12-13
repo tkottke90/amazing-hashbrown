@@ -149,6 +149,48 @@ export const DocsSite: TestSuite = {
         await expect(docsNav).toBeVisible();
       },
     },
+    {
+      tag: [TAGS.Smoke],
+      action:
+        'Open a Docs Page with the operating system set to dark mode, then use the theme toggle',
+      expectedOutcome:
+        'The page starts dark, the toggle switches it to light, and the choice survives a reload',
+      test: async ({ page }) => {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.goto(DOC_PAGE);
+        const html = page.locator('html');
+        try {
+          await expect(html).toHaveAttribute('data-theme', 'dark');
+
+          await page.getByRole('button', { name: 'Switch to light theme' }).click();
+          await expect(html).toHaveAttribute('data-theme', 'light');
+
+          await page.reload();
+          await expect(html).toHaveAttribute('data-theme', 'light');
+          await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible();
+        } finally {
+          // The stored choice would otherwise leak into later steps that share this browser context.
+          await page.evaluate(() => localStorage.removeItem('theme'));
+        }
+      },
+    },
+    {
+      tag: [TAGS.Smoke],
+      action: 'Load a Docs Page and record every network request it makes',
+      expectedOutcome:
+        'Every request goes to the site itself: fonts, styles and scripts are self-hosted, nothing is fetched from a third party',
+      test: async ({ page }) => {
+        const requested: string[] = [];
+        page.on('request', (request) => requested.push(request.url()));
+        await page.goto(DOC_PAGE, { waitUntil: 'networkidle' });
+
+        const origin = new URL(page.url()).origin;
+        const foreign = requested.filter(
+          (url) => !url.startsWith(origin) && !url.startsWith('data:'),
+        );
+        expect(foreign).toEqual([]);
+      },
+    },
   ],
 };
 

@@ -40,6 +40,15 @@ updated: 2026-12-01 # optional; overrides the git commit date
 - **No template syntax** (`{{`, `{%`) in a Docs Page. The raw Markdown export throws on it.
 - Don't repeat the page title as an `# H1`; the layout renders it. Start with prose, then `##` sections. Each `##` section should make sense on its own.
 
+## Theme
+
+Styling comes from the owner's personal TDK_Design theme, `src/tdk-design.css`, imported by `src/tailwind.css` (which holds only site-specific rules: prose colour mapping, Prism tokens). Change tokens in the theme file; don't override them elsewhere.
+
+- The theme **clears Tailwind's default palette, type scale, radii and shadows**. Classes like `bg-blue-600`, `text-foreground`, `text-4xl` or `shadow-lg` compile to nothing without any error. Use the theme's vocabulary: `bg-bg`, `text-fg`, `text-fg-muted`, `bg-surface-card`, `border-border`, `text-link`, the `apple-*` / `steel-blue-*` / `chestnut-rose-*` ramps, `tdk-*` component classes, and the `nav:` breakpoint (not `md:`). After editing a template, grep the built `content/css/site.css` for each new utility.
+- The theme restyles bare `a`, `code` and headings. Links used as buttons or nav need `no-underline` (the `tdk-btn` / `tdk-header-link` classes already do).
+- Fonts are self-hosted from `@fontsource` (copied to `_site/fonts` by `.eleventy.js`; referenced from `src/fonts.css`). Adding a weight means adding the `@font-face` rule and the passthrough entry. Don't link a CDN: the E2E suite fails on any cross-origin request.
+- Dark mode follows the OS, with a header toggle that stores `theme` in `localStorage`. `src/theme.js` is the single source for the decision; the inline head script is generated from it, so keep `resolveTheme` self-contained.
+
 ## Docs Pages are also agent input
 
 At build time `api/src/scripts/build-harness-docs-index.ts` indexes every Docs Page into the **Harness Docs** corpus behind the agent's `search_harness_docs` tool, one wiki page per `##` section, capped at about 3,000 characters. So: keep sections short, make each one self-contained (no "as above"), and put the term being defined in the heading.

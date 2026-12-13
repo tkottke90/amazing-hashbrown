@@ -48,7 +48,15 @@ Under the header: an aside (Docs Sections → Docs Pages, current page highlight
 - previous/next links at the bottom;
 - Prism highlighting (build-time, existing plugin).
 
-Narrow screens: the aside collapses into a disclosure menu. **Out of scope:** search, "on this page" outline, dark mode.
+Narrow screens: the aside collapses into a disclosure menu. **Out of scope:** search, "on this page" outline.
+
+## Theme
+
+The site uses the owner's personal TDK_Design Tailwind v4 theme, checked in verbatim as `docs-site/src/tdk-design.css` (tokens are edited there, never overridden in site CSS). It deliberately clears Tailwind's default colour, text-size, radius and shadow scales, so only the theme's semantic utilities (`bg-bg`, `text-fg`, `bg-surface-card`, `text-link`, `tdk-*` component classes, the `nav:` breakpoint) exist.
+
+- **Dark mode:** follows the operating system, with a header toggle. The choice is stored in `localStorage` only. A small inline `<head>` script applies the theme before first paint, built from the same `resolveTheme` function the unit tests cover.
+- **Fonts:** Source Sans 3 and Source Code Pro are self-hosted (`@fontsource`, latin subset) so the site makes no third-party requests. An E2E step asserts this.
+- **Prose:** typography-plugin colours are mapped onto theme tokens so dark mode applies to page content. Fenced code blocks stay dark in both themes.
 
 ## Release data
 
@@ -116,4 +124,4 @@ This is LLM-facing, so per the EDD rules an eval scenario is written **first** i
 
 ## Out of scope
 
-Site search, "on this page" outline, dark mode, migrating `docs/App-Docs`, the agent-feedback feature (issue #488), versioned docs per Release.
+Site search, "on this page" outline, migrating `docs/App-Docs`, the agent-feedback feature (issue #488), versioned docs per Release.

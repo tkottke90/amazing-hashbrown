@@ -1,8 +1,15 @@
 import { HtmlBasePlugin } from '@11ty/eleventy';
 import syntaxHighlight from '@11ty/eleventy-plugin-syntaxhighlight';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { openInChatGptUrl, openInClaudeUrl } from './src/open-in-ai.js';
 import { toRawMarkdown } from './src/raw-markdown.js';
+import { themeInitScript } from './src/theme.js';
+
+const require = createRequire(import.meta.url);
+// Workspace deps are hoisted to the repo root, so resolve the package directory instead of assuming a path.
+const fontFiles = (pkg) => join(dirname(require.resolve(`${pkg}/package.json`)), 'files');
 
 // Docs Sections appear in this order; any other section sorts after, alphabetically.
 const SECTION_ORDER = ['Start here', 'Concepts', 'Guides', 'Reference'];
@@ -20,6 +27,29 @@ export default function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy('content/js');
   eleventyConfig.addPassthroughCopy('content/img');
   eleventyConfig.addPassthroughCopy('content/CNAME');
+  // Self-hosted fonts: only the files src/fonts.css references.
+  const fonts = {
+    '@fontsource/source-sans-3': [
+      'source-sans-3-latin-400-normal',
+      'source-sans-3-latin-400-italic',
+      'source-sans-3-latin-600-normal',
+      'source-sans-3-latin-700-normal',
+      'source-sans-3-latin-900-normal',
+    ],
+    '@fontsource/source-code-pro': [
+      'source-code-pro-latin-400-normal',
+      'source-code-pro-latin-600-normal',
+    ],
+  };
+  for (const [pkg, files] of Object.entries(fonts)) {
+    for (const file of files) {
+      eleventyConfig.addPassthroughCopy({
+        [join(fontFiles(pkg), `${file}.woff2`)]: `fonts/${file}.woff2`,
+      });
+    }
+  }
+
+  eleventyConfig.addShortcode('themeInit', themeInitScript);
 
   // /docs/concepts/llm-wiki/ -> /docs/concepts/llm-wiki.md
   eleventyConfig.addFilter('rawMarkdownPath', (url) => `${url.replace(/\/$/, '')}.md`);

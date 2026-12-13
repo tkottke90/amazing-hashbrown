@@ -4,45 +4,45 @@ layout: home.njk
 ---
 <main>
   <section class="mx-auto max-w-6xl px-6 py-16 text-center">
-    <h1 class="font-heading text-4xl font-bold tracking-tight text-foreground sm:text-5xl">{{ site.tagline }}</h1>
-    <p class="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
+    <h1 class="text-3xl nav:text-display">{{ site.tagline }}</h1>
+    <p class="mx-auto mt-6 max-w-2xl text-lg text-fg-muted">
       A locally hosted LLM agent harness with a knowledge base the agent reads, learns from and writes back to. It runs on your machine against the model you choose.
     </p>
     <div class="mt-8 flex justify-center gap-4">
-      <a href="{{ '/downloads/' }}" class="rounded-md bg-primary px-5 py-2.5 font-semibold text-primary-foreground hover:bg-blue-700">Download</a>
-      <a href="{{ collections.docPages[0].url }}" class="rounded-md border border-border px-5 py-2.5 font-semibold text-foreground hover:bg-accent">Read the docs</a>
+      <a href="{{ '/downloads/' }}" class="tdk-btn tdk-btn-lg">Download</a>
+      <a href="{{ collections.docPages[0].url }}" class="tdk-btn tdk-btn-outlined tdk-btn-lg">Read the docs</a>
     </div>
-    <img src="{{ '/img/screenshot.png' }}" alt="The amazing-hashbrown chat interface" class="mx-auto mt-12 w-full max-w-4xl rounded-lg border border-border shadow-lg" />
+    <img src="{{ '/img/screenshot.png' }}" alt="The amazing-hashbrown chat interface" class="mx-auto mt-12 w-full max-w-4xl rounded-xl border border-border shadow-overlay" />
   </section>
 
   <section class="mx-auto max-w-6xl px-6 pb-16" aria-labelledby="why">
-    <h2 id="why" class="mb-8 text-center font-heading text-2xl font-semibold">Why this exists</h2>
-    <div class="grid gap-6 md:grid-cols-3">
-      <article class="rounded-lg border border-border p-6">
-        <h3 class="font-heading text-lg font-semibold">Built for local models</h3>
-        <p class="mt-3 text-muted-foreground">
+    <h2 id="why" class="mb-8 text-center text-2xl">Why this exists</h2>
+    <div class="grid gap-6 nav:grid-cols-3">
+      <article class="tdk-card tdk-card-body">
+        <h3 class="text-lg">Built for local models</h3>
+        <p class="mt-3 text-fg-muted">
           Most agent tools behave as if they are talking to a frontier model with a huge context window. A local model does not have one, and those tools fall apart on it. This harness treats context as scarce: knowledge, tools and skills are pulled in when they are needed, not dumped into every prompt.
         </p>
       </article>
-      <article class="rounded-lg border border-border p-6">
-        <h3 class="font-heading text-lg font-semibold">You control your data</h3>
-        <p class="mt-3 text-muted-foreground">
+      <article class="tdk-card tdk-card-body">
+        <h3 class="text-lg">You control your data</h3>
+        <p class="mt-3 text-fg-muted">
           Threads, wiki pages, tasks, dashboards and configuration live in a folder on your disk. There are no accounts and no telemetry. Your prompts leave the machine only if you point a provider at a remote endpoint, and the docs tell you exactly where that is.
         </p>
       </article>
-      <article class="rounded-lg border border-border p-6">
-        <h3 class="font-heading text-lg font-semibold">It learns while it works</h3>
-        <p class="mt-3 text-muted-foreground">
+      <article class="tdk-card tdk-card-body">
+        <h3 class="text-lg">It learns while it works</h3>
+        <p class="mt-3 text-fg-muted">
           The agent keeps its memory in an LLM Wiki: plain pages it searches, reads and writes as it works with you. You can read, edit and delete what it remembers, because it is just files.
         </p>
       </article>
     </div>
   </section>
 
-  <section class="border-t border-border bg-accent/40" aria-labelledby="how">
+  <section class="border-t border-border bg-surface-sunken" aria-labelledby="how">
     <div class="mx-auto max-w-4xl px-6 py-16">
-      <h2 id="how" class="mb-6 text-center font-heading text-2xl font-semibold">How it works</h2>
-      <ol class="list-decimal space-y-3 pl-6 text-foreground">
+      <h2 id="how" class="mb-6 text-center text-2xl">How it works</h2>
+      <ol class="list-decimal space-y-3 pl-6">
         <li>You chat in the browser. The app streams the reply back as it is produced.</li>
         <li>A ReAct agent reasons over your message and calls tools as it needs them.</li>
         <li>Wiki tools let it search and read its knowledge base during the turn, instead of carrying it all in the prompt.</li>
@@ -50,8 +50,8 @@ layout: home.njk
         <li>Every model call and tool call is recorded to a local database you can inspect.</li>
       </ol>
       <div class="mt-8 flex justify-center gap-4">
-        <a href="{{ '/downloads/' }}" class="rounded-md bg-primary px-5 py-2.5 font-semibold text-primary-foreground hover:bg-blue-700">Download</a>
-        <a href="{{ collections.docPages[0].url }}" class="rounded-md border border-border px-5 py-2.5 font-semibold hover:bg-background">Read the docs</a>
+        <a href="{{ '/downloads/' }}" class="tdk-btn tdk-btn-lg">Download</a>
+        <a href="{{ collections.docPages[0].url }}" class="tdk-btn tdk-btn-outlined tdk-btn-lg">Read the docs</a>
       </div>
     </div>
   </section>

@@ -60,6 +60,7 @@ export default tseslint.config(
         fetch: 'readonly',
         URL: 'readonly',
         setTimeout: 'readonly',
+        localStorage: 'readonly',
       },
     },
   },
