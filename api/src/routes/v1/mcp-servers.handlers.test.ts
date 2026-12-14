@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, beforeEach, afterEach } from 'mocha';
 import { expect } from 'chai';
+import yaml from 'yaml';
 import { ToolsManager } from '@tkottke90/tools-manager';
 import type { McpStdioConfig } from '@tkottke90/tools-manager';
 import {
@@ -12,6 +13,7 @@ import {
   deleteMcpServerHandler,
   testNewMcpServerHandler,
   testExistingMcpServerHandler,
+  setMcpToolDefaultsHandler,
 } from './mcp-servers.handlers.js';
 
 const MASK = '****';
@@ -49,6 +51,24 @@ describe('routes/v1/mcp-servers.handlers', () => {
       if (result.ok) {
         const config = result.data[0]!.config as McpStdioConfig;
         expect(config.env?.['API_KEY']).to.equal(MASK);
+      }
+    });
+
+    it('reports toolDefault.enabled as true when no default is configured [unit]', async () => {
+      await manager.addMcpServer('srv', { command: 'node', args: [] });
+      const result = listMcpServersHandler(manager, {});
+      expect(result.ok).to.equal(true);
+      if (result.ok) expect(result.data[0]!.toolDefault).to.deep.equal({ enabled: true });
+    });
+
+    it("reports a server's configured toolDefault, keyed by its slug [unit]", async () => {
+      await manager.addMcpServer('Home Notes', { command: 'node', args: [] });
+      await manager.addMcpServer('other', { command: 'node', args: [] });
+      const result = listMcpServersHandler(manager, { 'home-notes': { enabled: false } });
+      expect(result.ok).to.equal(true);
+      if (result.ok) {
+        const byName = Object.fromEntries(result.data.map((s) => [s.name, s.toolDefault.enabled]));
+        expect(byName).to.deep.equal({ 'Home Notes': false, other: true });
       }
     });
 
@@ -244,6 +264,152 @@ describe('routes/v1/mcp-servers.handlers', () => {
       });
       expect(result.ok).to.equal(false);
       if (!result.ok) expect(result.status).to.equal(502);
+    });
+  });
+
+  describe('setMcpToolDefaultsHandler()', () => {
+    let configDir: string;
+
+    beforeEach(async () => {
+      configDir = mkdtempSync(join(tmpdir(), 'mcp-tool-defaults-config-'));
+      await manager.addMcpServer('srv', { command: 'node', args: [] });
+    });
+
+    afterEach(() => {
+      rmSync(configDir, { recursive: true, force: true });
+    });
+
+    function writeConfig(config: Record<string, unknown>): void {
+      writeFileSync(join(configDir, 'config.yaml'), yaml.stringify(config), 'utf8');
+    }
+
+    function readConfig(): Record<string, unknown> {
+      return yaml.parse(readFileSync(join(configDir, 'config.yaml'), 'utf8')) as Record<
+        string,
+        unknown
+      >;
+    }
+
+    it('returns 404 for a server that is not configured [unit]', () => {
+      const result = setMcpToolDefaultsHandler(manager, 'ghost', { enabled: false }, configDir);
+      expect(result.ok).to.equal(false);
+      if (!result.ok) expect(result.status).to.equal(404);
+    });
+
+    it('returns 400 when enabled is missing or not a boolean, and writes nothing [unit]', () => {
+      for (const body of [{}, { enabled: 'no' }, null]) {
+        const result = setMcpToolDefaultsHandler(manager, 'srv', body, configDir);
+        expect(result.ok).to.equal(false);
+        if (!result.ok) expect(result.status).to.equal(400);
+      }
+      expect(() => readFileSync(join(configDir, 'config.yaml'), 'utf8')).to.throw();
+    });
+
+    it('the standing switch writes only the server default and leaves tool overrides alone [unit]', () => {
+      writeConfig({ tools: { 'srv:read': { enabled: true, instructions: 'be careful' } } });
+      const result = setMcpToolDefaultsHandler(manager, 'srv', { enabled: false }, configDir);
+      expect(result.ok).to.equal(true);
+      if (result.ok) expect(result.data).to.deep.equal({ enabled: false, resetCount: 0 });
+      expect(readConfig()).to.deep.equal({
+        tools: { 'srv:read': { enabled: true, instructions: 'be careful' } },
+        mcpToolDefaults: { srv: { enabled: false } },
+      });
+    });
+
+    it('the bulk action clears only enabled, keeping every other tool field [unit]', () => {
+      writeConfig({
+        tools: {
+          'srv:read': { enabled: true, cacheable: true, instructions: 'x' },
+          'srv:write': { enabled: false, cacheTtlMs: 1000 },
+        },
+      });
+      const result = setMcpToolDefaultsHandler(
+        manager,
+        'srv',
+        { enabled: false, resetOverrides: true },
+        configDir,
+      );
+      expect(result.ok).to.equal(true);
+      expect(readConfig()['tools']).to.deep.equal({
+        'srv:read': { cacheable: true, instructions: 'x' },
+        'srv:write': { cacheTtlMs: 1000 },
+      });
+    });
+
+    it('the bulk action removes a tool entry that held only enabled [unit]', () => {
+      writeConfig({ tools: { 'srv:read': { enabled: true }, 'srv:write': { enabled: false } } });
+      setMcpToolDefaultsHandler(manager, 'srv', { enabled: true, resetOverrides: true }, configDir);
+      expect(readConfig()['tools']).to.deep.equal({});
+    });
+
+    it('resetCount counts only the cleared enabled values, not untouched entries [unit]', () => {
+      writeConfig({
+        tools: {
+          'srv:a': { enabled: true },
+          'srv:b': { enabled: false },
+          'srv:c': { instructions: 'no enabled here' },
+        },
+      });
+      const result = setMcpToolDefaultsHandler(
+        manager,
+        'srv',
+        { enabled: false, resetOverrides: true },
+        configDir,
+      );
+      expect(result.ok).to.equal(true);
+      if (result.ok) expect(result.data.resetCount).to.equal(2);
+    });
+
+    it("the bulk action leaves other servers' tools and defaults untouched, even a longer slug sharing the prefix [unit]", async () => {
+      await manager.addMcpServer('srv-prod', { command: 'node', args: [] });
+      writeConfig({
+        tools: {
+          'srv:read': { enabled: true },
+          'srv-prod:read': { enabled: true },
+          'other:read': { enabled: false },
+          web_fetch: { enabled: false },
+        },
+        mcpToolDefaults: { 'srv-prod': { enabled: false } },
+      });
+      setMcpToolDefaultsHandler(
+        manager,
+        'srv',
+        { enabled: false, resetOverrides: true },
+        configDir,
+      );
+      expect(readConfig()).to.deep.equal({
+        tools: {
+          'srv-prod:read': { enabled: true },
+          'other:read': { enabled: false },
+          web_fetch: { enabled: false },
+        },
+        mcpToolDefaults: { 'srv-prod': { enabled: false }, srv: { enabled: false } },
+      });
+    });
+
+    it('keeps ${VAR} lookups in the config unresolved when it rewrites tools [unit]', () => {
+      writeConfig({
+        tools: {
+          shell_exec: { env: { GH_TOKEN: '${GH_TOKEN}' } },
+          'srv:read': { enabled: true, instructions: 'x' },
+        },
+      });
+      setMcpToolDefaultsHandler(
+        manager,
+        'srv',
+        { enabled: false, resetOverrides: true },
+        configDir,
+      );
+      const tools = readConfig()['tools'] as Record<string, unknown>;
+      expect(tools['shell_exec']).to.deep.equal({ env: { GH_TOKEN: '${GH_TOKEN}' } });
+    });
+
+    it('calls reload only after the config has been written [orchestration]', () => {
+      let seenOnReload: unknown;
+      setMcpToolDefaultsHandler(manager, 'srv', { enabled: false }, configDir, () => {
+        seenOnReload = readConfig()['mcpToolDefaults'];
+      });
+      expect(seenOnReload).to.deep.equal({ srv: { enabled: false } });
     });
   });
 });
