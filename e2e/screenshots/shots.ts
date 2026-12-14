@@ -6,6 +6,7 @@ import {
   FIRST_CHAT_MESSAGES,
   mockThreadWithMessages,
 } from './fixtures/chat.js';
+import { mockModelProviders } from './fixtures/settings.js';
 import { mockSkillsList } from './fixtures/skills.js';
 import { mockWikiDocument, mockWikiGraph, ROUTER_PAGE_ROUTE } from './fixtures/wiki.js';
 import { seedDashboard, seedWorkspaceWithTasks } from './seed.js';
@@ -142,6 +143,38 @@ export const SHOTS: Shot[] = [
     },
     ready: async (page) => {
       await expect(page.getByText('backup-check').first()).toBeVisible();
+    },
+  },
+  {
+    id: 'settings-model-providers',
+    viewport: { width: 1280, height: 1000 },
+    alt: 'The Model providers settings page with an Ollama and an Anthropic provider, one favorite and the default provider',
+    caption:
+      'Settings → Model providers. Providers, favorites and the default provider are edited here and saved together.',
+    setup: async ({ page }) => {
+      await mockModelProviders(page);
+      return '/settings?section=model-providers';
+    },
+    ready: async (page) => {
+      await expect(page.locator('[data-slot="provider-row"]')).toHaveCount(2);
+      await expect(page.locator('[data-slot="favorite-row"]')).toHaveCount(1);
+    },
+  },
+  {
+    id: 'settings-provider-add',
+    alt: 'The Add provider dialog with the Ollama type selected and a name and base URL filled in',
+    caption: 'The Add provider dialog. Choosing a different type changes which fields it asks for.',
+    setup: async ({ page }) => {
+      await mockModelProviders(page);
+      return '/settings?section=model-providers';
+    },
+    ready: async (page) => {
+      // The page reloads for each theme, so the dialog is opened here, after every load.
+      await page.getByRole('button', { name: 'Add provider' }).first().click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await dialog.getByLabel('Name', { exact: true }).fill('office-ollama');
+      await dialog.getByLabel('Base URL', { exact: true }).fill('http://localhost:11434');
     },
   },
 ];
