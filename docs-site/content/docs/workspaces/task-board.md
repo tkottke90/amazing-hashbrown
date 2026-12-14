@@ -16,11 +16,19 @@ The **Tasks** tab is a board of five lanes. A card moves between lanes as the ag
 - **Needs attention**: answer, unblock or retry.
 - **Done**: finished or cancelled. Most recent first.
 
-A card shows its status (Pending, Scheduled, Ready, Running, Waiting on you, Blocked, Done, Failed or Cancelled), and a badge when the agent is assigned.
+A card shows its status (Pending, Scheduled, Ready, Running, Waiting on you, Blocked, Done, Failed or Cancelled), and a badge showing who it is assigned to: an agent icon, or **You**.
 
 ## Add a task
 
 Use **New task**, or ask the agent in the [workspace chat](/docs/workspaces/workspace-chat/). On a phone, the board is a list with a quick-add form: a title ("What needs doing?") and who it is **Assigned to**.
+
+## Tasks assigned to you
+
+The agent can leave you a to-do for a step only a person can do, such as upgrading a server after a review finds pending updates. It appears as a card in **Backlog** with the **You** badge. A task assigned to you is never run by the agent, and the agent cannot close it. It stays open until you move it to **Done**.
+
+If a task assigned to you with the same title is still open, the agent does not create another one. A daily review that finds the same pending update again leaves your existing card alone, so you do not collect duplicates. Once you close it, the next review can create a new one.
+
+Moving a task assigned to you into the Queue asks whether to hand it to the agent. See [Move a card](#move-a-card).
 
 ## Move a card
 

@@ -19,7 +19,7 @@ Click a card on the [task board](/docs/workspaces/task-board/) to open the **Tas
 - **Move to**: moves the task to another lane. See [The task board](/docs/workspaces/task-board/).
 - **Status**: the task's current state.
 - **Depends on**: make this task wait for another. **Require success** means the other task must finish successfully, and **OK if paused** lets this task proceed while that one is paused.
-- **Assigned to**: **Unassigned**, **User** or **Agent**. The agent only picks up tasks assigned to it.
+- **Assigned to**: **Unassigned**, **User** or **Agent**. The agent only picks up tasks assigned to it; a task assigned to **User** is never run by the agent, and only you can close it.
 - **Due date**
 - **Model**: the model the task runs on. **System default** follows your [model settings](/docs/settings/model-settings/).
 - **Workspace**: the workspace the task belongs to.
