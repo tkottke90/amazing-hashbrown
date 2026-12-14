@@ -1121,7 +1121,7 @@ const svgWidgetSuite: TestSuite = {
   id: 104,
   name: 'Dashboard SVG widget',
   description:
-    'Verifies an SVG widget can be added from its raw SVG source, renders inside the SVG Sandbox, persists across a reload, rejects non-SVG content, and keeps an embedded <style> from leaking into the page',
+    'Verifies an SVG widget can be added from its raw SVG source, renders inside the SVG Sandbox, persists across a reload, rejects non-SVG content, keeps an embedded <style> from leaking into the page, and renders links and an inline audio player (ADR-0082)',
   purpose:
     'Catch regressions in issue #426 — the SVG widget must persist and render like Markdown, reject non-SVG bodies at write time, and stay CSS-isolated from the rest of the dashboard',
   tags: ['@user-workflow'],
@@ -1142,6 +1142,19 @@ const svgWidgetSuite: TestSuite = {
       tags: ['@user-workflow'],
       action: 'Add an SVG widget whose <style> would hide every div on the page',
       expectedOutcome: 'The dashboard stays visible: the rule applies only inside the SVG',
+      test: () => {},
+    },
+    {
+      tags: ['@user-workflow'],
+      action: 'Add an SVG widget containing a link and an <audio> player',
+      expectedOutcome:
+        'The link opens in a new tab safely and the player is visible with controls, paused, with nothing fetched until the user presses play',
+      test: () => {},
+    },
+    {
+      tags: ['@user-workflow'],
+      action: 'Add an SVG widget whose <audio> tries to autoplay with an inline handler',
+      expectedOutcome: 'The player renders but never autoplays and carries no event handlers',
       test: () => {},
     },
   ],
@@ -1246,6 +1259,90 @@ test.describe(
         await expect(card.getByTestId('svg-sandbox').locator('svg rect')).toHaveCount(1);
         const box = await card.boundingBox();
         expect(box?.height ?? 0).toBeGreaterThan(0);
+
+        widgetId = await findWidgetId(page, title);
+      } finally {
+        if (widgetId) await deleteWidgetIfExists(page.request, widgetId);
+      }
+    });
+
+    test('a link and an <audio> player render, and nothing is fetched until play', async ({
+      page,
+    }, testInfo) => {
+      const title = `E2E svg media ${testInfo.testId}`;
+      const audioUrl = 'http://audio.e2e.invalid/daily-briefing.mp3';
+      let widgetId: string | null = null;
+
+      // The host never resolves; the point is that the browser must not even
+      // try to reach it just because the widget rendered (preload="none").
+      const audioRequests: string[] = [];
+      await page.route(audioUrl, (route) => {
+        audioRequests.push(route.request().url());
+        return route.abort();
+      });
+
+      try {
+        await page.goto('/');
+        await pauseBeforeAction(page, testInfo);
+
+        await addSvgWidget(
+          page,
+          title,
+          '<svg viewBox="0 0 400 120">' +
+            '<a href="https://example.com/briefing"><text x="20" y="30" fill="#ffffff">Open the briefing</text></a>' +
+            `<audio src="${audioUrl}" x="20" y="50" width="360" height="40"></audio>` +
+            '</svg>',
+        );
+
+        const card = page.getByTestId('widget-card').filter({ hasText: title });
+        await expect(card).toBeVisible();
+        const sandbox = card.getByTestId('svg-sandbox');
+
+        const link = sandbox.locator('svg a');
+        await expect(link).toHaveAttribute('href', 'https://example.com/briefing');
+        await expect(link).toHaveAttribute('target', '_blank');
+        await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+
+        const audio = sandbox.locator('svg foreignObject audio');
+        await expect(audio).toHaveCount(1);
+        await expect(audio).toBeVisible();
+        await expect(audio).toHaveAttribute('controls', '');
+        await expect(audio).toHaveAttribute('preload', 'none');
+        await expect(audio).toHaveJSProperty('paused', true);
+
+        // Rendering alone must not have contacted the audio host.
+        expect(audioRequests).toEqual([]);
+
+        widgetId = await findWidgetId(page, title);
+      } finally {
+        if (widgetId) await deleteWidgetIfExists(page.request, widgetId);
+      }
+    });
+
+    test('an <audio> that asks to autoplay is neutralised', async ({ page }, testInfo) => {
+      const title = `E2E svg autoplay ${testInfo.testId}`;
+      let widgetId: string | null = null;
+
+      try {
+        await page.goto('/');
+        await pauseBeforeAction(page, testInfo);
+
+        await addSvgWidget(
+          page,
+          title,
+          '<svg viewBox="0 0 400 120">' +
+            '<audio src="http://audio.e2e.invalid/a.mp3" autoplay muted preload="auto" onplay="window.__pwned = true" width="360" height="40"></audio>' +
+            '</svg>',
+        );
+
+        const card = page.getByTestId('widget-card').filter({ hasText: title });
+        await expect(card).toBeVisible();
+        const audio = card.getByTestId('svg-sandbox').locator('svg foreignObject audio');
+        await expect(audio).toHaveCount(1);
+        await expect(audio).not.toHaveAttribute('autoplay', /.*/);
+        await expect(audio).not.toHaveAttribute('onplay', /.*/);
+        await expect(audio).toHaveAttribute('preload', 'none');
+        await expect(audio).toHaveJSProperty('paused', true);
 
         widgetId = await findWidgetId(page, title);
       } finally {

@@ -191,7 +191,9 @@ describe('markdownSanitizeSchema audio', () => {
     );
   });
 
-  it('does not add audio to the SVG widget schema [unit]', () => {
+  // The SVG widget schema does allow `audio` (ADR-0082), but only inside an
+  // `svg` — a top-level one has no ancestor and strips.
+  it('does not allow a top-level <audio> in the SVG widget schema [unit]', () => {
     expect(
       render('<audio src="https://tts.example/a.mp3" controls></audio>', svgSanitizeSchema),
     ).not.toContain('<audio');
@@ -268,5 +270,113 @@ describe('svgSanitizeSchema', () => {
   it('keeps <style> only inside an svg [unit]', () => {
     expect(renderSvg('<svg><style>.a{fill:red}</style></svg>')).toContain('<style');
     expect(renderSvg('<style>body{display:none}</style>')).not.toContain('<style');
+  });
+});
+
+// Links and inline audio inside an SVG Widget's SVG Source (ADR-0082). Same
+// untrusted-input rules as Markdown audio (ADR-0081): absolute http(s) only,
+// nothing that can start playback or fetch on its own. `foreignObject` stays
+// banned — the renderer, not the author, wraps `audio` in one.
+describe('svgSanitizeSchema links and audio', () => {
+  const renderSvg = (source: string) => render(source, svgSanitizeSchema).toLowerCase();
+
+  it.each([
+    ['https', 'https://example.com/a'],
+    ['http', 'http://10.0.0.7:21059/a'],
+    ['mailto', 'mailto:me@example.com'],
+  ])('keeps an <a> with a %s href inside an svg [unit]', (_label, href) => {
+    const out = renderSvg(`<svg><a href="${href}"><text x="1" y="2">go</text></a></svg>`);
+    expect(out).toContain('<a');
+    expect(out).toContain(`href="${href}"`);
+    expect(out).toContain('go');
+  });
+
+  it.each([
+    ['javascript:', 'javascript:alert(1)'],
+    ['data:', 'data:text/html,hi'],
+    ['relative', '/path'],
+    ['protocol-relative', '//evil.example/x'],
+  ])('strips a %s href on <a> [unit]', (_label, href) => {
+    const out = renderSvg(`<svg><a href="${href}"><text>go</text></a></svg>`);
+    expect(out).not.toContain('href=');
+    expect(out).not.toContain('alert(1)');
+  });
+
+  it('strips target, rel, download and on* from <a> so the renderer owns them [unit]', () => {
+    const out = renderSvg(
+      '<svg><a href="https://example.com" target="_self" rel="opener" download onclick="alert(1)"><text>x</text></a></svg>',
+    );
+    expect(out).not.toContain('target=');
+    expect(out).not.toContain('rel=');
+    expect(out).not.toContain('download');
+    expect(out).not.toContain('onclick');
+  });
+
+  it('strips an <a> outside an svg [unit]', () => {
+    expect(renderSvg('<a href="https://example.com">x</a>')).not.toContain('<a');
+  });
+
+  it.each([
+    ['https', 'https://tts.example/a.mp3'],
+    ['http', 'http://10.0.0.7:21059/a.mp3'],
+  ])('keeps an <audio> with a %s src and layout attributes inside an svg [unit]', (_l, src) => {
+    const out = renderSvg(
+      `<svg><audio src="${src}" x="20" y="370" width="400" height="36" loop title="Briefing"></audio></svg>`,
+    );
+    expect(out).toContain('<audio');
+    expect(out).toContain(`src="${src}"`);
+    expect(out).toContain('width="400"');
+    expect(out).toContain('height="36"');
+    expect(out).toContain('title="briefing"');
+  });
+
+  it.each([
+    ['javascript:', 'javascript:alert(1)'],
+    ['data:', 'data:audio/mp3;base64,AAAA'],
+    ['blob:', 'blob:https://x.example/uuid'],
+    ['relative', '/a.mp3'],
+    ['protocol-relative', '//tts.example/a.mp3'],
+  ])('strips a %s src on <audio> [unit]', (_label, src) => {
+    const out = renderSvg(`<svg><audio src="${src}" width="10" height="10"></audio></svg>`);
+    expect(out).not.toContain('src=');
+    expect(out).not.toContain('alert(1)');
+  });
+
+  it('strips autoplay, muted, preload, controls, poster and on* from <audio> [unit]', () => {
+    const out = renderSvg(
+      '<svg><audio src="https://tts.example/a.mp3" autoplay muted preload="auto" controls poster="https://evil.example/p.png" onplay="alert(1)"></audio></svg>',
+    );
+    for (const banned of ['autoplay', 'muted', 'preload', 'controls', 'poster', 'onplay']) {
+      expect(out).not.toContain(banned);
+    }
+    expect(out).not.toContain('evil.example');
+  });
+
+  it('strips an <audio> outside an svg [unit]', () => {
+    expect(renderSvg('<audio src="https://tts.example/a.mp3"></audio>')).not.toContain('<audio');
+  });
+
+  it('strips <source> and <video> — only audio is supported for now [unit]', () => {
+    const out = renderSvg(
+      '<svg><audio><source src="https://tts.example/a.mp3"></audio><video src="https://tts.example/v.mp4"></video></svg>',
+    );
+    expect(out).not.toContain('<source');
+    expect(out).not.toContain('<video');
+  });
+
+  it('still strips an author-written <foreignObject> [unit]', () => {
+    expect(
+      renderSvg(
+        '<svg><foreignObject><audio src="https://tts.example/a.mp3"></audio></foreignObject></svg>',
+      ),
+    ).not.toContain('foreignobject');
+  });
+
+  it('leaves markdownSanitizeSchema <a> and <audio> behaviour unchanged [unit]', () => {
+    const md = render(
+      '<a href="https://example.com">x</a>\n\n<audio src="https://tts.example/a.mp3" controls></audio>',
+    );
+    expect(md).toContain('<a href="https://example.com">');
+    expect(md).toContain('<audio');
   });
 });

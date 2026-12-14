@@ -262,16 +262,39 @@ export const markdownSanitizeSchema: Schema = {
 
 /**
  * The sanitize schema for an SVG Widget's SVG Source (GLOSSARY.md "SVG
- * Widget"): the SVG subset only — none of Markdown's own tags (`p`, `a`,
- * `img`, `input`, `span`, ...) — with the same ancestor, `id`-clobber and
- * URL rules as `markdownSanitizeSchema` (ADR-0071/0072). A disallowed tag is
- * unwrapped, not dropped, so its text survives into the tree; callers decide
- * validity from the resulting shape (see `parseSvgSource`), not from this
- * schema alone.
+ * Widget"): the shared SVG subset, plus `a` and `audio` (ADR-0082) — none of
+ * Markdown's own tags (`p`, `img`, `input`, `span`, ...). Same ancestor,
+ * `id`-clobber and URL rules as `markdownSanitizeSchema` (ADR-0071/0072). A
+ * disallowed tag is unwrapped, not dropped, so its text survives into the
+ * tree; callers decide validity from the resulting shape (see
+ * `parseSvgSource`), not from this schema alone.
+ *
+ * `a` and `audio` are added here, not to the shared `SVG_*` constants, so
+ * Markdown's own HTML `a`/`audio` rules (ADR-0081) are untouched. Both need an
+ * `svg` ancestor. Their URLs use tag-scoped regexes, not `protocols`, which
+ * lets scheme-less URLs through (ADR-0081). `target`/`rel` are never allowed:
+ * the renderer forces them on `a`, and wraps `audio` in a `foreignObject` it
+ * generates itself — `foreignObject` stays banned in authored source. No
+ * `autoplay`/`muted`/`preload`/`controls`/`poster`/`on*`, and no `video` or
+ * `source` yet.
  */
 export const svgSanitizeSchema: Schema = {
-  tagNames: SVG_TAG_NAMES,
-  attributes: SVG_ATTRIBUTES,
-  ancestors: SVG_ANCESTORS,
+  tagNames: [...SVG_TAG_NAMES, 'a', 'audio'],
+  attributes: {
+    ...SVG_ATTRIBUTES,
+    a: [['href', /^(https?:\/\/|mailto:)/i], 'title', 'className', 'id'],
+    audio: [
+      ['src', /^https?:\/\//i],
+      'x',
+      'y',
+      'width',
+      'height',
+      'loop',
+      'title',
+      'className',
+      'id',
+    ],
+  },
+  ancestors: { ...SVG_ANCESTORS, a: ['svg'], audio: ['svg'] },
   clobber: SVG_CLOBBER,
 };
