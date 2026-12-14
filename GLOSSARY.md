@@ -65,7 +65,7 @@ A Widget type with no content of its own — pure grid-occupying whitespace a us
 _Avoid_: Whitespace widget, blank widget, filler
 
 **SVG Widget**:
-A Widget type whose whole purpose is one hand-authored drawing (diagram, icon, badge, gauge, logo) rather than prose. Its Widget Body is its SVG Source; it has no payload scalars. Rendered through the same SVG Sandbox and the SVG subset of the Markdown Sanitize Schema as inline Markdown SVG, so the two surfaces share one sanitize policy.
+A Widget type whose whole purpose is one hand-authored drawing (diagram, icon, badge, gauge, logo) rather than prose. Its Widget Body is its SVG Source; it has no payload scalars. Rendered through the same SVG Sandbox and the SVG subset of the Markdown Sanitize Schema as inline Markdown SVG, so the two surfaces share one sanitize policy. Unlike inline Markdown SVG, its SVG Source may also contain `<a>` links and `<audio>` players (ADR-0082): absolute `http(s)` URLs only (`mailto:` too, for links), and the renderer — not the author — forces link `target`/`rel` and generates the `foreignObject` an `<audio>` needs.
 _Avoid_: Custom widget, image widget, drawing widget
 
 **SVG Source**:
