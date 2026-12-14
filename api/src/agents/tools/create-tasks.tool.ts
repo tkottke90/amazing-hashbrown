@@ -65,7 +65,8 @@ const TriggerSchema = z
       'to give the task a recurring (cron_repeat) or future-dated (cron_once) schedule instead. ' +
       'Only describe this task as scheduled or recurring in your reply when this field was ' +
       "actually set and the tool's response confirms a schedule — otherwise it is a plain, " +
-      'immediate task.',
+      "immediate task. Never set on a task with assignee 'user': \"I'll do it myself\" or " +
+      "\"don't run it\" with no time named is assignee 'user', not a schedule.",
   );
 
 const CreateTasksSchema = z.object({
@@ -87,6 +88,16 @@ const CreateTasksSchema = z.object({
     .array(
       z.object({
         title: z.string().describe(`Short task title (max ${TASK_TITLE_MAX_LENGTH} characters).`),
+        assignee: z
+          .enum(['agent', 'user'])
+          .optional()
+          .describe(
+            "'agent' (default) queues the task for you to run. 'user' leaves a to-do on the " +
+              "human's board for a step only a person can do — use it whenever the user says " +
+              "they'll do it themselves (e.g. physically upgrading a server). You never run or " +
+              'close a user task; it takes no trigger, no dependsOnIndexes and no asCohort. An ' +
+              'open user task with the same title is reused (reused: true), not duplicated.',
+          ),
         description: z.string().optional().describe('What this task should accomplish.'),
         outcome: z.string().optional().describe('What "done" looks like for this task.'),
         plan: z
@@ -104,17 +115,6 @@ const CreateTasksSchema = z.object({
               'successfully — use this instead of assuming tasks silently wait for each other.',
           ),
         trigger: TriggerSchema,
-        assignee: z
-          .enum(['agent', 'user'])
-          .optional()
-          .describe(
-            "Who does this task. 'agent' (default) queues it for you to run autonomously. 'user' " +
-              "leaves a to-do on the human's board for a step only a person can do (e.g. " +
-              'physically upgrading a server): you never run it and cannot close it — only the ' +
-              'user can. A user task cannot have a trigger or dependsOnIndexes, and cannot be ' +
-              'combined with asCohort. If an open user task with the same title already exists ' +
-              'it is reused and the response says so (reused: true) — no duplicate is made.',
-          ),
       }),
     )
     .describe('The batch of tasks to create, in the order they should run.'),
