@@ -90,6 +90,144 @@ describe('SvgWidget', () => {
     expect(shadow?.querySelector('rect')?.getAttribute('onclick')).toBeNull();
   });
 
+  // Links and inline audio in SVG Source (ADR-0082). The author writes `<a>`
+  // and `<audio>`; the renderer owns `target`/`rel` and the `foreignObject`
+  // an `<audio>` needs to render, so those can't be forged from the source.
+  describe('links and audio', () => {
+    const AUDIO_URL = 'http://10.0.0.7:21059/reporting/daily-briefing.mp3';
+
+    function shadowOf(container: HTMLElement): ShadowRoot {
+      const root = container.querySelector('markdown-svg-sandbox')?.shadowRoot;
+      if (!root) throw new Error('no sandbox shadow root');
+      return root;
+    }
+
+    // jsdom's selector engine doesn't match the camel-cased `foreignObject`
+    // type selector against an SVG-namespaced element, so a plain
+    // `querySelector('foreignObject')` is always null — which would also make
+    // the "never renders" assertion below pass vacuously. Match localName.
+    function foreignObjects(root: ShadowRoot): Element[] {
+      return Array.from(root.querySelectorAll('*')).filter(
+        (el) => el.localName === 'foreignObject',
+      );
+    }
+
+    function audioSvg(attrs: string): string {
+      return `<svg viewBox="0 0 400 100"><audio ${attrs}></audio></svg>`;
+    }
+
+    it('renders <audio> as a native player inside a generated foreignObject [unit]', () => {
+      const { container } = renderWidget(
+        widget({
+          content: audioSvg(`src="${AUDIO_URL}" x="20" y="30" width="400" height="36"`),
+        }),
+      );
+      const [fo] = foreignObjects(shadowOf(container));
+      expect(fo).not.toBeNull();
+      expect(fo?.getAttribute('x')).toBe('20');
+      expect(fo?.getAttribute('y')).toBe('30');
+      expect(fo?.getAttribute('width')).toBe('400');
+      expect(fo?.getAttribute('height')).toBe('36');
+      const audio = fo?.querySelector('audio');
+      expect(audio).toHaveAttribute('src', AUDIO_URL);
+      expect(audio).toHaveAttribute('controls');
+      expect(audio).toHaveAttribute('preload', 'none');
+    });
+
+    it('renders the player as a real HTML element, not an SVG-namespaced one [unit]', () => {
+      const { container } = renderWidget(widget({ content: audioSvg(`src="${AUDIO_URL}"`) }));
+      const audio = shadowOf(container).querySelector('audio');
+      expect(audio?.namespaceURI).toBe('http://www.w3.org/1999/xhtml');
+    });
+
+    it('gives the player a default size when width and height are omitted [unit]', () => {
+      const { container } = renderWidget(widget({ content: audioSvg(`src="${AUDIO_URL}"`) }));
+      const [fo] = foreignObjects(shadowOf(container));
+      expect(fo?.getAttribute('width')).toBe('320');
+      expect(fo?.getAttribute('height')).toBe('40');
+    });
+
+    it.each([
+      ['zero', '0'],
+      ['negative', '-5'],
+      ['non-numeric', 'wide'],
+    ])('falls back to the default size for a %s width/height [unit]', (_label, value) => {
+      const { container } = renderWidget(
+        widget({ content: audioSvg(`src="${AUDIO_URL}" width="${value}" height="${value}"`) }),
+      );
+      const [fo] = foreignObjects(shadowOf(container));
+      expect(fo?.getAttribute('width')).toBe('320');
+      expect(fo?.getAttribute('height')).toBe('40');
+    });
+
+    it('drops autoplay, muted, poster and event handlers from the source [unit]', () => {
+      const { container } = renderWidget(
+        widget({
+          content: audioSvg(
+            `src="${AUDIO_URL}" autoplay muted preload="auto" poster="https://evil.example/p.png" onplay="alert(1)"`,
+          ),
+        }),
+      );
+      const audio = shadowOf(container).querySelector('audio');
+      expect(audio).not.toBeNull();
+      for (const attr of ['autoplay', 'muted', 'poster', 'onplay']) {
+        expect(audio).not.toHaveAttribute(attr);
+      }
+      expect(audio).toHaveAttribute('preload', 'none');
+    });
+
+    it('renders no player when the src is not an absolute http(s) URL [unit]', () => {
+      const { container } = renderWidget(widget({ content: audioSvg('src="/local.mp3"') }));
+      expect(shadowOf(container).querySelector('audio')).toBeNull();
+    });
+
+    it('discards an author-written foreignObject: its size and HTML never reach the DOM [unit]', () => {
+      const { container } = renderWidget(
+        widget({
+          content: `<svg><foreignObject x="5" y="5" width="999" height="999"><div id="injected">html</div><audio src="${AUDIO_URL}"></audio></foreignObject></svg>`,
+        }),
+      );
+      const root = shadowOf(container);
+      expect(root.querySelector('#injected')).toBeNull();
+      // The only foreignObject is the renderer's own wrapper for the audio:
+      // default size and origin, not the author's 999x999 at (5,5).
+      const [fo, ...extra] = foreignObjects(root);
+      expect(extra).toHaveLength(0);
+      expect(fo?.getAttribute('width')).toBe('320');
+      expect(fo?.getAttribute('x')).toBe('0');
+    });
+
+    it('renders <a> that opens in a new tab with noopener noreferrer, whatever the source says [unit]', () => {
+      const { container } = renderWidget(
+        widget({
+          content:
+            '<svg><a href="https://example.com/x" target="_self" rel="opener"><text x="1" y="2">Open</text></a></svg>',
+        }),
+      );
+      const link = shadowOf(container).querySelector('a');
+      expect(link).toHaveAttribute('href', 'https://example.com/x');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+
+    it('keeps the text wrapped by an <a> [unit]', () => {
+      const { container } = renderWidget(
+        widget({
+          content:
+            '<svg><a href="https://example.com"><text x="1" y="2">Listen now</text></a></svg>',
+        }),
+      );
+      expect(shadowOf(container).querySelector('a text')?.textContent).toBe('Listen now');
+    });
+
+    it('drops an <a> href that is not http(s) or mailto [unit]', () => {
+      const { container } = renderWidget(
+        widget({ content: '<svg><a href="javascript:alert(1)"><text>x</text></a></svg>' }),
+      );
+      expect(shadowOf(container).querySelector('a')).not.toHaveAttribute('href');
+    });
+  });
+
   it('delete asks for confirmation, then deletes and calls onChanged [unit]', async () => {
     mockDelete.mockResolvedValue(undefined);
     const onChanged = jest.fn();

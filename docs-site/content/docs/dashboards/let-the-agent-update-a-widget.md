@@ -20,7 +20,7 @@ Paste it into a [chat](/docs/chats/send-a-message/) and say what to put there, f
 
 The agent uses the `update_dashboard_widget_content` tool. It changes only the content:
 
-- Markdown and SVG: the content.
+- Markdown and SVG: the content. An SVG can include [links and audio](/docs/dashboards/widget-types/).
 - Big Number: the value and unit.
 - Line Graph and Pie Graph: the CSV data and the colours.
 

@@ -14,6 +14,26 @@ Free text. **Content (Markdown)** is rendered as Markdown. Use it for notes, che
 
 One hand-drawn image: a diagram, icon, badge or gauge. **Content (SVG)** must be exactly one root `svg` element. Anything else shows an inline "Invalid SVG" state in the card and is rejected when written through the API. The SVG is sanitized and shown in a sandbox.
 
+## SVG links and audio
+
+An SVG widget can hold clickable links and an audio player. Wrap text or shapes in `a` to make a link, and add an `audio` element to put a player in the card:
+
+```html
+<svg viewBox="0 0 400 120">
+  <a href="https://example.com/briefing">
+    <text x="20" y="30" fill="#ffffff">Open the briefing</text>
+  </a>
+  <audio src="https://example.com/briefing.mp3" x="20" y="50" width="360" height="40"></audio>
+</svg>
+```
+
+- **Links:** `href` must start with `http://`, `https://` or `mailto:`. A link opens in a new tab. Any other `href` is dropped and the text stays as plain text.
+- **Audio:** `src` must be a full `http://` or `https://` address. A relative path such as `/briefing.mp3` is dropped, and no player is shown. The player shows its controls, never starts on its own, and loads nothing until you press play. Browsers can refuse to play plain `http` audio when the dashboard is opened over `https`.
+- **Size:** `x`, `y`, `width` and `height` place the player inside the drawing. If you leave out `width` or `height`, the player is 320 by 40. The player scales with the drawing, so leave room for it in the `viewBox`.
+- **Not supported:** `video`, `source` and `autoplay`. Link to the file instead.
+
+The agent can write these elements too, when it [updates an SVG widget](/docs/dashboards/let-the-agent-update-a-widget/). Your browser contacts a link's address when you click it and an audio address when you press play; see [Your data stays yours](/docs/concepts/your-data/).
+
 ## Big Number
 
 One value with an optional unit. **Value** is a number; leave it blank to show N/A. **Unit** is free text, such as `GB` or `%`.

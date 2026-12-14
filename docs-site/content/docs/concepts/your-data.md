@@ -39,6 +39,7 @@ Your prompts, the parts of your wiki the agent reads, and tool results are sent 
 
 - With a provider on your own hardware, such as Ollama on the same machine, nothing leaves it.
 - With a remote provider (OpenAI, Anthropic, Azure OpenAI, or any OpenAI-compatible service), your prompts and the content in them go to that service and are handled under its terms.
+- Links and audio in an SVG widget point at addresses the widget's author chose, which can be an agent. Your browser contacts a link's address when you click it, and an audio address when you press play. Showing the widget requests neither.
 - Tools you enable can reach out too. A web fetch tool fetches URLs. An MCP server runs whatever that server does. A tracker integration talks to the tracker. Each one is something you turned on.
 
 The app cannot see what a remote provider does with your data. If that matters, use a provider you host.

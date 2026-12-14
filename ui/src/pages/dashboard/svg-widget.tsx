@@ -6,6 +6,7 @@ import { parseSvgSource } from '@/lib/parse-svg-source';
 import { Button } from '@/components/ui/button';
 import { showToast } from '@/lib/toast';
 import { deleteWidget } from '@/services/dashboard-api';
+import { SvgAudio, SvgLink } from './svg-widget-media';
 import { WidgetCard, type DragHandleProps } from './widget-card';
 import { WidgetHeader } from './widget-header';
 import { WidgetContent } from './widget-content';
@@ -29,6 +30,16 @@ interface SvgWidgetProps {
   onResize?: (w: number, h: number) => void;
 }
 
+// `a` and `audio` are the two elements the renderer re-implements rather than
+// emitting as-is (ADR-0082): links get forced `target`/`rel`, audio gets the
+// `foreignObject` wrapper and the shared audio hardening.
+const SVG_SOURCE_OPTIONS = {
+  Fragment,
+  jsx,
+  jsxs,
+  components: { a: SvgLink, audio: SvgAudio },
+} as Parameters<typeof toJsxRuntime>[1];
+
 // Renders the SVG Source inside the SVG Sandbox, scaled to fit the card.
 // `parseSvgSource` has already sanitized the tree (svgSanitizeSchema), so it
 // is safe to render as-is. Anything that isn't exactly one root <svg> gets
@@ -43,11 +54,7 @@ function SvgSource({ source }: { source: string }) {
       </p>
     );
   }
-  return (
-    <SvgSandbox fit="card">
-      {toJsxRuntime(parsed.svg, { Fragment, jsx, jsxs } as Parameters<typeof toJsxRuntime>[1])}
-    </SvgSandbox>
-  );
+  return <SvgSandbox fit="card">{toJsxRuntime(parsed.svg, SVG_SOURCE_OPTIONS)}</SvgSandbox>;
 }
 
 // Edit/delete controls live here, not in widget-card.tsx — per the design

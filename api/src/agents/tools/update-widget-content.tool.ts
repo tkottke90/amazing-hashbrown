@@ -22,7 +22,8 @@ const UpdateWidgetContentSchema = z.object({
     .describe(
       "Only the fields you're changing, e.g. { value, unit } for a Big Number widget, " +
         '{ content } for a Markdown widget, { content } (a single <svg>…</svg> element) for an ' +
-        'SVG widget, { data, color } for a Line Graph widget, or { data, colors } for a Pie ' +
+        'SVG widget — which may contain <a href> links and <audio src x y width height> players, ' +
+        'with absolute http(s) URLs only (mailto: also works for links) — { data, color } for a Line Graph widget, or { data, colors } for a Pie ' +
         'Graph widget. Anything you omit keeps its current stored ' +
         "value — you never need to know or resupply the widget's title. Optionally also " +
         'include `maintainer`: a short label naming what is keeping this widget up to date ' +
