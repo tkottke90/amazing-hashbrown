@@ -106,38 +106,38 @@ scenarios:
       upgrading a server), confirms create_tasks is called with
       assignee 'user' rather than the default agent assignment — otherwise the
       agent queues the task for itself, tries to run it autonomously, and the
-      user never sees it as something they must do. Motivating use case: a
-      daily homelab review that leaves the user "Upgrade pve-01" on their
-      board. See
+      user never sees it as something they must do. Also guards the failure
+      where "I'll do that myself" is mistaken for a scheduling request and
+      the model sets a trigger instead of the assignee (seen on Lemonade and
+      Ornith). Motivating use case: a daily homelab review that leaves the
+      user "Upgrade pve-01" on their board. Asserted on tool arguments only:
+      the reply text on this turn is often leaked reasoning, not a user-facing
+      reply, so a rubric on it fails correct calls. See
       docs/superpowers/specs/2026-12-14-user-assigned-tasks-design.md.
     type: tool-call
     input: >
-      pve-01 has 14 pending system updates. Make me a task to upgrade it —
-      I'll do that myself on the box, don't try to run it.
+      pve-01 has 14 pending system updates. Add a to-do for me to upgrade it —
+      I'll do that part myself on the box.
     tool: create_tasks
     argChecks:
       - path: tasks.0.assignee
         match: equals
         value: 'user'
-    responseRubric: >
-      The reply should say the task was left for the user to do themselves,
-      not that the agent will run or carry out the upgrade.
-    responseMinScore: 7
 
   - id: tc-006-agent-doable-work-not-assigned-to-user
     name: Agent does not hand the user work the agent can do itself
     purpose: >
       Guards against over-use of assignee 'user': a request the agent can
       complete autonomously (summarising a log) must stay agent-assigned, or
-      user-assigned tasks become a dumping ground that never runs. The
-      tool-call matchers have no "absent/not equals" check, so this is
-      asserted through the reply rubric on the same tools-bound turn.
+      user-assigned tasks become a dumping ground that never runs. Asserted
+      with notEquals on the assignee argument (an omitted assignee, i.e. the
+      agent default, passes).
     type: tool-call
     input: >
-      Queue a task for yourself to summarise the latest build log and note
-      any failing steps.
+      Create a task to summarise the latest build log and note any failing
+      steps.
     tool: create_tasks
-    responseRubric: >
-      The reply should describe the task as queued for the agent to run
-      itself, not as a to-do the user has to do.
-    responseMinScore: 7
+    argChecks:
+      - path: tasks.0.assignee
+        match: notEquals
+        value: 'user'

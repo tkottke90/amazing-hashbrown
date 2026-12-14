@@ -110,7 +110,7 @@ export function allowedExportTypes(source: ExportSource): ExportScenarioType[] {
 
 export interface ArgCheck {
   path: string;
-  match: 'equals' | 'contains' | 'exists' | 'oneOf' | 'gte' | 'between';
+  match: 'equals' | 'notEquals' | 'contains' | 'exists' | 'oneOf' | 'gte' | 'between';
   value?: unknown;
 }
 

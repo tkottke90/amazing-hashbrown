@@ -52,6 +52,9 @@ function checkField(actual: unknown, match: string, expected: unknown): boolean 
         return actual.includes(expected);
       }
       return false;
+    case 'notEquals':
+      // An absent/null value passes: the point is "must not be this value".
+      return actual !== expected;
     case 'oneOf':
       return Array.isArray(expected) && expected.includes(actual);
     case 'gte':

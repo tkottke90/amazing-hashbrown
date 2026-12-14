@@ -85,6 +85,22 @@ describe('runStructured', () => {
     });
   });
 
+  describe('notEquals', () => {
+    it('fails when the field equals the forbidden value', () => {
+      const result = runStructured(
+        makeScenario([{ path: 'kind', match: 'notEquals', value: 'log' }]),
+        { kind: 'log' },
+      );
+      assert.equal(result.fieldResults[0].passed, false);
+    });
+
+    it('passes when the field differs, or is absent', () => {
+      const scenario = makeScenario([{ path: 'kind', match: 'notEquals', value: 'log' }]);
+      assert.equal(runStructured(scenario, { kind: 'entity' }).fieldResults[0].passed, true);
+      assert.equal(runStructured(scenario, {}).fieldResults[0].passed, true);
+    });
+  });
+
   describe('oneOf', () => {
     it('passes when the field value is a member of the allowed set', () => {
       const result = runStructured(

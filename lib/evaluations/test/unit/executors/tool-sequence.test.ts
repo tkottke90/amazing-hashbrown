@@ -146,6 +146,22 @@ describe('runToolSequence', () => {
       assert.equal(result.fieldResults[0].passed, true);
     });
 
+    it('notEquals: fails on the forbidden value, passes on a different or absent one', () => {
+      const scenario = makeScenario('t', [{ path: 'kind', match: 'notEquals', value: 'a' }]);
+      assert.equal(
+        runToolSequence(scenario, [{ name: 't', args: { kind: 'a' } }]).fieldResults[0].passed,
+        false,
+      );
+      assert.equal(
+        runToolSequence(scenario, [{ name: 't', args: { kind: 'b' } }]).fieldResults[0].passed,
+        true,
+      );
+      assert.equal(
+        runToolSequence(scenario, [{ name: 't', args: {} }]).fieldResults[0].passed,
+        true,
+      );
+    });
+
     it('oneOf: passes when the arg value is a member of the allowed set', () => {
       const result = runToolSequence(
         makeScenario('t', [{ path: 'kind', match: 'oneOf', value: ['a', 'b'] }]),
