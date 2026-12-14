@@ -128,14 +128,14 @@ scenarios:
     name: Agent does not hand the user work the agent can do itself
     purpose: >
       Guards against over-use of assignee 'user': a request the agent can
-      complete autonomously (summarising a log) must stay agent-assigned, or
+      complete autonomously (writing a file) must stay agent-assigned, or
       user-assigned tasks become a dumping ground that never runs. Asserted
       with notEquals on the assignee argument (an omitted assignee, i.e. the
       agent default, passes).
     type: tool-call
     input: >
-      Create a task to summarise the latest build log and note any failing
-      steps.
+      Create a task to write the numbers 1 to 10, one per line, into a file
+      called numbers.txt in the workspace.
     tool: create_tasks
     argChecks:
       - path: tasks.0.assignee
