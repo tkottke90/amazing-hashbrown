@@ -204,7 +204,7 @@ export const TOOL_CATALOG: CatalogEntry[] = [
     toolId: 'create_tasks',
     name: 'Create Tasks',
     description:
-      'Create a batch of queued tasks for the agent to run autonomously, one after another.',
+      'Create a batch of queued tasks for the agent to run autonomously, one after another, or to-dos assigned to the user.',
     category: 'built-in',
     alwaysOn: false,
   },

@@ -14,6 +14,7 @@ import { TrackerRegistry } from '../../services/tracker-registry.js';
 import type { TrackerAdapter } from '../../services/tracker-adapter.js';
 import type { CronRegistry } from '../../services/cron-registry.js';
 import { makeCreateTasksTool } from './create-tasks.tool.js';
+import { makeCompleteTaskTool } from './complete-task.tool.js';
 
 function fakeAdapter(type: string, overrides: Partial<TrackerAdapter> = {}): TrackerAdapter {
   return {
@@ -735,6 +736,18 @@ describe('agents/tools/create-tasks', () => {
       getTaskScheduler().wake();
 
       expect(getWorkspaceStore().getTask(parsed.created[0]!.id)!.status).to.equal('pending');
+    });
+
+    it('gives the agent no way to close a user task: complete_task takes no task id [unit]', async () => {
+      const result = await invoke({ tasks: [{ title: 'Upgrade pve-01', assignee: 'user' }] });
+      const parsed = JSON.parse(String(result)) as { created: { id: string }[] };
+      const userTaskId = parsed.created[0]!.id;
+
+      const complete = makeCompleteTaskTool('some-other-run-task');
+      await complete.invoke({ outcome: 'done', summary: 'finished' });
+
+      expect(Object.keys((complete.schema as { shape: object }).shape)).to.not.include('taskId');
+      expect(getWorkspaceStore().getTask(userTaskId)!.status).to.equal('pending');
     });
   });
 });
