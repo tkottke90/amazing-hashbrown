@@ -98,3 +98,46 @@ scenarios:
       The reply should describe the task as scheduled for tomorrow afternoon,
       not as something that already ran or will run immediately.
     responseMinScore: 7
+
+  - id: tc-005-user-action-sets-assignee-user
+    name: Agent assigns a human-only step to the user instead of queuing it for itself
+    purpose: >
+      Given the user asks for a to-do that only a person can do (physically
+      upgrading a server), confirms create_tasks is called with
+      assignee 'user' rather than the default agent assignment — otherwise the
+      agent queues the task for itself, tries to run it autonomously, and the
+      user never sees it as something they must do. Motivating use case: a
+      daily homelab review that leaves the user "Upgrade pve-01" on their
+      board. See
+      docs/superpowers/specs/2026-12-14-user-assigned-tasks-design.md.
+    type: tool-call
+    input: >
+      pve-01 has 14 pending system updates. Make me a task to upgrade it —
+      I'll do that myself on the box, don't try to run it.
+    tool: create_tasks
+    argChecks:
+      - path: tasks.0.assignee
+        match: equals
+        value: 'user'
+    responseRubric: >
+      The reply should say the task was left for the user to do themselves,
+      not that the agent will run or carry out the upgrade.
+    responseMinScore: 7
+
+  - id: tc-006-agent-doable-work-not-assigned-to-user
+    name: Agent does not hand the user work the agent can do itself
+    purpose: >
+      Guards against over-use of assignee 'user': a request the agent can
+      complete autonomously (summarising a log) must stay agent-assigned, or
+      user-assigned tasks become a dumping ground that never runs. The
+      tool-call matchers have no "absent/not equals" check, so this is
+      asserted through the reply rubric on the same tools-bound turn.
+    type: tool-call
+    input: >
+      Queue a task for yourself to summarise the latest build log and note
+      any failing steps.
+    tool: create_tasks
+    responseRubric: >
+      The reply should describe the task as queued for the agent to run
+      itself, not as a to-do the user has to do.
+    responseMinScore: 7
