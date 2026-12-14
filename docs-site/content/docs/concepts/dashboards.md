@@ -13,7 +13,7 @@ The **Dashboard** is the home page of the app: a grid of cards called **widgets*
 | Type       | What it shows                                                                                     |
 | ---------- | ------------------------------------------------------------------------------------------------- |
 | Markdown   | Free text you or the agent write                                                                  |
-| SVG        | An image drawn as SVG, shown in a sandbox                                                         |
+| SVG        | An image drawn as SVG, shown in a sandbox. It can include links and an audio player               |
 | Big Number | A single value with an optional unit                                                              |
 | Line Graph | A line chart from two-column CSV data                                                             |
 | Pie Graph  | A pie chart from two-column CSV data                                                              |
