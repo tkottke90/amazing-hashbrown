@@ -1,7 +1,7 @@
 ---
 title: Context is scarce
-section: Concepts
-order: 1
+order: 2
+updated: 2026-12-13
 ---
 
 A language model reads a fixed-size window of text on every call: your conversation so far, the instructions it was given, descriptions of every tool it can use, and anything else the harness decided to include. That window is the **context**. A frontier model might have a very large one. A model you run yourself often has a small one, and every token spent on overhead is a token not available for your actual work.
@@ -12,7 +12,7 @@ This harness treats the context window as a budget, and most of its design follo
 
 Instead of loading everything into the prompt up front, the harness gives the agent ways to fetch information when it needs it:
 
-- **The wiki.** Knowledge lives in an on-disk knowledge base. The agent searches it and reads pages as needed, rather than carrying a pile of notes in every prompt. See [LLM Wiki as agent memory](/docs/concepts/llm-wiki/).
+- **The wiki.** Knowledge lives in an on-disk knowledge base. The agent searches it and reads pages as needed, rather than carrying a pile of notes in every prompt. See [LLM Wiki as agent memory](/docs/wiki/llm-wiki/).
 - **Skills and skill-gated tools.** Tools for a specific, less common job are only offered to the model while the matching skill is in use. Without a skill active, they take no space in the prompt. See [Skills and skill-gated tools](/docs/concepts/skills/).
 - **Tool discovery.** Tools from MCP servers are off by default and are discovered when a turn needs them, instead of every tool description being listed every time.
 - **Iterative reading of long documents.** A long document is queried in steps rather than pasted into the prompt whole.

@@ -846,7 +846,7 @@ One article in the documentation, authored as a single Markdown file. It also ex
 _Avoid_: Article, topic, doc
 
 **Docs Section**:
-A named group of Docs Pages in the documentation's side navigation — Start here, Concepts, Guides, or Reference. A page belongs to exactly one.
+A top-level area of the documentation, one folder under `docs-site/content/docs` — Get started, Chats, Wiki, Workspaces, Dashboards, Activity & reports, Settings, Concepts, or Reference. Its `index.md` is the area's landing page, and a page's place in the side navigation comes from the folder it sits in, to any depth.
 _Avoid_: Category, chapter
 
 **Harness Docs**:

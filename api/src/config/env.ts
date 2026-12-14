@@ -678,7 +678,7 @@ export const WorkspacesSchema = z.object({
   tasks: TasksConfigSchema.optional(),
 });
 
-const AppConfigSchema = z.object({
+export const AppConfigSchema = z.object({
   port: z.number().default(3000),
   logLevel: z.string().default('info'),
   wikiRoot: z.string().default('./wiki'),

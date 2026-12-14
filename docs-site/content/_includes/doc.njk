@@ -1,7 +1,9 @@
 ---
 layout: base.njk
 ---
-{% set nav = collections.docPages | neighbours(page.url) %}
+{% set nav = page.url | neighbours %}
+{% set crumbs = page.url | breadcrumbs %}
+{% set children = page.url | docChildren %}
 <div class="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-8 nav:flex-row">
   <aside class="shrink-0 nav:w-64" aria-label="Documentation">
     <details class="nav:hidden">
@@ -14,12 +16,11 @@ layout: base.njk
   <main class="min-w-0 flex-1">
     <article>
       <header class="mb-6 border-b border-border pb-4">
-        {% set docsHome = collections.docPages[0].url %}
         <nav aria-label="Breadcrumb" class="tdk-breadcrumbs mb-3">
           <ol>
-            <li><a href="{{ docsHome }}">Documentation</a></li>
-            {% if section %}<li>{{ section }}</li>{% endif %}
-            <li aria-current="page">{{ title }}</li>
+            {% for crumb in crumbs %}
+            {% if loop.last %}<li aria-current="page">{{ crumb.title }}</li>{% else %}<li><a href="{{ crumb.url }}">{{ crumb.title }}</a></li>{% endif %}
+            {% endfor %}
           </ol>
         </nav>
         <h1 class="text-3xl">{{ title }}</h1>
@@ -40,10 +41,18 @@ layout: base.njk
       <div class="prose max-w-none">
         {{ content | safe }}
       </div>
+      {% if children.length %}
+      <section aria-labelledby="in-this-section" class="mt-10 border-t border-border pt-6">
+        <h2 id="in-this-section" class="mb-3 text-xl">In this section</h2>
+        <ul>
+          {% for child in children %}<li><a href="{{ child.url }}">{{ child.title }}</a></li>{% endfor %}
+        </ul>
+      </section>
+      {% endif %}
     </article>
     <nav aria-label="Previous and next" class="mt-12 flex justify-between gap-4 border-t border-border pt-6 text-sm">
-      {% if nav.prev %}<a rel="prev" href="{{ nav.prev.url }}">← {{ nav.prev.data.title }}</a>{% else %}<span></span>{% endif %}
-      {% if nav.next %}<a rel="next" href="{{ nav.next.url }}">{{ nav.next.data.title }} →</a>{% endif %}
+      {% if nav.prev %}<a rel="prev" href="{{ nav.prev.url }}">← {{ nav.prev.title }}</a>{% else %}<span></span>{% endif %}
+      {% if nav.next %}<a rel="next" href="{{ nav.next.url }}">{{ nav.next.title }} →</a>{% endif %}
     </nav>
   </main>
 </div>

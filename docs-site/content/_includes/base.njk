@@ -11,7 +11,7 @@
   <body class="min-h-screen">
     <header class="tdk-header h-auto min-h-14 flex-wrap gap-x-4 gap-y-1 px-4 py-2 nav:px-6">
       <a href="{{ '/' }}" class="tdk-header-brand shrink-0 text-lg no-underline">{{ site.name }}</a>
-      {% set docsHome = collections.docPages[0].url if collections.docPages.length else '/' %}
+      {% set docsHome = '/docs/' %}
       <nav aria-label="Main" class="order-3 flex w-full items-center gap-1 nav:order-2 nav:w-auto nav:flex-1">
         <a href="{{ '/' }}" class="tdk-header-link" {% if page.url == '/' %}aria-current="page"{% endif %}>Home</a>
         <a href="{{ '/downloads/' }}" class="tdk-header-link" {% if page.url == '/downloads/' %}aria-current="page"{% endif %}>Downloads</a>
