@@ -83,26 +83,31 @@ The standing-default switch ("New tools on/off") changes only
 - 404 if the server name is not configured; 400 on a malformed body.
 - Does not require the server to be reachable — it only edits config.
 
-Implemented as a plain Express-agnostic handler in
+Implemented as a plain Express-agnostic handler
+`setMcpToolDefaultsHandler(manager, name, body, configDir, reload)` in
 `api/src/routes/v1/mcp-servers.handlers.ts` returning `HandlerResult<T>`
-(per `api/AGENTS.md`); the route stays thin wiring. Writes via the existing
+(per `api/AGENTS.md`); the route stays thin wiring. The resolver derives the
+slug from the display-id prefix (`<slug>:<tool>`), not from the raw server name. Writes via the existing
 `readConfigYaml` / `mergeConfigYaml` + `reload()` path used by
 `tool-settings.handlers.ts`.
 
-The MCP server list response gains `toolDefault: { enabled: boolean }` and the
-counts the status line needs (`toolCount`, `enabledToolCount`), derived from
-`listResolvedToolSettings` filtered by `mcpServer`.
+The MCP server list response gains `toolDefault: { enabled: boolean }` only.
+The counts the status line needs are derived client-side from the existing
+tool-settings list (`GET /api/v1/tool-settings`, which reads the SQLite cache
+and never connects to servers), filtered by each item's `mcpServer`.
 
 ## UI
 
 All in `ui/src/pages/settings/mcp-servers-panel.tsx` (the Tool Access table has
 no per-server grouping, so a bulk action there would be ambiguous).
 
-- Per-server "Tools" menu: **Enable all**, **Disable all**, and a **New tools**
-  on/off switch.
-- Enable all / Disable all show a confirm dialog stating how many individual
-  choices will be reset (the count is computed client-side from the tool
-  settings list before confirming).
+- Inline controls on each server row (no menu, so they are visible and
+  testable without a popover): **Enable all**, **Disable all**, and a
+  **New tools** on/off switch.
+- Enable all / Disable all show a confirm dialog stating how many tools will
+  change state and that individual tool choices will be reset (the UI cannot
+  tell an explicit override from an inherited value, so it counts tools whose
+  resolved `enabled` differs from the target).
 - Status line: "Connected — N tools, M enabled"; when new tools are off it also
   shows "New tools off", so a server with zero enabled tools does not look
   broken.

@@ -438,7 +438,8 @@ export const SHOTS: Shot[] = [
     id: 'settings-mcp-servers',
     viewport: { width: 1280, height: 600 },
     alt: 'The MCP Servers settings page with a local stdio server and a remote HTTP server',
-    caption: 'Settings → MCP Servers. Each row has an Enable switch, Edit and Remove.',
+    caption:
+      'Settings → MCP Servers. Each row has an Enable switch, tool controls, Edit and Remove.',
     setup: async ({ page }) => {
       await mockMcpServers(page);
       return '/settings?section=mcp-servers';

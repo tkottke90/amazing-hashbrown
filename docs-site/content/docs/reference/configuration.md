@@ -211,6 +211,14 @@ Two tools take extra keys:
 | `tools.rlm_query.truncateThreshold`  | `6000`         | Characters of a result kept before it is truncated. |
 | `tools.rlm_query.provider`, `.model` | the turn's own | Provider and model the query runs on.               |
 
+## `mcpToolDefaults`
+
+Whether a tool from an MCP server is enabled when it has no `enabled` of its own under `tools`. Set it from [MCP servers](/docs/settings/mcp-servers/#enable-or-disable-all-of-a-servers-tools).
+
+| Key                                | Type    | Default | What it does                                                                                                                              |
+| ---------------------------------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `mcpToolDefaults.<server>.enabled` | boolean | `true`  | `false` starts every tool of that server disabled, including ones it adds later. `<server>` is the server name in lowercase with hyphens. |
+
 ## `workspaces`
 
 Tokens for git and issue trackers. Use `${VAR}` rather than pasting the token.

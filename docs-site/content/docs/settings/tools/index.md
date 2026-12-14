@@ -10,7 +10,7 @@ updated: 2026-12-14
 
 ## Find a tool
 
-The **Tool Access** card shows a count in its title, then one row per tool with its **Name**, **Description** and **Source**. **Source** is **Built-in** or **MCP**. An MCP row also has a dot that shows whether the server is connected.
+The **Tool Access** card shows a count in its title, then one row per tool with its **Name**, **Description** and **Source**. **Source** is **Built-in**, or **MCP** followed by the server's name, for example **MCP · notes-files**. An MCP row also has a dot that shows whether the server is connected.
 
 1. Open **Settings → Tools**.
 2. Type in **Search tools** to filter by name or description.
