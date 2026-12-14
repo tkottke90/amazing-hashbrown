@@ -104,6 +104,17 @@ const CreateTasksSchema = z.object({
               'successfully — use this instead of assuming tasks silently wait for each other.',
           ),
         trigger: TriggerSchema,
+        assignee: z
+          .enum(['agent', 'user'])
+          .optional()
+          .describe(
+            "Who does this task. 'agent' (default) queues it for you to run autonomously. 'user' " +
+              "leaves a to-do on the human's board for a step only a person can do (e.g. " +
+              'physically upgrading a server): you never run it and cannot close it — only the ' +
+              'user can. A user task cannot have a trigger or dependsOnIndexes, and cannot be ' +
+              'combined with asCohort. If an open user task with the same title already exists ' +
+              'it is reused and the response says so (reused: true) — no duplicate is made.',
+          ),
       }),
     )
     .describe('The batch of tasks to create, in the order they should run.'),
@@ -149,6 +160,31 @@ export function makeCreateTasksTool(
             `Task ${i + 1}'s title is too long (max ${TASK_TITLE_MAX_LENGTH} characters); ` +
             'no tasks were created.'
           );
+        }
+      }
+
+      const isUserTask = (i: number) => tasks[i]!.assignee === 'user';
+      for (let i = 0; i < tasks.length; i++) {
+        if (!isUserTask(i)) continue;
+        if (tasks[i]!.trigger) {
+          return `Task ${i + 1} is assigned to the user and cannot have a trigger; no tasks were created.`;
+        }
+        if ((tasks[i]!.dependsOnIndexes ?? []).length > 0) {
+          return `Task ${i + 1} is assigned to the user and cannot have dependsOnIndexes; no tasks were created.`;
+        }
+        if (asCohort) {
+          return (
+            `Task ${i + 1} is assigned to the user, so it cannot be part of an asCohort batch ` +
+            '(a cohort would wait forever on a task only the user can close); no tasks were created.'
+          );
+        }
+      }
+      for (let i = 0; i < tasks.length; i++) {
+        const blocker = (tasks[i]!.dependsOnIndexes ?? []).find(
+          (d) => Number.isInteger(d) && d >= 0 && d < tasks.length && isUserTask(d),
+        );
+        if (blocker !== undefined) {
+          return `Task ${i + 1} depends on task ${blocker + 1}, which is assigned to the user; no tasks were created.`;
         }
       }
 
@@ -226,7 +262,7 @@ export function makeCreateTasksTool(
         outcome: t.outcome ?? null,
         plan: t.plan ? t.plan.map((step) => ({ step, done: false })) : null,
         dependsOnIndexes: t.dependsOnIndexes,
-        assignedTo: 'agent',
+        assignedTo: t.assignee === 'user' ? 'user' : 'agent',
         origin: 'user',
         triggerType: t.trigger?.type ?? 'chat',
         triggerConfig: resolvedTriggers[i]?.config ?? undefined,
@@ -247,7 +283,9 @@ export function makeCreateTasksTool(
         s.openCohort(callingTaskId, tasks.length);
       }
 
-      getTaskScheduler().wake();
+      if (created.some((t) => !t.reused && t.assignedTo === 'agent')) {
+        getTaskScheduler().wake();
+      }
       if (resolvedTriggers.some((r) => r !== null)) {
         (cronRegistry ?? getCronRegistry()).resyncAll();
       }
@@ -260,6 +298,9 @@ export function makeCreateTasksTool(
           // that got discarded, not to the existing task actually returned,
           // and would be misleading attached to it (Issue #365, D6).
           if (t.reused) return { id: t.id, title: t.title, reused: true as const };
+          if (t.assignedTo === 'user') {
+            return { id: t.id, title: t.title, assignedTo: 'user' as const };
+          }
           const resolvedTrigger = resolvedTriggers[i];
           const triggerType = tasks[i]!.trigger?.type;
           if (!resolvedTrigger || !triggerType) return { id: t.id, title: t.title };
@@ -288,7 +329,10 @@ export function makeCreateTasksTool(
         'trigger to give it a recurring or future-dated schedule instead of running it immediately. ' +
         'If you are a cron_once/cron_repeat task creating one-off follow-up work from your own run ' +
         '(e.g. one task per item in a list you just reviewed), set asCohort: true so your own ' +
-        'schedule holds until this whole batch finishes instead of firing again too soon.',
+        'schedule holds until this whole batch finishes instead of firing again too soon. Set a ' +
+        "task's assignee to 'user' to leave the human a to-do for a step only a person can do " +
+        '(e.g. upgrading a server) instead of queuing it for yourself — you never run it and ' +
+        'only the user can close it.',
       schema: CreateTasksSchema,
     },
   );

@@ -9,7 +9,7 @@ import {
   getWorkspaceStore,
   TASK_TITLE_MAX_LENGTH,
 } from '../../services/workspace-store.js';
-import { bootTaskScheduler } from '../../services/task-scheduler.js';
+import { bootTaskScheduler, getTaskScheduler } from '../../services/task-scheduler.js';
 import { TrackerRegistry } from '../../services/tracker-registry.js';
 import type { TrackerAdapter } from '../../services/tracker-adapter.js';
 import type { CronRegistry } from '../../services/cron-registry.js';
@@ -633,6 +633,108 @@ describe('agents/tools/create-tasks', () => {
       const parsed = JSON.parse(String(result)) as { created: { id: string }[] };
       expect(store.getTask(parsed.created[0]!.id)!.cohortOf).to.equal(null);
       expect(store.getOpenCohort(holder.id)).to.equal(null);
+    });
+  });
+
+  // docs/superpowers/specs/2026-12-14-user-assigned-tasks-design.md
+  describe('assignee: user', () => {
+    const invoke = (input: unknown) =>
+      makeCreateTasksTool().invoke(input as never, invokeConfig(workspaceId));
+
+    it('creates a to-do assigned to the user that is pending and never queued [unit]', async () => {
+      const result = await invoke({
+        tasks: [{ title: 'Upgrade pve-01', description: '14 updates pending', assignee: 'user' }],
+      });
+
+      const parsed = JSON.parse(String(result)) as { created: { id: string }[] };
+      const store = getWorkspaceStore();
+      const task = store.getTask(parsed.created[0]!.id)!;
+      expect(task.assignedTo).to.equal('user');
+      expect(task.status).to.equal('pending');
+      expect(store.listQueue().some((e) => e.taskId === task.id)).to.equal(false);
+    });
+
+    it('only enqueues the agent task in a mixed batch [unit]', async () => {
+      const result = await invoke({
+        tasks: [{ title: 'Upgrade pve-01', assignee: 'user' }, { title: 'Summarise log' }],
+      });
+
+      const parsed = JSON.parse(String(result)) as { created: { id: string }[] };
+      const store = getWorkspaceStore();
+      expect(store.getTask(parsed.created[0]!.id)!.status).to.equal('pending');
+      expect(store.getTask(parsed.created[1]!.id)!.assignedTo).to.equal('agent');
+      expect(store.getTask(parsed.created[1]!.id)!.status).to.not.equal('pending');
+    });
+
+    it('treats an omitted assignee as the agent [unit]', async () => {
+      const result = await invoke({ tasks: [{ title: 'plain' }] });
+      const parsed = JSON.parse(String(result)) as { created: { id: string }[] };
+      expect(getWorkspaceStore().getTask(parsed.created[0]!.id)!.assignedTo).to.equal('agent');
+    });
+
+    it('reports a second identical to-do as reused instead of creating it [unit]', async () => {
+      await invoke({ tasks: [{ title: 'Upgrade pve-01', assignee: 'user' }] });
+      const result = await invoke({ tasks: [{ title: 'Upgrade pve-01', assignee: 'user' }] });
+
+      const parsed = JSON.parse(String(result)) as { created: { reused?: boolean }[] };
+      expect(parsed.created[0]!.reused).to.equal(true);
+      expect(getWorkspaceStore().listTasks({ workspaceId })).to.have.length(1);
+    });
+
+    it('rejects a user task that carries a trigger, creating nothing [unit]', async () => {
+      const result = await invoke({
+        tasks: [
+          { title: 'other' },
+          {
+            title: 'Upgrade pve-01',
+            assignee: 'user',
+            trigger: { type: 'cron_repeat', expression: '0 9 * * *' },
+          },
+        ],
+      });
+
+      expect(String(result)).to.match(/cannot have a trigger/);
+      expect(getWorkspaceStore().listTasks({ workspaceId })).to.have.length(0);
+    });
+
+    it('rejects a user task with dependsOnIndexes, creating nothing [unit]', async () => {
+      const result = await invoke({
+        tasks: [{ title: 'check' }, { title: 'Upgrade', assignee: 'user', dependsOnIndexes: [0] }],
+      });
+
+      expect(String(result)).to.match(/cannot have dependsOnIndexes/);
+      expect(getWorkspaceStore().listTasks({ workspaceId })).to.have.length(0);
+    });
+
+    it('rejects a task that depends on a user task, creating nothing [unit]', async () => {
+      const result = await invoke({
+        tasks: [
+          { title: 'Upgrade', assignee: 'user' },
+          { title: 'Verify', dependsOnIndexes: [0] },
+        ],
+      });
+
+      expect(String(result)).to.match(/assigned to the user/);
+      expect(getWorkspaceStore().listTasks({ workspaceId })).to.have.length(0);
+    });
+
+    it('rejects a user task combined with asCohort, creating nothing [unit]', async () => {
+      const result = await invoke({
+        asCohort: true,
+        tasks: [{ title: 'Upgrade', assignee: 'user' }],
+      });
+
+      expect(String(result)).to.match(/asCohort/);
+      expect(getWorkspaceStore().listTasks({ workspaceId })).to.have.length(0);
+    });
+
+    it('leaves a user task open: the scheduler never picks it up [unit]', async () => {
+      const result = await invoke({ tasks: [{ title: 'Upgrade pve-01', assignee: 'user' }] });
+      const parsed = JSON.parse(String(result)) as { created: { id: string }[] };
+
+      getTaskScheduler().wake();
+
+      expect(getWorkspaceStore().getTask(parsed.created[0]!.id)!.status).to.equal('pending');
     });
   });
 });
