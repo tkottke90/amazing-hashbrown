@@ -8,7 +8,7 @@ redirectFrom:
 
 ## Threads
 
-A **thread** is one conversation. Threads are stored in the local database and listed on the **Threads** page. Old threads can be archived, and the sidebar hides threads older than a retention window (seven days by default) to keep the list short. Archived threads can still be viewed, but you cannot answer an agent's question in one.
+A **thread** is one conversation. Threads are stored in the local database and listed on the [Threads](/docs/activity-and-reports/threads/) page. Old threads can be archived, and the sidebar hides threads older than a retention window (seven days by default) to keep the list short. Archived threads can still be viewed, but you cannot answer an agent's question in one.
 
 ## Workspaces
 
@@ -34,9 +34,9 @@ An agent can get stuck repeating the same step. A loop guard enforces a budget o
 
 ## Where to look
 
-- **Inbox** lists tasks, including ones waiting on you.
-- **Monitoring** shows the task queue and what each provider is doing at the moment.
-- A task's run history shows every run and how it ended.
+- [Inbox](/docs/activity-and-reports/inbox/) lists tasks that belong to no workspace.
+- [Monitoring](/docs/activity-and-reports/monitoring/) shows the task queue and what each provider is doing at the moment.
+- A [task report](/docs/activity-and-reports/task-reports/) shows every run of a task and how it ended.
 
 ## Next
 

@@ -22,7 +22,7 @@ The selected tab is kept in the page address (`#tasks`, `#files`, and so on), so
 On a wide screen the header has **Edit**, **Retrospective** and **Delete**. A project also gets **Close project** and **Abandon**.
 
 - **Edit** opens [workspace settings](/docs/workspaces/edit-a-workspace/).
-- **Retrospective** generates a retrospective report on the workspace's chat and task runs.
+- **Retrospective** generates a [retrospective report](/docs/activity-and-reports/workspace-retrospectives/) on the workspace's chat and task runs.
 - **Delete** removes the workspace. See [Edit a workspace](/docs/workspaces/edit-a-workspace/) for what that deletes.
 
 ## On a phone

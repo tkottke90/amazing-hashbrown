@@ -23,7 +23,7 @@ A row whose last change is more than seven days ago shows that time in red, so n
 
 ## Inbox tasks
 
-Tasks that belong to no workspace are listed below the table under **Inbox**, with their status, who they are assigned to and the due date.
+Tasks that belong to no workspace are listed below the table under **Inbox** (the full list is on the [Inbox page](/docs/activity-and-reports/inbox/)), with their status, who they are assigned to and the due date.
 
 ## Create one
 

@@ -26,7 +26,7 @@ Use it when the old thread has drifted or grown unwieldy. The old thread is arch
 
 ## Thread report
 
-The thread report button beside them generates a report on the workspace thread.
+The report button beside them opens a [thread report](/docs/activity-and-reports/thread-reports/) for the workspace thread.
 
 ## Composer features
 

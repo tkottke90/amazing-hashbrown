@@ -17,7 +17,8 @@ import {
 } from './fixtures/settings.js';
 import { mockSkillsList } from './fixtures/skills.js';
 import { mockWikiDocument, mockWikiGraph, ROUTER_PAGE_ROUTE } from './fixtures/wiki.js';
-import { seedDashboard, seedWorkspaceWithTasks } from './seed.js';
+import { seedDashboard, seedInboxTasks, seedQueuedTask, seedWorkspaceWithTasks } from './seed.js';
+import { mockProviderActivity, mockThreadsList } from './fixtures/activity.js';
 
 export interface Shot {
   /** File stem: written as `<id>-light.png` and `<id>-dark.png` in docs-site/content/img/docs. */
@@ -275,6 +276,54 @@ export const SHOTS: Shot[] = [
       await expect(drawer.getByTestId('dashboard-settings-path')).toBeVisible();
       await expect(drawer).toHaveCSS('opacity', '1');
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    },
+  },
+  {
+    id: 'threads-list',
+    viewport: { width: 1280, height: 700 },
+    alt: 'The Threads page listing chat, workspace, task-run and wiki threads, one of them archived',
+    caption: 'The Threads page. Each row is one stored thread.',
+    setup: async ({ page }) => {
+      await mockThreadsList(page);
+      return '/threads';
+    },
+    ready: async (page) => {
+      await expect(page.getByText('Why is the NAS fan loud?').first()).toBeVisible();
+      await expect(page.getByText('Old backup schedule question')).toBeVisible();
+    },
+  },
+  {
+    id: 'inbox',
+    viewport: { width: 1280, height: 700 },
+    alt: 'The Inbox page with tasks grouped under Due soon and No due date',
+    caption: 'The Inbox: tasks without a workspace, grouped by whether they have a due date.',
+    setup: async ({ request }) => {
+      await seedInboxTasks(request);
+      return '/inbox';
+    },
+    ready: async (page) => {
+      await expect(
+        page.getByTestId('inbox-task-row').filter({ hasText: 'Renew the domain name' }),
+      ).toBeVisible();
+      await expect(
+        page.getByTestId('inbox-task-row').filter({ hasText: 'Look into a quieter fan' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    id: 'monitoring',
+    viewport: { width: 1280, height: 900 },
+    alt: 'The Monitoring page with a task queue table and provider activity bars',
+    caption: 'Monitoring: the task queue above, provider activity below.',
+    setup: async ({ page, request }) => {
+      const workspaceId = await seedWorkspaceWithTasks(request);
+      await seedQueuedTask(request, workspaceId);
+      await mockProviderActivity(page);
+      return '/monitoring';
+    },
+    ready: async (page) => {
+      await expect(page.getByTestId('monitoring-queue-row').first()).toBeVisible();
+      await expect(page.getByTestId('provider-bar').first()).toBeVisible();
     },
   },
   {

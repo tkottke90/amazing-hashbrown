@@ -40,4 +40,4 @@ A blocked task whose last run handed off shows **Why this got stuck**, with the 
 
 ## Archive and the task report
 
-**Archive** hides a finished task from the board and the Inbox; **Unarchive** brings it back. **Task Report** opens a report on the task's runs. Each run, and how it ended, is listed in the task's run history.
+**Archive** hides a finished task from the board and the Inbox; **Unarchive** brings it back. **Task Report** opens a [task report](/docs/activity-and-reports/task-reports/) on the task's runs. Each run, and how it ended, is listed in the task's run history.
