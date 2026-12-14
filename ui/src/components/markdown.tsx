@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { codeBlockWrap } from '@/hooks/use-chat-display-settings';
 import { markdownSanitizeSchema } from '@/lib/markdown-sanitize-schema';
 import { ArtifactImage } from './artifact-image';
+import { HardenedAudio } from './hardened-audio';
 import { SvgSandbox } from './svg-sandbox';
 
 // ---- helpers ----
@@ -98,23 +99,11 @@ export function MarkdownLink(props: preact.JSX.AnchorHTMLAttributes<HTMLAnchorEl
 
 // ---- audio override: inline TTS / voice-note playback (ADR-0081) ----
 
-// Always shows native controls and never preloads: `preload="none"` means no
-// request to the (LLM-authored, untrusted) URL happens until the user presses
-// play, so merely rendering a message can't act as a tracking pixel. Whatever
-// `preload`/`controls`/`autoplay` the Markdown source carried is overridden
-// here, on top of the sanitize schema already stripping `autoplay`.
+// The audio rules (controls forced, `preload="none"`, no autoplay) live in
+// `HardenedAudio`, shared with the SVG Widget renderer; this only adds the
+// Markdown prose layout.
 export function MarkdownAudio(props: preact.JSX.AudioHTMLAttributes<HTMLAudioElement>) {
-  const rest: Record<string, unknown> = { ...props };
-  delete rest['autoplay'];
-  delete rest['autoPlay'];
-  return (
-    <audio
-      {...(rest as preact.JSX.AudioHTMLAttributes<HTMLAudioElement>)}
-      controls
-      preload="none"
-      className="not-prose my-2 w-full"
-    />
-  );
+  return <HardenedAudio {...props} className="not-prose my-2 w-full" />;
 }
 
 // ---- react-markdown component overrides (module-level: stable reference
