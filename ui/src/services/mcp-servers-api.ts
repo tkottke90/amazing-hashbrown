@@ -26,6 +26,9 @@ export type McpServerConfig = McpStdioConfig | McpHttpConfig;
 export interface McpServer {
   name: string;
   config: McpServerConfig;
+  // Present on the list response only. Whether a tool of this server with no
+  // explicit setting of its own is enabled (see mcpToolDefaults in config.yaml).
+  toolDefault?: { enabled: boolean };
 }
 
 // Standalone mirror of @tkottke90/tools-manager's McpCapabilities shape,
@@ -59,6 +62,28 @@ export async function patchMcpServer(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(patch),
   });
+}
+
+export interface McpToolDefaultsResult {
+  enabled: boolean;
+  // How many individual tool settings the request cleared.
+  resetCount: number;
+}
+
+// resetOverrides: true is the bulk "Enable all" / "Disable all"; omitted it is
+// only the standing "New tools" default, leaving every existing choice alone.
+export async function setMcpToolDefaults(
+  name: string,
+  body: { enabled: boolean; resetOverrides?: boolean },
+): Promise<McpToolDefaultsResult> {
+  return request<McpToolDefaultsResult>(
+    `/api/v1/mcp-servers/${encodeURIComponent(name)}/tool-defaults`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+  );
 }
 
 export async function deleteMcpServer(name: string): Promise<void> {

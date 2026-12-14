@@ -25,7 +25,8 @@ import { cn } from '@/lib/utils';
 function sourceLabel(tool: ToolSettingItem): string {
   switch (tool.category) {
     case 'mcp':
-      return 'MCP';
+      // Name the server so a per-server bulk action is visibly reflected here.
+      return tool.mcpServer ? `MCP · ${tool.mcpServer}` : 'MCP';
     case 'built-in':
     case 'wiki':
     case 'skill-gated':
