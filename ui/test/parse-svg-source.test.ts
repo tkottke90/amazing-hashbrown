@@ -45,6 +45,17 @@ describe('parseSvgSource', () => {
     }
   });
 
+  it('accepts a source containing links and audio as a single root svg (ADR-0082) [unit]', () => {
+    const result = parseSvgSource(
+      '<svg viewBox="0 0 10 10"><a href="https://example.com"><text>go</text></a><audio src="https://tts.example/a.mp3" x="0" y="0" width="100" height="30"></audio></svg>',
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const names = result.svg.children.flatMap((c) => (c.type === 'element' ? [c.tagName] : []));
+      expect(names).toEqual(['a', 'audio']);
+    }
+  });
+
   it('is not thrown by malformed markup — it just reports invalid or recovers [unit]', () => {
     expect(() => parseSvgSource('<svg><rect></svg')).not.toThrow();
     expect(() => parseSvgSource('<<<>>>')).not.toThrow();
