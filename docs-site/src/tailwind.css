@@ -112,3 +112,45 @@ pre code {
 .token.deleted {
   color: var(--color-chestnut-rose-300);
 }
+
+/* UI/YAML tabs (content/js/site.js). Without JS the group is plain stacked sections. */
+.tabs-enhanced {
+  margin: 1.5rem 0;
+}
+.tabs-enhanced > [data-tab] > h4:first-child {
+  /* The tab button carries the label once the group is upgraded. */
+  display: none;
+}
+.tabs-list {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.tabs-list [role='tab'] {
+  margin-bottom: -1px;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 0.375rem 0.375rem 0 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.tabs-list [role='tab']:hover {
+  color: var(--fg);
+}
+.tabs-list [role='tab'][aria-selected='true'] {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 700;
+}
+.tabs-list [role='tab']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tabs-enhanced > [role='tabpanel'] {
+  padding-top: 1rem;
+}

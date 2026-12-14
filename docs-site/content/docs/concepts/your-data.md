@@ -1,7 +1,7 @@
 ---
 title: Your data stays yours
-section: Concepts
-order: 2
+order: 3
+updated: 2026-12-13
 ---
 
 This page says exactly where your data lives and when it leaves your machine. It is meant to be read literally.

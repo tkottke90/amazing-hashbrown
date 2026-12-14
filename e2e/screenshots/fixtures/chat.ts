@@ -91,3 +91,86 @@ export const APPROVAL_CHAT_MESSAGES = [
     rejectLabel: 'Reject',
   },
 ];
+
+export const WAKEUP_CHAT_ID = 'demo-wakeup-chat';
+
+/** A chat where the agent has set a timer to check on a long job; built fresh so it is always in the future. */
+export function wakeupChatMessages(): unknown[] {
+  return [
+    {
+      id: 'w1',
+      kind: 'user',
+      seq: 1,
+      content: 'Rebuild the wiki search index and tell me when it is done.',
+      sentAt: '2026-12-01T12:00:00.000Z',
+    },
+    {
+      id: 'w2',
+      kind: 'assistant',
+      seq: 2,
+      status: 'done',
+      sentAt: '2026-12-01T12:00:06.000Z',
+      content: 'The rebuild is running. It usually takes a few minutes, so I will check back.',
+    },
+    {
+      id: 'w3',
+      kind: 'wakeup',
+      seq: 3,
+      wakeupId: 'wakeup-1',
+      note: 'Check whether the wiki search index rebuild has finished.',
+      fireAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+      state: 'pending',
+    },
+  ];
+}
+
+const tool = (
+  toolId: string,
+  name: string,
+  description: string,
+  extra: Record<string, unknown> = {},
+) => ({
+  toolId,
+  name,
+  description,
+  category: 'built-in',
+  alwaysOn: false,
+  mcpServer: null,
+  lastSeenAt: null,
+  lastStatus: null,
+  enabled: true,
+  defaultInclude: { chat: false, subAgent: false, autonomous: false },
+  instructions: '',
+  selected: false,
+  ...extra,
+});
+
+/** The Edit Tools drawer's data: two always-on tools, one assigned, two available. */
+export async function mockThreadTools(page: Page, threadId: string): Promise<void> {
+  await page.route(`**/api/v1/threads/${threadId}/tools`, (route: Route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return route.fulfill({
+      json: {
+        customized: true,
+        tools: [
+          tool('ask_user', 'Ask User', 'Ask you a question and wait for the answer.', {
+            alwaysOn: true,
+            selected: true,
+          }),
+          tool('wiki_search', 'Wiki Search', 'Search the wiki for pages.', {
+            alwaysOn: true,
+            selected: true,
+          }),
+          tool('web_fetch', 'Web Fetch', 'Fetch a web page and read its text.', {
+            selected: true,
+          }),
+          tool('shell_exec', 'Shell', 'Run a shell command in the workspace.'),
+          tool('docs-search:search', 'Search docs', 'Search the docs-search MCP server.', {
+            category: 'mcp',
+            mcpServer: 'docs-search',
+          }),
+        ],
+      },
+    });
+  });
+}

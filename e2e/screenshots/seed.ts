@@ -77,3 +77,42 @@ export async function seedDashboard(request: APIRequestContext): Promise<void> {
     data: 'label,value\nBackups,48\nMedia,31\nDocuments,14\nOther,7',
   });
 }
+
+// Tasks with no workspace, for the Inbox page. Seeded once per run.
+let seededInbox: Promise<void> | undefined;
+
+export function seedInboxTasks(request: APIRequestContext): Promise<void> {
+  seededInbox ??= (async () => {
+    const soon = new Date(Date.now() + 2 * 86_400_000).toISOString();
+    await post(request, '/api/v1/tasks', {
+      title: 'Renew the domain name',
+      assignedTo: 'user',
+      dueAt: soon,
+    });
+    await post(request, '/api/v1/tasks', {
+      title: 'Summarise this week’s backup logs',
+      assignedTo: 'agent',
+    });
+    await post(request, '/api/v1/tasks', {
+      title: 'Look into a quieter fan for the NAS',
+      assignedTo: 'user',
+    });
+  })();
+  return seededInbox;
+}
+
+// One task running and one queued, so Monitoring's Task Queue has more than one row.
+let seededQueue: Promise<void> | undefined;
+
+export function seedQueuedTask(request: APIRequestContext, workspaceId: string): Promise<void> {
+  seededQueue ??= (async () => {
+    const task = await post(request, '/api/v1/tasks', {
+      title: 'Rotate the NAS backup drives',
+      workspaceId,
+      assignedTo: 'agent',
+    });
+    const patch = await request.patch(`/api/v1/tasks/${task.id}`, { data: { status: 'ready' } });
+    if (!patch.ok()) throw new Error(`PATCH task failed: ${patch.status()}`);
+  })();
+  return seededQueue;
+}
