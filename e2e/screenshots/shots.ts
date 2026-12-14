@@ -146,6 +146,51 @@ export const SHOTS: Shot[] = [
     },
   },
   {
+    id: 'workspace-create',
+    viewport: { width: 1280, height: 1000 },
+    alt: 'The New workspace drawer with name, location, directory name, goal, wiki binding, git and dependency fields',
+    caption: 'The New workspace drawer. A workspace needs only a name and a directory name.',
+    setup: async ({ request }) => {
+      await seedWorkspaceWithTasks(request);
+      return '/workspaces';
+    },
+    ready: async (page) => {
+      await page.getByRole('button', { name: 'New workspace' }).first().click();
+      const drawer = page.getByRole('dialog');
+      await expect(drawer.getByText('Wiki binding')).toBeVisible();
+      await expect(drawer).toHaveCSS('opacity', '1');
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    },
+  },
+  {
+    id: 'workspace-overview',
+    viewport: { width: 1280, height: 800 },
+    alt: 'The Overview tab of a workspace, next to the Tasks, Files and Chat tabs',
+    caption: 'A workspace has four tabs: Overview, Tasks, Files and Chat.',
+    setup: async ({ request }) => {
+      const workspaceId = await seedWorkspaceWithTasks(request);
+      return `/workspaces/${workspaceId}#overview`;
+    },
+    ready: async (page) => {
+      await expect(page.getByRole('button', { name: /files/i }).first()).toBeVisible();
+    },
+  },
+  {
+    id: 'workspace-task-drawer',
+    viewport: { width: 1280, height: 1000 },
+    alt: 'The task drawer open on a task, with title, description, outcome, plan and assignment fields',
+    caption: 'Click a card to open the task drawer.',
+    setup: async ({ request }) => {
+      const workspaceId = await seedWorkspaceWithTasks(request);
+      return `/workspaces/${workspaceId}#tasks`;
+    },
+    ready: async (page) => {
+      await page.locator('[data-testid="task-card"]').nth(1).click();
+      await expect(page.getByPlaceholder('A clear definition of done').first()).toBeVisible();
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    },
+  },
+  {
     id: 'dashboard',
     viewport: { width: 1280, height: 1100 },
     alt: 'The dashboard: a grid of widgets including a summary, a big number and two charts',

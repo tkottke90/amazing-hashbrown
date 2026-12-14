@@ -1,7 +1,7 @@
 ---
 title: Threads, workspaces and tasks
 order: 2
-updated: 2026-12-13
+updated: 2026-12-14
 redirectFrom:
   - /docs/concepts/workspaces-and-tasks/
 ---
@@ -37,3 +37,7 @@ An agent can get stuck repeating the same step. A loop guard enforces a budget o
 - **Inbox** lists tasks, including ones waiting on you.
 - **Monitoring** shows the task queue and what each provider is doing at the moment.
 - A task's run history shows every run and how it ended.
+
+## Next
+
+[Create a workspace](/docs/workspaces/create-a-workspace/), then see [the task board](/docs/workspaces/task-board/) for how tasks move.

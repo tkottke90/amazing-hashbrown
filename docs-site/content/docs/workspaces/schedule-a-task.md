@@ -1,7 +1,7 @@
 ---
 title: Schedule a task
-order: 3
-updated: 2026-12-13
+order: 14
+updated: 2026-12-14
 redirectFrom:
   - /docs/guides/schedule-a-task/
 ---
