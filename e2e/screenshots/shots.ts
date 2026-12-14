@@ -99,6 +99,25 @@ export const SHOTS: Shot[] = [
     },
   },
   {
+    id: 'wiki-upload-dialog',
+    alt: 'The Upload Wiki dialog with a drop area for an archive, a Wiki ID field and instructions for making a tar.gz',
+    caption:
+      'The Upload Wiki dialog. It shows how to make the archive and which formats it accepts.',
+    setup: async ({ page }) => {
+      await mockWikiGraph(page);
+      return '/wiki';
+    },
+    ready: async (page) => {
+      // The page reloads for each theme, so the dialog is opened here, after every load.
+      await page.getByTitle('Upload Wiki').click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText('Drop archive here or click to browse')).toBeVisible();
+      await expect(dialog).toHaveCSS('opacity', '1');
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    },
+  },
+  {
     id: 'workspaces-list',
     alt: 'The workspaces page listing three workspaces with their task counts',
     caption:
