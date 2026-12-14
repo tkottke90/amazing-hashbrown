@@ -1,7 +1,7 @@
 ---
 title: Install
 order: 3
-updated: 2026-12-13
+updated: 2026-12-14
 redirectFrom:
   - /docs/start-here/install/
 ---
@@ -31,12 +31,13 @@ If you skip the `chown`, the first start fails with a permission error when the 
 ## 3. Run it
 
 ```bash
-docker run -p 3000:3000 -e host=0.0.0.0 -v "$PWD/data:/app/config" amazing-hashbrown:vX.Y.Z
+docker run -p 3000:3000 -v "$PWD/data:/app/config" amazing-hashbrown:vX.Y.Z
 ```
 
 - `-p 3000:3000` publishes the app on port 3000.
-- `-e host=0.0.0.0` makes the app listen on all interfaces inside the container. Without it the app only listens on loopback and you cannot reach it from outside the container.
 - `-v "$PWD/data:/app/config"` is the data folder from step 2.
+
+The app listens on all interfaces by default, so nothing else is needed to reach it. To change the port or other settings, see [Environment variables](/docs/reference/environment-variables/).
 
 Open `http://localhost:3000`.
 
@@ -51,8 +52,6 @@ services:
   amazing-hashbrown:
     image: amazing-hashbrown:vX.Y.Z
     restart: unless-stopped
-    environment:
-      - host=0.0.0.0
     ports:
       - '3000:3000'
     volumes:
