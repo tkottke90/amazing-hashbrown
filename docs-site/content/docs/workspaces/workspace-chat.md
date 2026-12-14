@@ -8,7 +8,7 @@ The **Chat** tab is a conversation that belongs to the workspace. It works like 
 
 ## Ask the agent for a to-do
 
-You can ask the agent to leave you a task instead of doing the work itself, for example "add a to-do for me to upgrade pve-01, I'll do that part myself". It appears in the Backlog lane assigned to you, and the agent does not run it. See [Tasks assigned to you](/docs/workspaces/task-board/#tasks-assigned-to-you).
+You can ask the agent to leave you a task instead of doing the work itself, for example "add a to-do for me to upgrade pve-01, I'll do that part myself". It appears in the Backlog lane assigned to you, and the agent does not run it. See [The task board](/docs/workspaces/task-board/).
 
 ## One rolling thread
 

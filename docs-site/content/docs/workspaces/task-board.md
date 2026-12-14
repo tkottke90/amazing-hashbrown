@@ -28,7 +28,7 @@ The agent can leave you a to-do for a step only a person can do, such as upgradi
 
 If a task assigned to you with the same title is still open, the agent does not create another one. A daily review that finds the same pending update again leaves your existing card alone, so you do not collect duplicates. Once you close it, the next review can create a new one.
 
-Moving a task assigned to you into the Queue asks whether to hand it to the agent. See [Move a card](#move-a-card).
+Moving a task assigned to you into the Queue asks whether to hand it to the agent. See **Move a card** below.
 
 ## Move a card
 
