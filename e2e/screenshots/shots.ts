@@ -6,7 +6,12 @@ import {
   FIRST_CHAT_MESSAGES,
   mockThreadWithMessages,
 } from './fixtures/chat.js';
-import { mockModelProviders } from './fixtures/settings.js';
+import {
+  mockApiKeys,
+  mockMcpServers,
+  mockModelProviders,
+  mockModelSettings,
+} from './fixtures/settings.js';
 import { mockSkillsList } from './fixtures/skills.js';
 import { mockWikiDocument, mockWikiGraph, ROUTER_PAGE_ROUTE } from './fixtures/wiki.js';
 import { seedDashboard, seedWorkspaceWithTasks } from './seed.js';
@@ -183,6 +188,89 @@ export const SHOTS: Shot[] = [
       await expect(dialog).toHaveCSS('opacity', '1');
       await expect(dialog.getByRole('button', { name: 'Refresh model list' })).toBeEnabled();
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    },
+  },
+  {
+    id: 'settings-embeddings',
+    viewport: { width: 1280, height: 600 },
+    alt: 'The Embeddings settings page with embeddings enabled, using Ollama and the nomic-embed-text model',
+    caption:
+      'Settings → Embeddings. The type, endpoint and model for search by meaning. Test connection checks them before you save.',
+    setup: async ({ page }) => {
+      // The model list loads from the embedding endpoint, which does not exist in the throwaway run.
+      await page.route('**/api/v1/providers/models', (route) =>
+        route.fulfill({ json: { ok: true, data: { models: ['nomic-embed-text'] } } }),
+      );
+      return '/settings?section=embeddings';
+    },
+    ready: async (page) => {
+      await expect(page.getByLabel('Enable embeddings')).toBeVisible();
+      await expect(page.getByLabel('Base URL')).toBeVisible();
+    },
+  },
+  {
+    id: 'settings-agent-behavior',
+    viewport: { width: 1280, height: 1000 },
+    alt: 'The Agent behavior settings page with cards for background processing, conversation history, task board, observability and sub-agents',
+    caption:
+      'Settings → Agent behavior. The Sub-Agents card at the bottom manages roles and saves on its own.',
+    setup: async () => '/settings?section=agent-behavior',
+    ready: async (page) => {
+      await expect(page.getByText('Sub-Agents', { exact: true }).first()).toBeVisible();
+      await expect(page.getByLabel('Enable tracing')).toBeVisible();
+    },
+  },
+  {
+    id: 'settings-tools',
+    alt: 'The Tools settings page listing the tools the agent can use, with a search box and a status filter',
+    caption:
+      'Settings → Tools. Select a row to open that tool’s drawer. MCP tools show an MCP source.',
+    setup: async () => '/settings?section=tools',
+    ready: async (page) => {
+      await expect(page.getByLabel('Search tools')).toBeVisible();
+      await expect(page.locator('[data-slot="tool-access-row"]').first()).toBeVisible();
+    },
+  },
+  {
+    id: 'settings-model-settings',
+    viewport: { width: 1280, height: 600 },
+    alt: 'The Model settings page listing a model entry for Ollama and one for Anthropic',
+    caption: 'Settings → Model settings. Each entry overrides pricing or sampling for one model.',
+    setup: async ({ page }) => {
+      await mockModelSettings(page);
+      return '/settings?section=model-settings';
+    },
+    ready: async (page) => {
+      await expect(page.getByRole('button', { name: 'Add model' })).toBeEnabled();
+      await expect(page.getByText('claude-sonnet-4-6').first()).toBeVisible();
+    },
+  },
+  {
+    id: 'settings-mcp-servers',
+    viewport: { width: 1280, height: 600 },
+    alt: 'The MCP Servers settings page with a local stdio server and a remote HTTP server',
+    caption: 'Settings → MCP Servers. Each row has an Enable switch, Edit and Remove.',
+    setup: async ({ page }) => {
+      await mockMcpServers(page);
+      return '/settings?section=mcp-servers';
+    },
+    ready: async (page) => {
+      await expect(page.getByText('notes-files')).toBeVisible();
+      await expect(page.getByText('docs-search')).toBeVisible();
+    },
+  },
+  {
+    id: 'settings-notifications',
+    viewport: { width: 1280, height: 600 },
+    alt: 'The Notifications settings page with the task webhook URL and two named API keys',
+    caption: 'Settings → Notifications. The webhook URL and the keys allowed to use it.',
+    setup: async ({ page }) => {
+      await mockApiKeys(page);
+      return '/settings?section=notifications';
+    },
+    ready: async (page) => {
+      await expect(page.getByText('backup-script')).toBeVisible();
+      await expect(page.getByTestId('webhook-url')).toBeVisible();
     },
   },
 ];

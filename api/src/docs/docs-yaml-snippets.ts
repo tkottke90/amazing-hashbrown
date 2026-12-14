@@ -61,6 +61,7 @@ const SCALAR_KEYS = new Set([
   'defaultProvider',
   'logLevel',
   'mcpConfigDir',
+  'port',
   'projectsRoot',
   'skillsRoot',
   'tempProjectsRoot',

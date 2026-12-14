@@ -62,7 +62,7 @@ providers:
 ```
 ````
 
-Allowed titles are `In the app`, `In config.yaml` and `With an environment variable` (`TAB_TITLES` in `src/tabs.js`). Consecutive headings with these titles form a tab group; any other heading ends it, and a group needs at least two variants or the build fails. Without JavaScript the variants are stacked sections; with it they become tabs and the reader's choice is remembered across pages. Both variants must fit in the `##` section's indexing budget, so a long procedure gets its own page.
+Allowed titles are `In the app`, `In config.yaml`, `With an environment variable` and `By hand` (for a file you edit yourself, such as `SKILL.md` or `mcp.json`) (`TAB_TITLES` in `src/tabs.js`). Consecutive headings with these titles form a tab group; any other heading ends it, and a group needs at least two variants or the build fails. Without JavaScript the variants are stacked sections; with it they become tabs and the reader's choice is remembered across pages. Both variants must fit in the `##` section's indexing budget, so a long procedure gets its own page.
 
 `api/src/docs/docs-yaml-snippets.test.ts` validates every ` ```yaml ` block under an `In config.yaml` heading against the real config schemas. Mark an illustrative, deliberately incomplete block ` ```yaml skip ` and say why in the text.
 

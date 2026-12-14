@@ -12,7 +12,12 @@
 // their headings; content/js/site.js upgrades it to tabs.
 
 /** The only titles that make a `####` heading a tab. One constant, so the docs stay consistent. */
-export const TAB_TITLES = ['In the app', 'In config.yaml', 'With an environment variable'];
+export const TAB_TITLES = [
+  'In the app',
+  'In config.yaml',
+  'With an environment variable',
+  'By hand',
+];
 
 /** @param {string} value */
 const escapeAttr = (value) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');

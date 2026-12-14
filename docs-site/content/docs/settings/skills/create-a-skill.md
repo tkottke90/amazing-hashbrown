@@ -1,16 +1,28 @@
 ---
-title: Write a skill
+title: Create a skill
 order: 1
-updated: 2026-12-13
+updated: 2026-12-14
 redirectFrom:
   - /docs/guides/write-a-skill/
 ---
 
-A skill is a folder with a `SKILL.md` file. The quickest way to make one is to run `/create-skill` in chat and describe what you want. To write it by hand:
+The quickest way to make a skill is to run `/create-skill` in chat and describe what you want. You can also make one in **Settings → Skills**, or write the file by hand.
 
-## The file
+## Create a skill
 
-Create `skills/my-skill/SKILL.md` inside your config directory (or whatever `skillsRoot` is set to):
+#### In the app
+
+1. Open **Settings → Skills** and select **+ New skill**.
+2. Enter a **Name**, such as `my-new-skill`. This becomes the slash command, `/my-new-skill`.
+3. Enter a **Description**. The agent and the slash menu show it, so say when the skill should be used.
+4. Write the **Body**: the instructions the agent follows once the skill is invoked.
+5. Select **Create skill**.
+
+The new skill opens in its drawer, where you can add [scripts and references](/docs/settings/skills/skill-files/) and [evals](/docs/settings/skills/skill-evals/).
+
+#### By hand
+
+Create `skills/my-skill/SKILL.md` inside your config directory, or wherever `skillsRoot` points:
 
 ```markdown
 ---
@@ -26,20 +38,8 @@ When the user pastes a meeting transcript:
 ```
 
 - `name` is the slash command: this skill is `/my-skill`.
-- `description` is what the agent and the slash menu show, so say when to use it.
-- The body is the instructions the agent follows once the skill is invoked. Keep it short, since it takes context.
-
-## Give it tools
-
-If the skill needs a tool that is not always available, list it in a `tools` field in the frontmatter, comma separated. Those tools are only offered to the model while your skill is active. See [Skills and skill-gated tools](/docs/concepts/skills/).
-
-```markdown
-tools: wiki_create_domain
-```
-
-## Scripts and references
-
-Put scripts in a `scripts/` folder and reference documents in `references/`. While the skill is active the agent can read a reference or run a script, and the invocation tells it exactly what is available. Scripts run on the machine hosting the app, so write them as you would any program you were about to run on that machine.
+- `description` is what the agent and the slash menu show.
+- The body is the instructions. Keep it short, since it takes context.
 
 ## Try it
 

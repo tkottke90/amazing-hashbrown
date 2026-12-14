@@ -55,11 +55,11 @@ describe('installTabs', () => {
     expect(html).not.to.contain('data-tabs');
   });
 
-  it(`supports three variants in one group [unit]`, () => {
+  it(`supports every tab title in one group [unit]`, () => {
     const html = render(
       `## X\n\n${TAB_TITLES.map((title) => `#### ${title}\n\nBody.\n`).join('\n')}`,
     );
-    expect(html.match(/<section data-tab=/g)).to.have.length(3);
+    expect(html.match(/<section data-tab=/g)).to.have.length(TAB_TITLES.length);
   });
 
   it(`fails the build for a group with one variant, naming it [unit]`, () => {
