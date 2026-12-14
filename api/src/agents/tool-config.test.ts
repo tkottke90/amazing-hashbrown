@@ -176,6 +176,55 @@ describe('agents/tool-config', () => {
       const resolved = resolveToolSettings(MCP_BASE, toolsConfig);
       expect(resolved.cacheTtlMs).to.equal(null);
     });
+
+    describe('mcpToolDefaults — per-server fallback for enabled', () => {
+      it('resolves disabled when the server default is off and the tool has no override [unit]', () => {
+        const resolved = resolveToolSettings(MCP_BASE, {}, { n8n: { enabled: false } });
+        expect(resolved.enabled).to.equal(false);
+      });
+
+      it('an explicit tools.<id>.enabled: true beats a server default of off [unit]', () => {
+        const toolsConfig: Record<string, ToolEntry> = {
+          'n8n:workflow_search': { enabled: true },
+        };
+        const resolved = resolveToolSettings(MCP_BASE, toolsConfig, { n8n: { enabled: false } });
+        expect(resolved.enabled).to.equal(true);
+      });
+
+      it('an explicit tools.<id>.enabled: false beats a server default of on [unit]', () => {
+        const toolsConfig: Record<string, ToolEntry> = {
+          'n8n:workflow_search': { enabled: false },
+        };
+        const resolved = resolveToolSettings(MCP_BASE, toolsConfig, { n8n: { enabled: true } });
+        expect(resolved.enabled).to.equal(false);
+      });
+
+      it('stays enabled when neither an override nor a server default exists [unit]', () => {
+        const resolved = resolveToolSettings(MCP_BASE, {}, {});
+        expect(resolved.enabled).to.equal(true);
+      });
+
+      it("ignores another server's default [unit]", () => {
+        const resolved = resolveToolSettings(MCP_BASE, {}, { playwright: { enabled: false } });
+        expect(resolved.enabled).to.equal(true);
+      });
+
+      it('does not apply a default for a slug that merely prefixes the tool server [unit]', () => {
+        const hyphenated = { ...MCP_BASE, toolId: 'n8n-prod:workflow_search' };
+        const resolved = resolveToolSettings(hyphenated, {}, { n8n: { enabled: false } });
+        expect(resolved.enabled).to.equal(true);
+      });
+
+      it('never disables a built-in tool, even if a default is keyed to its id [unit]', () => {
+        const resolved = resolveToolSettings(REGULAR, {}, { web_fetch: { enabled: false } });
+        expect(resolved.enabled).to.equal(true);
+      });
+
+      it('never disables an alwaysOn tool [unit]', () => {
+        const resolved = resolveToolSettings(ALWAYS_ON, {}, { wiki_search: { enabled: false } });
+        expect(resolved.enabled).to.equal(true);
+      });
+    });
   });
 
   describe('getExplicitlySubAgentExcludedIds() (issue #408)', () => {
@@ -249,6 +298,38 @@ describe('agents/tool-config', () => {
       expect(mcpItem!.category).to.equal('mcp');
       expect(mcpItem!.mcpServer).to.equal('playwright');
       expect(mcpItem!.enabled).to.equal(true);
+    });
+
+    it('a tool discovered on a default-off server is hidden from MCP discovery until opted in [orchestration]', () => {
+      const store = getToolSettingsStore();
+      store.recordMcpDiscoveryResult(
+        [
+          {
+            toolId: 'playwright:browser_click',
+            name: 'browser_click',
+            description: 'd',
+            mcpServer: 'playwright',
+          },
+          {
+            toolId: 'playwright:browser_type',
+            name: 'browser_type',
+            description: 'd',
+            mcpServer: 'playwright',
+          },
+        ],
+        new Map([['playwright', 'connected']]),
+      );
+      const serverOff = { playwright: { enabled: false } };
+
+      expect(listDiscoverableMcpTools({}, store, serverOff)).to.deep.equal([]);
+      expect(
+        getGloballyEnabledToolIds({}, store, serverOff).has('playwright:browser_click'),
+      ).to.equal(false);
+
+      const optedIn: Record<string, ToolEntry> = { 'playwright:browser_click': { enabled: true } };
+      expect(
+        listDiscoverableMcpTools(optedIn, store, serverOff).map((t) => t.toolId),
+      ).to.deep.equal(['playwright:browser_click']);
     });
 
     it('getGlobalDefaultToolIds()/getGloballyEnabledToolIds() reflect config.yaml overrides', () => {

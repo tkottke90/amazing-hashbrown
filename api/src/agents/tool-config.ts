@@ -10,7 +10,7 @@
 //
 // design: docs/superpowers/specs/2026-09-13-tool-settings-redesign-design.md §3
 
-import { env, type ToolEntry } from '../config/env.js';
+import { env, type McpToolDefaults, type ToolEntry } from '../config/env.js';
 import { TOOL_CATALOG, type ToolCategory } from './tool-catalog.js';
 import {
   getToolSettingsStore,
@@ -124,6 +124,7 @@ export function getStoredToolEntry(
 export function resolveToolSettings(
   base: CatalogDefaults,
   toolsConfig: Record<string, ToolEntry> = env.tools,
+  mcpDefaults: McpToolDefaults = env.mcpToolDefaults,
 ): ResolvedToolSettingItem {
   const stored = getStoredToolEntry(base.toolId, toolsConfig);
 
@@ -141,7 +142,15 @@ export function resolveToolSettings(
   // alwaysOn, with no way to turn it back off. subAgent is computed exactly
   // like any other tool's: an explicit stored override, else the legacy
   // membership default.
-  const enabled = base.alwaysOn ? true : (stored?.enabled ?? true);
+  // An MCP tool with no explicit override falls back to its server's default
+  // (mcpToolDefaults.<slug>.enabled), then to true. The slug is the display
+  // id's prefix — hyphen-only, so the first colon is unambiguous (same
+  // assumption toBoundMatchKeys() below relies on).
+  const mcpServerDefault =
+    base.category === 'mcp'
+      ? mcpDefaults[base.toolId.slice(0, Math.max(base.toolId.indexOf(':'), 0))]?.enabled
+      : undefined;
+  const enabled = base.alwaysOn ? true : (stored?.enabled ?? mcpServerDefault ?? true);
   const defaultInclude: ResolvedDefaultInclude = {
     // MCP-category tools default to NOT bound by chat/workspace chat/task
     // runs (issue #408) — every other category still defaults true. `stored`
@@ -222,9 +231,10 @@ function mcpDefaultsFor(row: ToolSettingRow): CatalogDefaults {
 export function listResolvedToolSettings(
   toolsConfig: Record<string, ToolEntry> = env.tools,
   store: ToolSettingsStore = getToolSettingsStore(),
+  mcpDefaults: McpToolDefaults = env.mcpToolDefaults,
 ): ResolvedToolSettingItem[] {
   const catalogItems = TOOL_CATALOG.map((entry) =>
-    resolveToolSettings(catalogDefaultsFor(entry), toolsConfig),
+    resolveToolSettings(catalogDefaultsFor(entry), toolsConfig, mcpDefaults),
   );
   // store.list() returns EVERY tool_settings row, including the catalog
   // identity rows seedCatalogDefaults() writes for built-in/wiki/skill-gated
@@ -235,16 +245,17 @@ export function listResolvedToolSettings(
   const mcpItems = store
     .list()
     .filter((row) => row.category === 'mcp')
-    .map((row) => resolveToolSettings(mcpDefaultsFor(row), toolsConfig));
+    .map((row) => resolveToolSettings(mcpDefaultsFor(row), toolsConfig, mcpDefaults));
   return [...catalogItems, ...mcpItems];
 }
 
 export function getGlobalDefaultToolIds(
   toolsConfig: Record<string, ToolEntry> = env.tools,
   store: ToolSettingsStore = getToolSettingsStore(),
+  mcpDefaults: McpToolDefaults = env.mcpToolDefaults,
 ): Set<string> {
   return new Set(
-    listResolvedToolSettings(toolsConfig, store)
+    listResolvedToolSettings(toolsConfig, store, mcpDefaults)
       .filter((t) => t.enabled && t.defaultInclude.chat)
       .map((t) => t.toolId),
   );
@@ -253,9 +264,10 @@ export function getGlobalDefaultToolIds(
 export function getGloballyEnabledToolIds(
   toolsConfig: Record<string, ToolEntry> = env.tools,
   store: ToolSettingsStore = getToolSettingsStore(),
+  mcpDefaults: McpToolDefaults = env.mcpToolDefaults,
 ): Set<string> {
   return new Set(
-    listResolvedToolSettings(toolsConfig, store)
+    listResolvedToolSettings(toolsConfig, store, mcpDefaults)
       .filter((t) => t.enabled)
       .map((t) => t.toolId),
   );
@@ -270,9 +282,10 @@ export function getGloballyEnabledToolIds(
 export function getCacheableToolIds(
   toolsConfig: Record<string, ToolEntry> = env.tools,
   store: ToolSettingsStore = getToolSettingsStore(),
+  mcpDefaults: McpToolDefaults = env.mcpToolDefaults,
 ): Set<string> {
   return new Set(
-    listResolvedToolSettings(toolsConfig, store)
+    listResolvedToolSettings(toolsConfig, store, mcpDefaults)
       .filter((t) => t.category === 'mcp' && t.cacheable)
       .map((t) => t.toolId),
   );
@@ -284,9 +297,10 @@ export function getCacheableToolIds(
 export function getSubAgentToolIds(
   toolsConfig: Record<string, ToolEntry> = env.tools,
   store: ToolSettingsStore = getToolSettingsStore(),
+  mcpDefaults: McpToolDefaults = env.mcpToolDefaults,
 ): Set<string> {
   return new Set(
-    listResolvedToolSettings(toolsConfig, store)
+    listResolvedToolSettings(toolsConfig, store, mcpDefaults)
       .filter(
         (t) => t.enabled && t.defaultInclude.subAgent && !SUB_AGENT_HARD_EXCLUDED_IDS.has(t.toolId),
       )
@@ -348,8 +362,9 @@ export interface DiscoverableMcpTool {
 export function listDiscoverableMcpTools(
   toolsConfig: Record<string, ToolEntry> = env.tools,
   store: ToolSettingsStore = getToolSettingsStore(),
+  mcpDefaults: McpToolDefaults = env.mcpToolDefaults,
 ): DiscoverableMcpTool[] {
-  return listResolvedToolSettings(toolsConfig, store)
+  return listResolvedToolSettings(toolsConfig, store, mcpDefaults)
     .filter((t) => t.category === 'mcp' && t.enabled)
     .map((t) => ({ toolId: t.toolId, name: t.name, description: t.description }));
 }
@@ -359,8 +374,9 @@ export function listDiscoverableMcpTools(
 export function listAllMcpToolRows(
   toolsConfig: Record<string, ToolEntry> = env.tools,
   store: ToolSettingsStore = getToolSettingsStore(),
+  mcpDefaults: McpToolDefaults = env.mcpToolDefaults,
 ): { toolId: string; enabled: boolean }[] {
-  return listResolvedToolSettings(toolsConfig, store)
+  return listResolvedToolSettings(toolsConfig, store, mcpDefaults)
     .filter((t) => t.category === 'mcp')
     .map((t) => ({ toolId: t.toolId, enabled: t.enabled }));
 }
