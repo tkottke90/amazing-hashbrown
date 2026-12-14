@@ -1,7 +1,9 @@
 ---
 title: Your first chat
-section: Start here
-order: 4
+order: 5
+updated: 2026-12-13
+redirectFrom:
+  - /docs/start-here/first-chat/
 ---
 
 With a provider connected, open the app at `http://localhost:3000`.
@@ -37,4 +39,4 @@ The agent has a built-in way to look up how this app works. If you ask it someth
 ## Next
 
 - [Context is scarce](/docs/concepts/context-is-scarce/): why the app behaves the way it does.
-- [LLM Wiki as agent memory](/docs/concepts/llm-wiki/): what the agent remembers and where.
+- [LLM Wiki as agent memory](/docs/wiki/llm-wiki/): what the agent remembers and where.

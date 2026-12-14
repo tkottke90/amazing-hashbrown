@@ -1,10 +1,12 @@
 ---
 title: Install
-section: Start here
-order: 2
+order: 3
+updated: 2026-12-13
+redirectFrom:
+  - /docs/start-here/install/
 ---
 
-amazing-hashbrown is distributed as a Docker image attached to each GitHub release. You need [Docker](https://docs.docker.com/get-docker/) and a model to talk to (see [Connect a model provider](/docs/start-here/connect-a-provider/)).
+amazing-hashbrown is distributed as a Docker image attached to each GitHub release. You need [Docker](https://docs.docker.com/get-docker/) and a model to talk to (see [Connect a model provider](/docs/get-started/connect-a-provider/)).
 
 ## 1. Load the image
 

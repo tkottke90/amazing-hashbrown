@@ -1,7 +1,9 @@
 ---
 title: Connect a model provider
-section: Start here
-order: 3
+order: 4
+updated: 2026-12-13
+redirectFrom:
+  - /docs/start-here/connect-a-provider/
 ---
 
 A **provider** is a model backend the app sends your prompts to. A fresh install has none, so connect one before you chat. The quickest way to start on your own hardware is [Ollama](https://ollama.com).
@@ -32,4 +34,4 @@ Wiki search ranks results with an embedding model when one is available, and fal
 
 ## Other providers
 
-OpenAI, Anthropic, Azure OpenAI and OpenAI-compatible gateways are also supported. See [Configure providers](/docs/guides/configure-providers/). Read the data note there first if you are choosing a remote provider: your prompts go to that service.
+OpenAI, Anthropic, Azure OpenAI and OpenAI-compatible gateways are also supported. See [Model providers](/docs/settings/model-providers/). Read the data note there first if you are choosing a remote provider: your prompts go to that service.

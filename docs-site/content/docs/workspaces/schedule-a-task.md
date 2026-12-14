@@ -1,7 +1,9 @@
 ---
 title: Schedule a task
-section: Guides
-order: 4
+order: 3
+updated: 2026-12-13
+redirectFrom:
+  - /docs/guides/schedule-a-task/
 ---
 
 A task can run once at a set time, or repeat on a cron schedule.

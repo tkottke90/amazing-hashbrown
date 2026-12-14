@@ -1,7 +1,7 @@
 ---
 title: Configuration
-section: Reference
-order: 1
+order: 2
+updated: 2026-12-13
 ---
 
 The app is configured by one YAML file, `config.yaml`, in the config directory (the folder you mount at `/app/config` in Docker). Most of it can also be edited in the app under **Settings**.
@@ -26,7 +26,7 @@ The app is configured by one YAML file, `config.yaml`, in the config directory (
 | `mcpConfigDir`    | string | `./mcp`        | Where MCP server definitions live.                                                                             |
 | `artifactRoot`    | string | `./artifacts`  | Where uploaded and generated files are stored.                                                                 |
 | `defaultProvider` | string | first provider | Name of the provider used when none is chosen.                                                                 |
-| `providers`       | list   | empty          | Model providers. See [Configure providers](/docs/guides/configure-providers/).                                 |
+| `providers`       | list   | empty          | Model providers. See [Model providers](/docs/settings/model-providers/).                                       |
 | `favoriteModels`  | list   | empty          | Provider and model pairs pinned to the top of the chat provider menu.                                          |
 
 Relative paths are resolved from the config directory.

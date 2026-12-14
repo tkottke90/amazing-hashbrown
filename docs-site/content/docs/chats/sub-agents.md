@@ -1,7 +1,9 @@
 ---
 title: Sub-agents and roles
-section: Concepts
-order: 7
+order: 3
+updated: 2026-12-13
+redirectFrom:
+  - /docs/concepts/sub-agents/
 ---
 
 An agent can hand part of its work to a **sub-agent**: a separate, background run with its own goal. This is useful when a job splits into independent pieces, or when a smaller, cheaper model can do a piece of it.

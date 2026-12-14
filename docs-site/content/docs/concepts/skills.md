@@ -1,14 +1,14 @@
 ---
 title: Skills and skill-gated tools
-section: Concepts
 order: 4
+updated: 2026-12-13
 ---
 
 A **skill** is a short set of written instructions the agent follows for a specific job. It is a folder with a `SKILL.md` file, and optionally scripts and reference documents. Skills are how the harness teaches the agent a procedure without putting that procedure in every prompt.
 
 ## Using a skill
 
-Type `/` in the chat input to see the skills available. Pick one, and its instructions are loaded for that turn. The app ships with a few: `/create-workspace`, `/create-project`, `/create-skill`, `/ingest-document` and `/resolve-file-conflict`. You can add your own. See [Write a skill](/docs/guides/write-a-skill/).
+Type `/` in the chat input to see the skills available. Pick one, and its instructions are loaded for that turn. The app ships with a few: `/create-workspace`, `/create-project`, `/create-skill`, `/ingest-document` and `/resolve-file-conflict`. You can add your own. See [Write a skill](/docs/settings/skills/create-a-skill/).
 
 The agent can also load a skill itself when a job calls for one. That is how tasks and sub-agents, which have no human typing slash commands, use them.
 

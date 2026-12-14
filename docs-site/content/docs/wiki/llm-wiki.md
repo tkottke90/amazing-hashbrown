@@ -1,7 +1,9 @@
 ---
 title: LLM Wiki as agent memory
-section: Concepts
-order: 3
+order: 2
+updated: 2026-12-13
+redirectFrom:
+  - /docs/concepts/llm-wiki/
 ---
 
 A chat model forgets everything between conversations. The usual fix is to stuff a summary into every prompt, which is exactly what a small context window cannot afford. This harness uses an **LLM Wiki** instead: a folder of Markdown pages that the agent searches and reads when it needs them, and writes to when it learns something.
@@ -52,4 +54,4 @@ Pages written about code carry a record of the repository and commit they were w
 - A write the agent is unsure about can be turned into a task for you to review instead of being written straight away.
 - The wiki has a lint check that finds broken structure, so a corrupted page does not silently poison searches.
 
-Next: [Use the wiki](/docs/guides/use-the-wiki/).
+Next: [Use the wiki](/docs/wiki/use-the-wiki/).

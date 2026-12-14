@@ -123,3 +123,7 @@ through `components/task-board/board-move.ts` (`requestMove` /
 `performMove`), which asks for any input the move `needs` via the app-root
 `MovePrompts`, applies it optimistically, and rolls back with the server's
 reason on a rejection.
+
+## Documentation screenshots
+
+Some screens appear as generated screenshots in the public docs (`docs-site/content/img/docs/`, defined in `e2e/screenshots/shots.ts`). If you change a captured screen, re-run `npm run docs:screenshots` and commit the new PNGs in the same PR; nothing in CI regenerates them. Also keep button and field names in step with the docs: Docs Pages quote them exactly.

@@ -1,7 +1,9 @@
 ---
 title: Human-in-the-loop
-section: Concepts
-order: 8
+order: 2
+updated: 2026-12-13
+redirectFrom:
+  - /docs/concepts/human-in-the-loop/
 ---
 
 An agent that never asks is an agent that guesses. This harness lets the agent stop and ask you.

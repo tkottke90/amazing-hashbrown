@@ -7,18 +7,13 @@ import { openInChatGptUrl, openInClaudeUrl } from './src/open-in-ai.js';
 import { toRawMarkdown } from './src/raw-markdown.js';
 import { installFigures, pngSize } from './src/figure.js';
 import { themeInitScript } from './src/theme.js';
+import { breadcrumbs, buildDocsTree, neighbours } from './src/docs-tree.js';
+import { collectRedirects } from './src/redirects.js';
+import { installTabs } from './src/tabs.js';
 
 const require = createRequire(import.meta.url);
 // Workspace deps are hoisted to the repo root, so resolve the package directory instead of assuming a path.
 const fontFiles = (pkg) => join(dirname(require.resolve(`${pkg}/package.json`)), 'files');
-
-// Docs Sections appear in this order; any other section sorts after, alphabetically.
-const SECTION_ORDER = ['Start here', 'Concepts', 'Guides', 'Reference'];
-
-function sectionRank(name) {
-  const index = SECTION_ORDER.indexOf(name);
-  return index === -1 ? SECTION_ORDER.length : index;
-}
 
 export default function (eleventyConfig) {
   eleventyConfig.addPlugin(syntaxHighlight);
@@ -55,6 +50,8 @@ export default function (eleventyConfig) {
   eleventyConfig.amendLibrary('md', (md) =>
     installFigures(md, (src) => pngSize(readFileSync(join('content', src)))),
   );
+  // `#### In the app` / `#### In config.yaml` runs become tab groups (see src/tabs.js).
+  eleventyConfig.amendLibrary('md', installTabs);
 
   // /docs/concepts/llm-wiki/ -> /docs/concepts/llm-wiki.md
   eleventyConfig.addFilter('rawMarkdownPath', (url) => `${url.replace(/\/$/, '')}.md`);
@@ -66,46 +63,51 @@ export default function (eleventyConfig) {
   eleventyConfig.addFilter('openInClaude', openInClaudeUrl);
   eleventyConfig.addFilter('openInChatGpt', openInChatGptUrl);
 
-  // Every Docs Page, ordered by Docs Section then `order` then title.
-  eleventyConfig.addCollection('docPages', (collectionApi) =>
-    collectionApi.getFilteredByGlob('content/docs/**/*.md').sort((a, b) => {
-      const sa = a.data.section || 'Uncategorized';
-      const sb = b.data.section || 'Uncategorized';
-      if (sa !== sb) return sectionRank(sa) - sectionRank(sb) || sa.localeCompare(sb);
-      const orderA = a.data.order ?? Number.MAX_SAFE_INTEGER;
-      const orderB = b.data.order ?? Number.MAX_SAFE_INTEGER;
-      if (orderA !== orderB) return orderA - orderB;
-      return (a.data.title || '').localeCompare(b.data.title || '');
-    }),
-  );
+  // The Docs Page tree is derived from the directory layout (see src/docs-tree.js). Collections and
+  // template data only ever hold plain { url, title, children } objects: the full tree has parent
+  // links and page data that must not be serialised, so it stays in this closure for the filters.
+  /** @type {import('./src/docs-tree.js').DocTree | null} */
+  let tree = null;
+  const docsTree = () => {
+    if (!tree) throw new Error('Docs tree is not built yet: the docPages collection runs first');
+    return tree;
+  };
 
-  eleventyConfig.addCollection('docsBySection', (collectionApi) => {
-    const sections = new Map();
-    for (const page of collectionApi.getFilteredByGlob('content/docs/**/*.md')) {
-      const sectionName = page.data.section || 'Uncategorized';
-      if (!sections.has(sectionName)) sections.set(sectionName, []);
-      sections.get(sectionName).push(page);
-    }
-    for (const sectionPages of sections.values()) {
-      sectionPages.sort((a, b) => {
-        const orderA = a.data.order ?? Number.MAX_SAFE_INTEGER;
-        const orderB = b.data.order ?? Number.MAX_SAFE_INTEGER;
-        if (orderA !== orderB) return orderA - orderB;
-        return (a.data.title || '').localeCompare(b.data.title || '');
-      });
-    }
-    return [...sections.entries()]
-      .sort(([a], [b]) => sectionRank(a) - sectionRank(b) || a.localeCompare(b))
-      .map(([name, sectionPages]) => ({ name, pages: sectionPages }));
+  // Every Docs Page in sidebar order (depth-first). Used by the raw Markdown export.
+  eleventyConfig.addCollection('docPages', (collectionApi) => {
+    tree = buildDocsTree(collectionApi.getFilteredByGlob('content/docs/**/*.md'));
+    return tree.flat.map((node) => node.page);
   });
 
-  // Previous/next within the full ordered list, crossing Docs Section boundaries.
-  eleventyConfig.addFilter('neighbours', (pages, url) => {
-    const index = pages.findIndex((p) => p.url === url);
-    return {
-      prev: index > 0 ? pages[index - 1] : null,
-      next: index >= 0 && index < pages.length - 1 ? pages[index + 1] : null,
+  // Old URLs that now redirect, for content/redirects.njk.
+  eleventyConfig.addCollection('docRedirects', (collectionApi) =>
+    collectRedirects(collectionApi.getFilteredByGlob('content/docs/**/*.md')),
+  );
+
+  /** @param {import('./src/docs-tree.js').DocNode} node */
+  const plain = (node) => ({ url: node.url, title: node.title });
+
+  // The sidebar: the whole tree with each node flagged `current` / `open` for this page.
+  eleventyConfig.addFilter('docsNav', (url) => {
+    /** @param {import('./src/docs-tree.js').DocNode} node @returns {any} */
+    const annotate = (node) => {
+      const children = node.children.map(annotate);
+      return {
+        ...plain(node),
+        current: node.url === url,
+        open: node.url === url || children.some((child) => child.open),
+        children,
+      };
     };
+    return annotate(docsTree().root);
+  });
+  eleventyConfig.addFilter('breadcrumbs', (url) => breadcrumbs(docsTree(), url));
+  eleventyConfig.addFilter('docChildren', (url) =>
+    (docsTree().nodes.get(url)?.children ?? []).map(plain),
+  );
+  eleventyConfig.addFilter('neighbours', (url) => {
+    const { prev, next } = neighbours(docsTree(), url);
+    return { prev: prev && plain(prev), next: next && plain(next) };
   });
 
   return {

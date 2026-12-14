@@ -6,7 +6,7 @@ import { TAGS, TestSuite, suiteRunner } from '@tkottke90/playwrite-test-runner';
 // Fixture releases (docs-site/src/fixtures/releases.json): v1.13.0 is the first release with the
 // clean image name, v1.12.0..v1.10.14 are older, v1.10.13 is cut by the 5-release limit, and
 // v1.14.0-rc.1 is a prerelease that must never appear.
-const DOC_PAGE = '/docs/start-here/why/';
+const DOC_PAGE = '/docs/get-started/why/';
 
 export const DocsSite: TestSuite = {
   id: 110,
@@ -121,9 +121,9 @@ export const DocsSite: TestSuite = {
         await expect(page.getByRole('status')).toContainText('Copied');
 
         const copied = await page.evaluate(() => navigator.clipboard.readText());
-        const raw = await (await page.request.get('/docs/start-here/why.md')).text();
+        const raw = await (await page.request.get('/docs/get-started/why.md')).text();
         expect(copied).toBe(raw);
-        expect(copied).not.toContain('section: Start here');
+        expect(copied).not.toContain('updated: ');
 
         for (const [name, host] of [
           ['Open in Claude', 'https://claude.ai/new'],
@@ -131,7 +131,7 @@ export const DocsSite: TestSuite = {
         ] as const) {
           const href = (await page.getByRole('link', { name }).getAttribute('href')) ?? '';
           expect(href.startsWith(host)).toBe(true);
-          expect(decodeURIComponent(href)).toContain('/docs/start-here/why.md');
+          expect(decodeURIComponent(href)).toContain('/docs/get-started/why.md');
         }
       },
     },
@@ -198,7 +198,7 @@ export const DocsSite: TestSuite = {
         'The figure shows its caption and a loaded image, and switching theme swaps in the dark screenshot',
       test: async ({ page }) => {
         await page.emulateMedia({ colorScheme: 'light' });
-        await page.goto('/docs/start-here/first-chat/');
+        await page.goto('/docs/get-started/first-chat/');
 
         const figure = page.getByRole('figure');
         await figure.scrollIntoViewIfNeeded();
@@ -217,6 +217,90 @@ export const DocsSite: TestSuite = {
         } finally {
           await page.evaluate(() => localStorage.removeItem('theme'));
         }
+      },
+    },
+    {
+      tag: [TAGS.Smoke],
+      action: 'Open a deeply nested Docs Page and look at the sidebar and breadcrumbs',
+      expectedOutcome:
+        'The sidebar opens the branches that lead to the page and leaves the others collapsed, and the breadcrumbs list every parent down to the page',
+      test: async ({ page }) => {
+        await page.goto('/docs/settings/model-providers/add-an-ollama-provider/');
+
+        const sidebar = page.getByRole('navigation', { name: 'Docs pages' }).last();
+        await expect(sidebar.getByRole('link', { name: 'Add an Ollama provider' })).toHaveAttribute(
+          'aria-current',
+          'page',
+        );
+        // A sibling branch stays collapsed, so its pages are not visible.
+        await expect(sidebar.getByRole('link', { name: 'Why this exists' })).toBeHidden();
+
+        const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+        await expect(crumbs.getByRole('link', { name: 'Settings' })).toBeVisible();
+        await expect(crumbs.getByRole('link', { name: 'Model providers' })).toBeVisible();
+      },
+    },
+    {
+      tag: [TAGS.Smoke],
+      action:
+        'Open a page with in-the-app and config.yaml variants, switch tab, then open another page',
+      expectedOutcome:
+        'The tab switches, and the same choice is applied to the next page with a tab group',
+      test: async ({ page }) => {
+        const first = '/docs/settings/model-providers/add-an-ollama-provider/';
+        const second = '/docs/settings/model-providers/add-an-anthropic-provider/';
+        try {
+          await page.goto(first);
+          await expect(page.getByRole('tab', { name: 'In the app' })).toHaveAttribute(
+            'aria-selected',
+            'true',
+          );
+
+          await page.getByRole('tab', { name: 'In config.yaml' }).click();
+          await expect(page.getByRole('tab', { name: 'In config.yaml' })).toHaveAttribute(
+            'aria-selected',
+            'true',
+          );
+          await expect(page.getByRole('tabpanel')).toContainText('type: ollama');
+
+          await page.goto(second);
+          await expect(page.getByRole('tab', { name: 'In config.yaml' })).toHaveAttribute(
+            'aria-selected',
+            'true',
+          );
+        } finally {
+          await page.evaluate(() => localStorage.removeItem('docs-tab'));
+        }
+      },
+    },
+    {
+      tag: [TAGS.Smoke],
+      action: 'Open a tabbed Docs Page with JavaScript disabled',
+      expectedOutcome: 'Both variants are on the page as stacked sections under their headings',
+      test: async ({ browser }) => {
+        const context = await browser.newContext({ javaScriptEnabled: false });
+        try {
+          const page = await context.newPage();
+          await page.goto('/docs/settings/model-providers/add-an-ollama-provider/');
+          await expect(page.getByRole('heading', { level: 4, name: 'In the app' })).toBeVisible();
+          await expect(
+            page.getByRole('heading', { level: 4, name: 'In config.yaml' }),
+          ).toBeVisible();
+        } finally {
+          await context.close();
+        }
+      },
+    },
+    {
+      tag: [TAGS.Smoke],
+      action: 'Open a Docs Page by its old URL from before the restructure',
+      expectedOutcome: 'The old URL lands on the page at its new location',
+      test: async ({ page }) => {
+        await page.goto('/docs/guides/configure-providers/');
+        await page.waitForURL(/\/docs\/settings\/model-providers\/$/);
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Model providers' }),
+        ).toBeVisible();
       },
     },
   ],

@@ -1,17 +1,31 @@
+{# Recursive sidebar tree. Branches holding the current page are open; works without JS (native <details>). #}
+{% macro navItem(node) %}
+  {% if node.children.length %}
+  <li>
+    <details {% if node.open %}open{% endif %}>
+      <summary class="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm hover:bg-surface-sunken">
+        <a href="{{ node.url }}" {% if node.current %}aria-current="page"{% endif %}
+          class="min-w-0 flex-1 no-underline {% if node.current %}font-bold text-accent-soft-fg{% else %}text-fg{% endif %}">{{ node.title }}</a>
+      </summary>
+      <ul class="ml-3 border-l border-border pl-2">
+        {% for child in node.children %}{{ navItem(child) }}{% endfor %}
+      </ul>
+    </details>
+  </li>
+  {% else %}
+  <li>
+    <a href="{{ node.url }}" {% if node.current %}aria-current="page"{% endif %}
+      class="block rounded-md px-2 py-1 text-sm no-underline {% if node.current %}bg-accent-soft-bg font-bold text-accent-soft-fg{% else %}text-fg hover:bg-surface-sunken{% endif %}">{{ node.title }}</a>
+  </li>
+  {% endif %}
+{% endmacro %}
+{% set navRoot = page.url | docsNav %}
 <nav aria-label="Docs pages">
-        {% for section in collections.docsBySection %}
-        <div class="mb-6">
-          <h2 class="mb-2 text-xs font-bold uppercase tracking-caps text-fg-muted">{{ section.name }}</h2>
-          <ul>
-            {% for docPage in section.pages %}
-            <li>
-              <a href="{{ docPage.url }}" {% if docPage.url == page.url %}aria-current="page"{% endif %}
-                class="block rounded-md px-2 py-1 text-sm no-underline {% if docPage.url == page.url %}bg-accent-soft-bg font-bold text-accent-soft-fg{% else %}text-fg hover:bg-surface-sunken{% endif %}">
-                {{ docPage.data.title }}
-              </a>
-            </li>
-            {% endfor %}
-          </ul>
-        </div>
-        {% endfor %}
-      </nav>
+  <ul>
+    <li>
+      <a href="{{ navRoot.url }}" {% if navRoot.current %}aria-current="page"{% endif %}
+        class="block rounded-md px-2 py-1 text-sm no-underline {% if navRoot.current %}bg-accent-soft-bg font-bold text-accent-soft-fg{% else %}text-fg hover:bg-surface-sunken{% endif %}">{{ navRoot.title }}</a>
+    </li>
+    {% for child in navRoot.children %}{{ navItem(child) }}{% endfor %}
+  </ul>
+</nav>

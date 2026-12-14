@@ -1,7 +1,9 @@
 ---
 title: Dashboards and widgets
-section: Concepts
-order: 6
+order: 2
+updated: 2026-12-13
+redirectFrom:
+  - /docs/concepts/dashboards/
 ---
 
 The **Dashboard** is the home page of the app: a grid of cards called **widgets**, each showing one piece of information. You can have several dashboards and switch between them, each with its own widgets, name, description and density (compact or roomy spacing).
@@ -30,4 +32,4 @@ A widget's footer says where its last write came from: you, through the drawer, 
 
 Widgets are ordered, not placed at coordinates. Turn on **Edit mode** to drag a widget to a new position (everything between shifts by one) and to resize it. Spacer widgets are only visible in edit mode. Edit mode always starts off when the page loads.
 
-Next: [Build a dashboard](/docs/guides/build-a-dashboard/).
+Next: [Build a dashboard](/docs/dashboards/build-a-dashboard/).

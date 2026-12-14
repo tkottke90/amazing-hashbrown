@@ -15,23 +15,58 @@ npm run serve:fixture --workspace docs-site     # serve with fake Releases (what
 - `content/docs/**/*.md` — Docs Pages. One Markdown file each. Nothing else goes in this directory: everything in it is published _and_ indexed for the agent (see "Docs Pages are also agent input").
 - `content/index.njk`, `content/downloads.njk`, `content/_includes/` — landing page, Downloads page and layouts.
 - `content/_data/releases.js` — fetches GitHub Releases at build time. `content/_data/site.js` — site URL, repo, `firstCleanTag`.
-- `src/*.js` — pure logic (release shaping, download commands, last-updated dates, open-in-AI links, raw Markdown export), each with an adjacent `*.test.js`. Put new logic here, not in templates.
+- `src/*.js` — pure logic (the Docs Page tree, redirects, tab grouping, release shaping, download commands, last-updated dates, open-in-AI links, raw Markdown export), each with an adjacent `*.test.js`. Put new logic here, not in templates.
 - `content/js/site.js` — the only client script. Pages and commands must stay readable without it.
 
 This workspace is plain ESM JavaScript with `// @ts-check` and JSDoc, not TypeScript, because Eleventy loads these files directly with no build step.
 
 ## Writing a Docs Page
 
+### Structure: the directory is the tree
+
+`content/docs/` is organised by app area (`get-started/`, `chats/`, `wiki/`, `workspaces/`, `dashboards/`, `activity-and-reports/`, `settings/`, `concepts/`, `reference/`; order is `AREA_ORDER` in `src/docs-tree.js`). A folder's `index.md` is the parent page and the other files in it are its children, to any depth. There is no `parent:` or `section:` field: the URL, sidebar and breadcrumbs all come from the path. The build fails on a folder without an `index.md`, on a page with no `title`, and on a leftover `section:`.
+
+**Splitting rule:** a section of the app gets child pages only if it has more than one distinct task or object. A single form (General, Storage, Embeddings) is one page. Each page answers one question, and each `##` section is self-contained (see "Docs Pages are also agent input").
+
 Frontmatter:
 
 ```yaml
 ---
-title: Install
-section: Start here # Start here | Concepts | Guides | Reference
-order: 2 # position within the section
+title: Add an Ollama provider
+order: 1 # position among siblings; ties sort by title
 updated: 2026-12-01 # optional; overrides the git commit date
+redirectFrom: # optional; URLs this page used to live at
+  - /docs/guides/configure-providers/
 ---
 ```
+
+When you move or rename a page, list its old URL in `redirectFrom`. The host is a static bucket with no server-side redirects, so the build writes a small redirect page at each old URL (`content/redirects.njk`). `git mv` resets the git-derived last-updated date, so set `updated:` to the page's previous date when moving it.
+
+### Show both ways: UI and `config.yaml`
+
+For anything that can be set in the app _and_ in `config.yaml` (or an environment variable), give each way its own `####` heading, in this order. The headings are plain Markdown, so the raw export and the agent index see both:
+
+````markdown
+## Add an Ollama provider
+
+#### In the app
+
+1. Open **Settings → Model providers** and select **Add provider**.
+
+#### In config.yaml
+
+```yaml
+providers:
+  - name: local
+    type: ollama
+```
+````
+
+Allowed titles are `In the app`, `In config.yaml` and `With an environment variable` (`TAB_TITLES` in `src/tabs.js`). Consecutive headings with these titles form a tab group; any other heading ends it, and a group needs at least two variants or the build fails. Without JavaScript the variants are stacked sections; with it they become tabs and the reader's choice is remembered across pages. Both variants must fit in the `##` section's indexing budget, so a long procedure gets its own page.
+
+`api/src/docs/docs-yaml-snippets.test.ts` validates every ` ```yaml ` block under an `In config.yaml` heading against the real config schemas. Mark an illustrative, deliberately incomplete block ` ```yaml skip ` and say why in the text.
+
+### Writing
 
 - **Voice:** direct and plain. No superlatives, no marketing. Say what a thing does and what it does not.
 - **Verify every claim against the code.** Read the code or the `GLOSSARY.md` entry before writing a sentence about behaviour. If you cannot verify a UI detail, leave it out or say so. A wrong doc is worse than a missing one.

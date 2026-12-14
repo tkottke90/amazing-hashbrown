@@ -1,7 +1,9 @@
 ---
 title: Threads, workspaces and tasks
-section: Concepts
-order: 5
+order: 2
+updated: 2026-12-13
+redirectFrom:
+  - /docs/concepts/workspaces-and-tasks/
 ---
 
 ## Threads

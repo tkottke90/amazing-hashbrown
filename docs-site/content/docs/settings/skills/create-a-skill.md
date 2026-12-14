@@ -1,7 +1,9 @@
 ---
 title: Write a skill
-section: Guides
-order: 3
+order: 1
+updated: 2026-12-13
+redirectFrom:
+  - /docs/guides/write-a-skill/
 ---
 
 A skill is a folder with a `SKILL.md` file. The quickest way to make one is to run `/create-skill` in chat and describe what you want. To write it by hand:

@@ -1,7 +1,9 @@
 ---
 title: Build a dashboard
-section: Guides
-order: 5
+order: 3
+updated: 2026-12-13
+redirectFrom:
+  - /docs/guides/build-a-dashboard/
 ---
 
 ## Make a dashboard

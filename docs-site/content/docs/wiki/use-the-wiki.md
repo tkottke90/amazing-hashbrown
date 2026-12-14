@@ -1,10 +1,12 @@
 ---
 title: Use the wiki
-section: Guides
-order: 2
+order: 3
+updated: 2026-12-13
+redirectFrom:
+  - /docs/guides/use-the-wiki/
 ---
 
-This guide covers the practical ways to put knowledge in the wiki and get it back out. For the idea behind it, read [LLM Wiki as agent memory](/docs/concepts/llm-wiki/).
+This guide covers the practical ways to put knowledge in the wiki and get it back out. For the idea behind it, read [LLM Wiki as agent memory](/docs/wiki/llm-wiki/).
 
 ## Browse and edit
 

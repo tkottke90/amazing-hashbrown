@@ -1,7 +1,9 @@
 ---
 title: Why this exists
-section: Start here
-order: 1
+order: 2
+updated: 2026-12-13
+redirectFrom:
+  - /docs/start-here/why/
 ---
 
 amazing-hashbrown is a harness for running an AI assistant on models you host yourself. It exists because the tools I tried first assumed something that is not true for local models.
@@ -18,7 +20,7 @@ Your threads, wiki, tasks, dashboards and configuration live in a folder on your
 
 ## It learns while it works with you
 
-The agent keeps its memory in an LLM Wiki: ordinary pages it can search, read and write. After a conversation turn, a background step can file anything worth keeping, so the next conversation starts from what the last one learned. You can open, edit and delete those pages yourself. See [LLM Wiki as agent memory](/docs/concepts/llm-wiki/).
+The agent keeps its memory in an LLM Wiki: ordinary pages it can search, read and write. After a conversation turn, a background step can file anything worth keeping, so the next conversation starts from what the last one learned. You can open, edit and delete those pages yourself. See [LLM Wiki as agent memory](/docs/wiki/llm-wiki/).
 
 ## What it is not
 
