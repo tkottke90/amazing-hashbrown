@@ -225,6 +225,8 @@ export const DocsSite: TestSuite = {
       expectedOutcome:
         'The sidebar opens the branches that lead to the page and leaves the others collapsed, and the breadcrumbs list every parent down to the page',
       test: async ({ page }) => {
+        // Steps share one page, and the phone-sized step above leaves the viewport narrow.
+        await page.setViewportSize({ width: 1280, height: 800 });
         await page.goto('/docs/settings/model-providers/add-an-ollama-provider/');
 
         const sidebar = page.getByRole('navigation', { name: 'Docs pages' }).last();
@@ -275,20 +277,19 @@ export const DocsSite: TestSuite = {
     },
     {
       tag: [TAGS.Smoke],
-      action: 'Open a tabbed Docs Page with JavaScript disabled',
-      expectedOutcome: 'Both variants are on the page as stacked sections under their headings',
-      test: async ({ browser }) => {
-        const context = await browser.newContext({ javaScriptEnabled: false });
-        try {
-          const page = await context.newPage();
-          await page.goto('/docs/settings/model-providers/add-an-ollama-provider/');
-          await expect(page.getByRole('heading', { level: 4, name: 'In the app' })).toBeVisible();
-          await expect(
-            page.getByRole('heading', { level: 4, name: 'In config.yaml' }),
-          ).toBeVisible();
-        } finally {
-          await context.close();
-        }
+      action: 'Fetch a tabbed Docs Page as served, before any JavaScript runs',
+      expectedOutcome:
+        'Both variants are in the HTML as headed sections, so a reader without JavaScript sees both',
+      test: async ({ page }) => {
+        const response = await page.request.get(
+          '/docs/settings/model-providers/add-an-ollama-provider/',
+        );
+        expect(response.ok()).toBe(true);
+        const html = await response.text();
+        expect(html).toContain('<h4>In the app</h4>');
+        expect(html).toContain('<h4>In config.yaml</h4>');
+        expect(html).toContain('data-tab="In the app"');
+        expect(html).toContain('data-tab="In config.yaml"');
       },
     },
     {

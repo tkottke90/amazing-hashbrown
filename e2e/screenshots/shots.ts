@@ -147,7 +147,7 @@ export const SHOTS: Shot[] = [
   },
   {
     id: 'settings-model-providers',
-    viewport: { width: 1280, height: 1000 },
+    viewport: { width: 1280, height: 700 },
     alt: 'The Model providers settings page with an Ollama and an Anthropic provider, one favorite and the default provider',
     caption:
       'Settings → Model providers. Providers, favorites and the default provider are edited here and saved together.',
@@ -175,6 +175,14 @@ export const SHOTS: Shot[] = [
       await expect(dialog).toBeVisible();
       await dialog.getByLabel('Name', { exact: true }).fill('office-ollama');
       await dialog.getByLabel('Base URL', { exact: true }).fill('http://localhost:11434');
+      // The model list loads when the dialog opens, with an empty Base URL, and leaves an error
+      // behind. Refresh it now that the URL is filled in.
+      await dialog.getByRole('button', { name: 'Refresh model list' }).click();
+      await expect(dialog.getByText('Base URL is required to list models.')).toBeHidden();
+      // Wait out the dialog's fade-in, or the capture is semi-transparent.
+      await expect(dialog).toHaveCSS('opacity', '1');
+      await expect(dialog.getByRole('button', { name: 'Refresh model list' })).toBeEnabled();
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
     },
   },
 ];

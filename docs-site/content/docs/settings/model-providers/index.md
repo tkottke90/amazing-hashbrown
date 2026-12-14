@@ -14,6 +14,8 @@ A provider is a model backend the app sends your prompts to. You manage them und
 
 The screen has three cards. **Providers** lists each provider with its type, a **Default** badge on the default one, and its default model (for Azure OpenAI, its deployment name). **Favorites** pins provider and model pairs. **Default provider** sets which provider a request uses when it does not choose one, and the context budget.
 
+![The Model providers settings page with an Ollama and an Anthropic provider, one favorite and the default provider](/img/docs/settings-model-providers-light.png 'Settings → Model providers. Providers, favorites and the default provider are edited here and saved together.')
+
 Edits are not applied as you type. A bar at the bottom of the screen shows **Discard** and **Save changes**; nothing is saved until you choose **Save changes**.
 
 ## Provider types

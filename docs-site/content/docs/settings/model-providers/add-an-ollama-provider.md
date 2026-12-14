@@ -19,6 +19,8 @@ Ollama runs models on your own hardware, so a default install needs no API key a
 7. Set **Max concurrent requests** if you need to. The default is 1, and local engines such as Ollama typically handle one request at a time well.
 8. Select **Add provider**, then **Save changes** in the bar at the bottom of the screen.
 
+![The Add provider dialog with the Ollama type selected and a name and base URL filled in](/img/docs/settings-provider-add-light.png 'The Add provider dialog. Choosing a different type changes which fields it asks for.')
+
 #### In config.yaml
 
 ```yaml
