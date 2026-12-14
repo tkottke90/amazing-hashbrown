@@ -11,6 +11,14 @@
 #   - provider: local
 #     model: qwen3:14b
 
+# Optional: whether a tool from an MCP server is enabled when it has no
+# `enabled` of its own under `tools`. Keyed by the server's name in lowercase
+# with hyphens ("Home Notes" -> home-notes). Also set by Enable all / Disable all
+# on Settings -> MCP Servers.
+# mcpToolDefaults:
+#   home-notes:
+#     enabled: false
+
 tools:
   # Example tools with default configurations.
   # shell_exec is a special tool with its own workingDirectory default.
