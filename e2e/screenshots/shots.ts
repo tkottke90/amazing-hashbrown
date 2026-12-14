@@ -4,7 +4,10 @@ import {
   APPROVAL_CHAT_MESSAGES,
   FIRST_CHAT_ID,
   FIRST_CHAT_MESSAGES,
+  mockThreadTools,
   mockThreadWithMessages,
+  WAKEUP_CHAT_ID,
+  wakeupChatMessages,
 } from './fixtures/chat.js';
 import {
   mockApiKeys,
@@ -271,6 +274,93 @@ export const SHOTS: Shot[] = [
     ready: async (page) => {
       await expect(page.getByText('backup-script')).toBeVisible();
       await expect(page.getByTestId('webhook-url')).toBeVisible();
+    },
+  },
+  {
+    id: 'chat-composer-menu',
+    alt: 'The Add to message menu open on the Provider list, with a Favorites section at the top',
+    caption:
+      'The Add to message menu. Provider lists favorites first, then every provider’s models.',
+    setup: async ({ page }) => {
+      await mockModelProviders(page);
+      await mockThreadWithMessages(page, FIRST_CHAT_ID, 'My router', FIRST_CHAT_MESSAGES);
+      return `/chat/${FIRST_CHAT_ID}`;
+    },
+    ready: async (page) => {
+      await expect(page.getByText('Want me to add the new firewall rules')).toBeVisible();
+      await page.getByRole('button', { name: 'Add to message' }).click();
+      await page.getByRole('menuitem', { name: 'Provider' }).click();
+      await expect(page.getByText('Favorites', { exact: true })).toBeVisible();
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    },
+  },
+  {
+    id: 'chat-slash-menu',
+    alt: 'The chat message box with a slash typed, showing a menu of skills',
+    caption: 'Typing a slash lists the skills you can run.',
+    setup: async ({ page }) => {
+      await mockSkillsList(page);
+      await mockThreadWithMessages(page, FIRST_CHAT_ID, 'My router', FIRST_CHAT_MESSAGES);
+      return `/chat/${FIRST_CHAT_ID}`;
+    },
+    ready: async (page) => {
+      await expect(page.getByText('Want me to add the new firewall rules')).toBeVisible();
+      await page.getByPlaceholder('Message...').fill('/');
+      await expect(page.locator('[data-slot="chat-input-slash-menu-item"]').first()).toBeVisible();
+    },
+  },
+  {
+    id: 'chat-thread-tools',
+    alt: 'The Edit Tools drawer listing built-in tools, the tools assigned to this chat and the tools available to add',
+    caption:
+      'The Edit Tools drawer. Built-in tools are fixed; assign others to this chat from Available.',
+    setup: async ({ page }) => {
+      await mockThreadWithMessages(page, FIRST_CHAT_ID, 'My router', FIRST_CHAT_MESSAGES);
+      await mockThreadTools(page, FIRST_CHAT_ID);
+      return `/chat/${FIRST_CHAT_ID}`;
+    },
+    ready: async (page) => {
+      await expect(page.getByText('Want me to add the new firewall rules')).toBeVisible();
+      await page.getByRole('button', { name: 'Add to message' }).click();
+      await page.getByRole('menuitem', { name: 'Edit tools' }).click();
+      await expect(page.getByText('No tools assigned yet')).toBeHidden();
+      await expect(page.getByRole('heading', { name: 'Available' })).toBeVisible();
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    },
+  },
+  {
+    id: 'chat-thread-menu',
+    alt: 'A thread’s options menu in the sidebar with Rename, Regenerate title, Copy thread ID, Generate thread report, Archive and Delete',
+    caption: 'The options menu on a thread in the sidebar.',
+    setup: async ({ page }) => {
+      await mockThreadWithMessages(page, FIRST_CHAT_ID, 'My router', FIRST_CHAT_MESSAGES);
+      return `/chat/${FIRST_CHAT_ID}`;
+    },
+    ready: async (page) => {
+      await expect(page.getByText('Want me to add the new firewall rules')).toBeVisible();
+      const row = page.locator('[data-slot="thread-row"]').first();
+      await row.hover();
+      await page.getByRole('button', { name: 'Options for My router' }).click();
+      await expect(page.getByRole('menuitem', { name: 'Archive' })).toBeVisible();
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    },
+  },
+  {
+    id: 'chat-wakeup-card',
+    alt: 'A chat with a pending Wake-up card showing what the agent will check, with Trigger now and Cancel buttons',
+    caption:
+      'A pending wake-up. The agent continues the chat when it fires, or sooner if you select Trigger now.',
+    setup: async ({ page }) => {
+      await mockThreadWithMessages(
+        page,
+        WAKEUP_CHAT_ID,
+        'Rebuild search index',
+        wakeupChatMessages(),
+      );
+      return `/chat/${WAKEUP_CHAT_ID}`;
+    },
+    ready: async (page) => {
+      await expect(page.getByTestId('wakeup-card')).toBeVisible();
     },
   },
 ];
