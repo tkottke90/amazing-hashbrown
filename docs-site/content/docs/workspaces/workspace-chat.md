@@ -6,6 +6,10 @@ updated: 2026-12-14
 
 The **Chat** tab is a conversation that belongs to the workspace. It works like [any chat](/docs/chats/send-a-message/), with the workspace's folder, tasks and goal already in context, so you can ask for work without re-explaining the project.
 
+## Ask the agent for a to-do
+
+You can ask the agent to leave you a task instead of doing the work itself, for example "add a to-do for me to upgrade pve-01, I'll do that part myself". It appears in the Backlog lane assigned to you, and the agent does not run it. See [Tasks assigned to you](/docs/workspaces/task-board/#tasks-assigned-to-you).
+
 ## One rolling thread
 
 A workspace has one thread at a time, not a tree of conversations: there is no fork button. When the thread gets long, the app summarises it and reads those summaries back into the workspace's context, so earlier work is not lost.
