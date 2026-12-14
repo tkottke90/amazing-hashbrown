@@ -7,15 +7,18 @@ import { Switch } from '@/components/ui/switch';
 import { useTitle } from '@/hooks/use-title';
 import { showToast } from '@/lib/toast';
 import { McpServerDrawer } from './mcp-server-drawer';
+import { McpServerToolControls } from './mcp-server-tool-controls';
 import {
   fetchMcpServers,
   createMcpServer,
   patchMcpServer,
   deleteMcpServer,
+  setMcpToolDefaults,
   testExistingMcpServer,
   type McpServer,
   type McpServerConfig,
 } from '@/services/mcp-servers-api';
+import { fetchToolSettings, type ToolSettingItem } from '@/services/tool-settings-api';
 
 type CheckStatus =
   | { status: 'checking' }
@@ -26,12 +29,68 @@ export function McpServersPanel() {
   useTitle('Settings - MCP Servers');
 
   const servers = useSignal<McpServer[]>([]);
+  // Read from the cached tool list (never a live connection), so the rows can
+  // say how many of a server's tools are enabled without auto-connecting.
+  const tools = useSignal<ToolSettingItem[]>([]);
+  const busyServer = useSignal<string | null>(null);
   const loading = useSignal(true);
   const loadError = useSignal<string | null>(null);
   const checkStatus = useSignal<Record<string, CheckStatus | undefined>>({});
 
   async function refresh() {
-    servers.value = await fetchMcpServers();
+    const [nextServers, nextTools] = await Promise.all([
+      fetchMcpServers(),
+      // The tool list is a nicety for the status line; the panel still works
+      // without it.
+      fetchToolSettings().catch(() => [] as ToolSettingItem[]),
+    ]);
+    servers.value = nextServers;
+    tools.value = nextTools;
+  }
+
+  function toolsOf(server: McpServer): ToolSettingItem[] {
+    return tools.value.filter((t) => t.category === 'mcp' && t.mcpServer === server.name);
+  }
+
+  async function applyToolDefaults(
+    server: McpServer,
+    body: { enabled: boolean; resetOverrides?: boolean },
+  ) {
+    busyServer.value = server.name;
+    try {
+      const result = await setMcpToolDefaults(server.name, body);
+      await refresh();
+      if (body.resetOverrides) {
+        showToast(
+          'success',
+          `${body.enabled ? 'Enabled' : 'Disabled'} all tools on "${server.name}"` +
+            (result.resetCount > 0
+              ? ` (${result.resetCount} individual setting${result.resetCount === 1 ? '' : 's'} reset)`
+              : ''),
+        );
+      }
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Failed to update tools');
+    } finally {
+      busyServer.value = null;
+    }
+  }
+
+  async function handleBulk(server: McpServer, enabled: boolean) {
+    // Counts what will actually change; the UI cannot tell an explicit
+    // per-tool choice from an inherited one, so it does not claim to.
+    const changing = toolsOf(server).filter((t) => t.enabled !== enabled).length;
+    const verb = enabled ? 'Enable' : 'Disable';
+    const subject = changing > 0 ? `${changing} tool${changing === 1 ? '' : 's'}` : 'all tools';
+    if (
+      !confirm(
+        `${verb} ${subject} on "${server.name}"? Individual tool choices on this server ` +
+          `will be reset, and new tools will start ${enabled ? 'enabled' : 'disabled'}.`,
+      )
+    ) {
+      return;
+    }
+    await applyToolDefaults(server, { enabled, resetOverrides: true });
   }
 
   useEffect(() => {
@@ -184,6 +243,14 @@ export function McpServersPanel() {
                           </Button>
                         </div>
                       </div>
+                      <McpServerToolControls
+                        serverName={server.name}
+                        tools={toolsOf(server)}
+                        newToolsEnabled={server.toolDefault?.enabled ?? true}
+                        disabled={busyServer.value === server.name}
+                        onBulk={(enabled) => void handleBulk(server, enabled)}
+                        onNewToolsChange={(enabled) => void applyToolDefaults(server, { enabled })}
+                      />
                       <p class="text-xs text-muted-foreground">
                         {!status && 'Not checked'}
                         {status?.status === 'checking' && 'Checking…'}

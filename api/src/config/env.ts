@@ -647,6 +647,16 @@ export type ToolEntry = z.infer<typeof ToolEntrySchema>;
 
 export const ToolsConfigSchema = z.record(z.string(), ToolEntrySchema).default({});
 
+// Per-MCP-server fallback for a tool's `enabled`, keyed by server slug (the
+// <slug> in a tool's <slug>:<name> display id). An explicit tools.<id>.enabled
+// always wins; absent here means "enabled". See
+// docs/superpowers/specs/2026-12-14-mcp-server-tool-defaults-design.md.
+export const McpToolDefaultsSchema = z
+  .record(z.string(), z.object({ enabled: z.boolean() }))
+  .default({});
+
+export type McpToolDefaults = z.infer<typeof McpToolDefaultsSchema>;
+
 export const GithubTrackerSchema = z.object({
   token: z.string().optional(),
 });
@@ -714,6 +724,7 @@ export const AppConfigSchema = z.object({
   skills: SkillsConfigSchema.optional(),
   costs: z.record(z.string(), CostEntrySchema).default({}),
   tools: ToolsConfigSchema,
+  mcpToolDefaults: McpToolDefaultsSchema,
   workspaces: WorkspacesSchema.optional(),
 });
 
@@ -967,6 +978,17 @@ export const env = {
         string,
         ToolEntry
       >;
+    } catch {
+      return {};
+    }
+  },
+  get mcpToolDefaults(): McpToolDefaults {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (configManager as any).getSection(
+        'mcpToolDefaults',
+        McpToolDefaultsSchema,
+      ) as McpToolDefaults;
     } catch {
       return {};
     }

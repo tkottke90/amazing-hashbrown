@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { testMcpConnection } from '@tkottke90/tools-manager';
+import { testMcpConnection, slugifyServerName } from '@tkottke90/tools-manager';
 import type { ToolsManager, McpServerConfig, McpCapabilities } from '@tkottke90/tools-manager';
-import { MASK } from './settings.handlers.js';
+import { env, type McpToolDefaults, type ToolEntry } from '../../config/env.js';
+import { MASK, readConfigYaml, mergeConfigYaml } from './settings.handlers.js';
 
 // ---- HandlerResult (mirrors workspaces.handlers.ts) ---------------------------
 
@@ -149,11 +150,21 @@ export interface McpServerListItem {
   config: McpServerConfig;
 }
 
-export function listMcpServersHandler(manager: ToolsManager): HandlerResult<McpServerListItem[]> {
+// The list also carries each server's standing tool default (see
+// setMcpToolDefaultsHandler); create/patch keep returning the plain item.
+export interface McpServerListEntry extends McpServerListItem {
+  toolDefault: { enabled: boolean };
+}
+
+export function listMcpServersHandler(
+  manager: ToolsManager,
+  mcpDefaults: McpToolDefaults = env.mcpToolDefaults,
+): HandlerResult<McpServerListEntry[]> {
   const servers = manager.listMcpServers();
   const data = Object.entries(servers).map(([name, config]) => ({
     name,
     config: maskConfigSecrets(config),
+    toolDefault: { enabled: mcpDefaults[slugifyServerName(name)]?.enabled ?? true },
   }));
   return ok(data);
 }
@@ -244,4 +255,69 @@ export async function testExistingMcpServerHandler(
   } catch (err) {
     return badGateway(err instanceof Error ? err.message : String(err));
   }
+}
+
+// ---- Tool defaults (enable/disable all) -----------------------------------------
+//
+// design: docs/superpowers/specs/2026-12-14-mcp-server-tool-defaults-design.md
+
+const McpToolDefaultsPatchSchema = z.object({
+  enabled: z.boolean(),
+  // The bulk action: also drop every explicit tools.<slug>:*.enabled so the
+  // new default applies to the whole server, not just to tools with no say.
+  resetOverrides: z.boolean().optional(),
+});
+
+export interface McpToolDefaultsResult {
+  enabled: boolean;
+  // How many explicit tools.<id>.enabled values were cleared.
+  resetCount: number;
+}
+
+// Works on the raw config.yaml (never env.tools, which holds resolved ${VAR}
+// values) and does not need the server to be reachable — it only edits config.
+// reload() is called after the write so the config-manager singleton serves
+// the change on the next read.
+export function setMcpToolDefaultsHandler(
+  manager: ToolsManager,
+  name: string,
+  body: unknown,
+  configDir: string,
+  reload: () => void = () => {},
+): HandlerResult<McpToolDefaultsResult> {
+  if (!(name in manager.listMcpServers())) {
+    return notFound(`MCP server "${name}" not found`);
+  }
+  const parsed = McpToolDefaultsPatchSchema.safeParse(body);
+  if (!parsed.success) {
+    return badRequest(parsed.error.issues.map((i) => i.message).join('; '));
+  }
+  const { enabled, resetOverrides } = parsed.data;
+  const slug = slugifyServerName(name);
+
+  const raw = readConfigYaml(configDir);
+  const defaults = { ...((raw['mcpToolDefaults'] as McpToolDefaults | undefined) ?? {}) };
+  defaults[slug] = { enabled };
+  const updates: Record<string, unknown> = { mcpToolDefaults: defaults };
+
+  let resetCount = 0;
+  if (resetOverrides) {
+    // A slug is hyphen-only, so "<slug>:" can never match another server's
+    // tools (a prefix slug like "a" does not match "a-b:...").
+    const prefix = `${slug}:`;
+    const tools = { ...((raw['tools'] as Record<string, ToolEntry> | undefined) ?? {}) };
+    for (const [toolId, entry] of Object.entries(tools)) {
+      if (!toolId.startsWith(prefix) || entry?.enabled === undefined) continue;
+      const rest = { ...entry };
+      delete rest.enabled;
+      resetCount++;
+      if (Object.keys(rest).length === 0) delete tools[toolId];
+      else tools[toolId] = rest;
+    }
+    if (resetCount > 0) updates['tools'] = tools;
+  }
+
+  mergeConfigYaml(configDir, updates);
+  reload();
+  return ok({ enabled, resetCount });
 }

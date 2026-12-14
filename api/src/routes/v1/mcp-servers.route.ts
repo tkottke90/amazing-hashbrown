@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { toolsManager } from '../../services/tools-manager.js';
+import { configManager } from '../../config/env.js';
 import {
   listMcpServersHandler,
   createMcpServerHandler,
@@ -8,6 +9,7 @@ import {
   deleteMcpServerHandler,
   testNewMcpServerHandler,
   testExistingMcpServerHandler,
+  setMcpToolDefaultsHandler,
 } from './mcp-servers.handlers.js';
 
 export const mcpServersRouter = Router();
@@ -72,4 +74,21 @@ mcpServersRouter.post('/:name/test', async (req: Request, res: Response) => {
     return;
   }
   res.json({ ok: true, ...result.data });
+});
+
+// Enable/disable-all and the standing "new tools" default for one server's
+// tools — edits config.yaml only, so it works while the server is unreachable.
+mcpServersRouter.patch('/:name/tool-defaults', (req: Request, res: Response) => {
+  const result = setMcpToolDefaultsHandler(
+    toolsManager,
+    req.params['name'] as string,
+    req.body,
+    configManager.getConfigDir(),
+    () => configManager.reload(),
+  );
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json(result.data);
 });

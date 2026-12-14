@@ -19,6 +19,8 @@ Select a tool's row in **Settings → Tools** to open its drawer. Every tool has
 
 An MCP tool can cache its results. Switch **Cache results** on to reuse a previous result. **Cache TTL (ms)** sets how long a result is reused; leave it on **Use default** to follow the global setting.
 
+**Reset Defaults** on an MCP tool also drops its **Enabled** choice, so the tool follows its server's **New tools** setting again. If you disabled all of a server's tools and then switched this one on, resetting it turns it back off. See [Enable or disable all of a server's tools](/docs/settings/mcp-servers/#enable-or-disable-all-of-a-servers-tools).
+
 #### In the app
 
 1. Open the tool's drawer and switch **Cache results** on.

@@ -41,7 +41,7 @@ describe('ToolAccessTable', () => {
     jest.clearAllMocks();
   });
 
-  it('labels built-in/wiki/skill-gated rows "Built-in" and mcp rows "MCP"', async () => {
+  it('labels built-in/wiki/skill-gated rows "Built-in" and mcp rows "MCP · <server>"', async () => {
     mockFetch.mockResolvedValue([
       tool({ toolId: 'web_fetch', name: 'Alpha Built-in', category: 'built-in' }),
       tool({
@@ -56,7 +56,11 @@ describe('ToolAccessTable', () => {
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
 
     const sources = document.querySelectorAll('[data-slot="tool-access-row-source"]');
-    expect(Array.from(sources).map((s) => s.textContent)).toEqual(['Built-in', 'MCP', 'Built-in']);
+    expect(Array.from(sources).map((s) => s.textContent)).toEqual([
+      'Built-in',
+      'MCP · weather',
+      'Built-in',
+    ]);
   });
 
   it('renders an MCP status dot colored by lastStatus, and no dot for non-mcp rows', async () => {
