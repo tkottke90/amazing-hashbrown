@@ -205,6 +205,79 @@ export const SHOTS: Shot[] = [
     },
   },
   {
+    id: 'dashboard-widget-drawer',
+    viewport: { width: 1280, height: 900 },
+    alt: 'The Add widget drawer open on a Big Number widget with value and unit fields',
+    caption: 'The Add widget drawer. The fields below Type depend on the widget type.',
+    setup: async ({ request }) => {
+      await seedDashboard(request);
+      return '/';
+    },
+    ready: async (page) => {
+      await page.getByTestId('dashboard-add-widget').click();
+      const drawer = page.getByRole('dialog');
+      await drawer.getByTestId('widget-type-picker').click();
+      await page.getByTestId('widget-type-option-big-number').click();
+      await expect(drawer.getByLabel('Unit')).toBeVisible();
+      await expect(drawer).toHaveCSS('opacity', '1');
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    },
+  },
+  {
+    id: 'dashboard-system-widget',
+    viewport: { width: 1280, height: 900 },
+    alt: 'The Add widget drawer with the System type, a metric picker and a live preview',
+    caption: 'A System widget: pick a metric and see its live preview.',
+    setup: async ({ request }) => {
+      await seedDashboard(request);
+      await seedWorkspaceWithTasks(request);
+      return '/';
+    },
+    ready: async (page) => {
+      await page.getByTestId('dashboard-add-widget').click();
+      const drawer = page.getByRole('dialog');
+      await drawer.getByTestId('widget-type-picker').click();
+      await page.getByTestId('widget-type-option-system').click();
+      await drawer.getByLabel('Metric').click();
+      await page.getByRole('option', { name: 'Workspace Count' }).click();
+      await expect(drawer.getByText('Loading preview…')).toBeHidden();
+      await expect(drawer).toHaveCSS('opacity', '1');
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    },
+  },
+  {
+    id: 'dashboard-edit-mode',
+    viewport: { width: 1280, height: 1100 },
+    alt: 'The dashboard in edit mode, with a drag handle on each widget and the empty grid cells outlined',
+    caption: 'Edit mode shows drag handles and the grid cells.',
+    setup: async ({ request }) => {
+      await seedDashboard(request);
+      return '/';
+    },
+    ready: async (page) => {
+      await page.getByTestId('dashboard-edit-mode-toggle').click();
+      await expect(page.getByTestId('widget-drag-handle').first()).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Done editing' })).toBeVisible();
+    },
+  },
+  {
+    id: 'dashboard-settings',
+    viewport: { width: 1280, height: 800 },
+    alt: 'The Dashboard settings drawer with name, description, density and folder fields',
+    caption: 'Dashboard settings: name, description, density and the read-only folder.',
+    setup: async ({ request }) => {
+      await seedDashboard(request);
+      return '/';
+    },
+    ready: async (page) => {
+      await page.getByTestId('dashboard-settings-trigger').click();
+      const drawer = page.getByRole('dialog');
+      await expect(drawer.getByTestId('dashboard-settings-path')).toBeVisible();
+      await expect(drawer).toHaveCSS('opacity', '1');
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    },
+  },
+  {
     id: 'skills-list',
     alt: 'The Skills settings page listing four skills with their slash commands',
     caption:

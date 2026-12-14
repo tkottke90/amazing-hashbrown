@@ -1,7 +1,7 @@
 ---
 title: Dashboards and widgets
 order: 2
-updated: 2026-12-13
+updated: 2026-12-14
 redirectFrom:
   - /docs/concepts/dashboards/
 ---
@@ -26,10 +26,10 @@ System widgets are computed every time the dashboard loads and are never stored.
 
 ## Who writes to a widget
 
-A widget's footer says where its last write came from: you, through the drawer, or an agent. An agent can only change a widget's content (the Markdown text, the chart data, the number), never its title, size or position. To point an agent at a specific widget, use the copy button on the widget: it copies a sentence naming the dashboard and widget that you can paste into chat.
+A widget's footer says where its last write came from: you, through the drawer, or an agent. An agent can only change a widget's content, never its title, size or position. See [Let the agent update a widget](/docs/dashboards/let-the-agent-update-a-widget/).
 
 ## Layout
 
-Widgets are ordered, not placed at coordinates. Turn on **Edit mode** to drag a widget to a new position (everything between shifts by one) and to resize it. Spacer widgets are only visible in edit mode. Edit mode always starts off when the page loads.
+Widgets are ordered, not placed at coordinates. Turn on **Edit Dashboard** to drag a widget to a new position (everything between shifts by one) and to resize it. Spacer widgets are only visible in edit mode. Edit mode always starts off when the page loads.
 
-Next: [Build a dashboard](/docs/dashboards/build-a-dashboard/).
+Next: [Build a dashboard](/docs/dashboards/build-a-dashboard/), or jump to [Widget types](/docs/dashboards/widget-types/).

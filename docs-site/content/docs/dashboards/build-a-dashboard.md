@@ -1,29 +1,25 @@
 ---
 title: Build a dashboard
 order: 3
-updated: 2026-12-13
+updated: 2026-12-14
 redirectFrom:
   - /docs/guides/build-a-dashboard/
 ---
 
-## Make a dashboard
+A short walkthrough that ties the other pages together.
 
-Use the dashboard tabs at the top of the dashboard page to create a new dashboard, switch between them, rename them or delete them. Each has its own widgets. Set its description and its density (compact or roomy) from its settings panel.
+## Start a dashboard
 
-## Add a widget
+Select the **+** after the tabs. The new dashboard opens with edit mode on and the **Add widget** drawer ready. Name it in **Dashboard settings**. See [Manage dashboards](/docs/dashboards/manage-dashboards/).
 
-Open the widget drawer and choose a type. Give it a title and, depending on the type:
+## Add the first widgets
 
-- **Markdown:** write the text.
-- **Big Number:** set the value and an optional unit.
-- **Line Graph and Pie Graph:** paste two-column CSV with a `label,value` header row. Labels cannot contain commas. You can set colors with hex values (`#rgb` or `#rrggbb`).
-- **SVG:** paste SVG source. It is sanitized and shown in a sandbox.
-- **System:** choose a live metric the app computes from its own data.
+A good first set is one Markdown note saying what the dashboard is for, a Big Number for the figure you check most, and a System widget for something the app already knows, such as Tool Failure Rate. Each is a few fields in the [widget drawer](/docs/dashboards/add-a-widget/); see [Widget types](/docs/dashboards/widget-types/) and [System widgets](/docs/dashboards/system-widgets/).
 
 ## Arrange it
 
-Turn on edit mode. Drag a widget to move it, which shifts the others, and drag its handle to resize it. Add spacer widgets to open gaps. Turn edit mode off when you are done.
+Turn on **Edit Dashboard**, drag widgets into order, resize them and add Spacers for gaps. Select **Done editing** when it looks right. See [Arrange widgets](/docs/dashboards/arrange-widgets/).
 
-## Let the agent update a widget
+## Keep it current
 
-Click the copy button on a widget to copy a sentence naming it. Paste that into chat and tell the agent what to put there, for example "update this widget with today's open task count". The agent can change the content of the widget, not its title, size or position.
+Paste a widget's copy-for-agent sentence into chat and tell the agent what to put there, or have a scheduled task run a script that updates it. See [Let the agent update a widget](/docs/dashboards/let-the-agent-update-a-widget/).
