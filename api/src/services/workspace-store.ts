@@ -456,6 +456,7 @@ export interface EnqueueOptions {
 export interface TaskListFilters {
   workspaceId?: string | null;
   status?: TaskStatus;
+  assignedTo?: 'user' | 'agent';
 }
 
 // ---------------------------------------------------------------------------
@@ -1213,6 +1214,11 @@ export interface TaskTrackerAssignmentChange {
 
 export type TaskTrackerAssignmentListener = (change: TaskTrackerAssignmentChange) => void;
 
+// Dedup key for user-assigned tasks: trimmed, case-insensitive title.
+function normalizeTaskTitle(title: string): string {
+  return title.trim().toLowerCase();
+}
+
 function assignmentOf(task: Task): TaskTrackerAssignment {
   return { assignedTo: task.assignedTo, trackerType: task.trackerType, trackerId: task.trackerId };
 }
@@ -1745,6 +1751,11 @@ export class WorkspaceStore extends BaseStore {
       values.push(filters.status);
     }
 
+    if (filters.assignedTo !== undefined) {
+      conditions.push('assigned_to = ?');
+      values.push(filters.assignedTo);
+    }
+
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const rows = this.db
       .prepare(`SELECT * FROM tasks ${where} ORDER BY created_at DESC`)
@@ -1800,6 +1811,25 @@ export class WorkspaceStore extends BaseStore {
   // docs/superpowers/specs/2026-11-06-scheduled-task-dedup-design.md.
   createTask(input: NewTaskInput): Task & { reused?: boolean } {
     const triggerType = input.triggerType ?? 'manual';
+
+    // User-Assigned Task dedup: an open task already handed to the user with
+    // the same title in the same workspace is returned as a Reused Task
+    // instead of piling up a duplicate each time an automation re-runs. Kept
+    // separate from the cron Duplicate Signature below — the two rules share
+    // only the `reused` outcome. See
+    // docs/superpowers/specs/2026-12-14-user-assigned-tasks-design.md §2.
+    if (input.assignedTo === 'user') {
+      const title = normalizeTaskTitle(input.title);
+      const existing = this.listTasks({
+        workspaceId: input.workspaceId ?? null,
+        assignedTo: 'user',
+      }).find(
+        (t) =>
+          t.status !== 'done' && t.status !== 'cancelled' && normalizeTaskTitle(t.title) === title,
+      );
+      if (existing) return { ...existing, reused: true };
+    }
+
     if (isCronTrigger(triggerType) && input.triggerConfig) {
       const candidates = this.listTasks({ workspaceId: input.workspaceId ?? null }).filter((t) =>
         isCronTrigger(t.triggerType),
@@ -2946,6 +2976,19 @@ export class WorkspaceStore extends BaseStore {
         }
       });
 
+      inputs.forEach((input, i) => {
+        // A user-assigned task is never run by the agent, so nothing can
+        // "finish" it on a dependent's behalf — keep it out of the
+        // dependency graph in both directions.
+        const touchesUserTask = (idx: number) => inputs[idx]!.assignedTo === 'user';
+        const deps = input.dependsOnIndexes ?? [];
+        if (deps.length > 0 && (touchesUserTask(i) || deps.some(touchesUserTask))) {
+          throw new Error(
+            `Task ${i + 1} cannot depend on, or be depended on by, a task assigned to the user.`,
+          );
+        }
+      });
+
       const created = inputs.map((input) => this.createTask(input));
 
       inputs.forEach((input, i) => {
@@ -2961,6 +3004,9 @@ export class WorkspaceStore extends BaseStore {
         // the design). Its own prior run(s), status, and queue state are
         // left completely alone.
         if (task.reused) return task;
+        // A user-assigned task stays 'pending' on the board's Backlog lane:
+        // never marked ready, never enqueued. Only the user moves it on.
+        if (task.assignedTo === 'user') return this.getTask(task.id)!;
         if (this.listTaskDependencies(task.id).length === 0) {
           if (isCronTrigger(task.triggerType) && task.triggerConfig) {
             // A cron-triggered task goes straight onto its schedule instead
