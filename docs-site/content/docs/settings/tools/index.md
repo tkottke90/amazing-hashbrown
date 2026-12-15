@@ -4,6 +4,8 @@ order: 7
 updated: 2026-12-14
 ---
 
+A tool is an action the agent can ask the app to perform, such as searching the wiki, fetching a page or running a command. If that is new to you, read [Tools](/docs/concepts/tools/) first: it explains how tool calls work and how to decide which tools to give the agent.
+
 **Settings → Tools** lists every tool the agent can call, whether built in or provided by an [MCP server](/docs/settings/mcp-servers/). Use it to see what exists, switch tools on or off, and open a tool to change how it behaves. See [Tool settings](/docs/settings/tools/tool-settings/) for what each tool's drawer holds.
 
 ![The Tools settings page listing the tools the agent can use, with a search box and a status filter](/img/docs/settings-tools-light.png 'Settings → Tools. Select a row to open that tool’s drawer. MCP tools show an MCP source.')
