@@ -669,6 +669,10 @@ _Avoid_: Slot window, fire tolerance
 The outcome when a task creation request's Duplicate Signature, Matching Time Slot, and `trackerId` all match an existing task (or an earlier entry in the same creation batch): no new row is inserted, the existing task's `id`/`title` is returned with `reused: true`, and the existing task itself is left completely unmodified.
 _Avoid_: Skipped task, deduped task, merged task
 
+**User-Assigned Task**:
+A task created with `assignee: 'user'` (via `create_tasks`) so an automation can leave the human a to-do for a step only a person can do. It is created `pending` with `assignedTo: 'user'`, never enqueued, and shows in the Backlog lane; it has no trigger and no dependencies, and no agent tool can close it — only the user moves it to Done. A request whose workspace, title (trimmed, case-insensitive) and `assignedTo: 'user'` match an existing open task (any status but `done`/`cancelled`) is a Reused Task: this is its own dedup rule, separate from the cron Duplicate Signature above.
+_Avoid_: Human task, manual task, user task
+
 # Workspace Chat Continuity Across Threads
 
 How a Workspace Chat Summary identifies exactly which thread and message range it covers, and how a workspace's current thread can be retired in favor of a fresh one without losing the ability to look back.

@@ -18,7 +18,7 @@ A **workspace** groups the work for one project: its tasks, a chat that knows ab
 
 ## Tasks
 
-A **task** is a unit of work the agent can do on its own. Tasks sit on a board with the lanes Backlog, Scheduled, Queue, Needs attention and Done. Create one by asking the agent in a workspace chat, or from the board. A task can also run on a schedule: once at a set time, or repeating on a cron schedule. A repeating task stops after its configured number of runs, pauses itself after repeated failures, and can disable itself when its own agent decides no more runs are needed. You can re-enable it afterwards.
+A **task** is a unit of work, usually one the agent can do on its own. A task can also be a to-do assigned to you, which the agent never runs and only you can close; see [The task board](/docs/workspaces/task-board/). Tasks sit on a board with the lanes Backlog, Scheduled, Queue, Needs attention and Done. Create one by asking the agent in a workspace chat, or from the board. A task can also run on a schedule: once at a set time, or repeating on a cron schedule. A repeating task stops after its configured number of runs, pauses itself after repeated failures, and can disable itself when its own agent decides no more runs are needed. You can re-enable it afterwards.
 
 ![A workspace task board with one task running in the Queue lane and three waiting in the Backlog lane](/img/docs/workspace-task-board-light.png 'A workspace’s task board, with one task running and three waiting in the Backlog.')
 

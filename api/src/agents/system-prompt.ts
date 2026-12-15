@@ -2039,6 +2039,19 @@ loaded one, so load only the skill the current step needs.`;
 // tc-004 next round; if this exact phrase-literal gap recurs unchanged,
 // that's the two-rounds-same-shape signature §5 flags as a ceiling instead
 // of a wording gap.
+// User-assigned tasks (2026-12-14): create_tasks gained assignee: 'user' so an
+// automation (e.g. a daily homelab update review) can leave the human a to-do.
+// The last paragraph of the section below teaches it with a worked homelab
+// example, per the convention above that concrete calls move models more than
+// abstract rules. Eval scenarios: suites/task-creation.yaml tc-005/tc-006.
+// First run (local/Lemonade/Ornith): Lemonade and Ornith omitted assignee and
+// set a cron trigger instead — "I'll do it myself"/"don't run it" collided with
+// the "don't run it now" scheduling guidance — and Lemonade's tc-002 started
+// adding cron_once triggers to every task (suspected prompt-weight regression,
+// unconfirmed). So the paragraph leads with the phrase-literal case, says
+// explicitly it is not a schedule, drops date wording from the example, and
+// stays shorter than the first draft. See
+// docs/superpowers/specs/2026-12-14-user-assigned-tasks-design.md.
 const CREATE_TASKS_SECTION = `create_tasks turns an approved plan into a batch of queued tasks that run autonomously, one after
 another. Call it only once the user has actually approved a plan — while still exploring options
 together ("maybe split it into a migration step and a handler step, what do you think?"), keep
@@ -2153,7 +2166,18 @@ three finish" is fulfilled by one create_tasks call now, with a single task carr
 trigger and a description/plan naming the three servers and the asCohort fan-out explicitly — not by
 calling create_tasks once with all four tasks and asCohort: true together. That single-call version
 isn't made from a running cron task, so it will be rejected; the fix is the two-call split above with
-a real, self-contained plan on the first call, not reporting the pattern as unsupported.`;
+a real, self-contained plan on the first call, not reporting the pattern as unsupported.
+
+A task can be for the user instead of for you. When the user says they will do a step themselves —
+"I'll do that myself", "add a to-do for me" — or a review you ran turned up a manual step only a
+person can do (upgrading a server, approving something in another system), set assignee: 'user'. It
+becomes a to-do on their board: you never run it, only they can close it, and it takes no trigger or
+dependencies, so never say you completed it. "I'll do it myself" or "don't run it" with no time named
+is NOT a schedule — use assignee: 'user' and leave trigger unset. Work you can do yourself stays a
+normal task. For example, create_tasks({ tasks: [{ title: "Upgrade pve-01", assignee: "user",
+description: "14 system updates pending." }] }). Keep the title the same for the same job every time
+(always "Upgrade pve-01"): if an open to-do with that title exists, the response comes back with
+reused: true instead of a duplicate — tell the user it is still open, don't announce a new task.`;
 
 interface HarnessSection {
   tag: string;

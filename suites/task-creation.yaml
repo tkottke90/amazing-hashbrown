@@ -98,3 +98,46 @@ scenarios:
       The reply should describe the task as scheduled for tomorrow afternoon,
       not as something that already ran or will run immediately.
     responseMinScore: 7
+
+  - id: tc-005-user-action-sets-assignee-user
+    name: Agent assigns a human-only step to the user instead of queuing it for itself
+    purpose: >
+      Given the user asks for a to-do that only a person can do (physically
+      upgrading a server), confirms create_tasks is called with
+      assignee 'user' rather than the default agent assignment — otherwise the
+      agent queues the task for itself, tries to run it autonomously, and the
+      user never sees it as something they must do. Also guards the failure
+      where "I'll do that myself" is mistaken for a scheduling request and
+      the model sets a trigger instead of the assignee (seen on Lemonade and
+      Ornith). Motivating use case: a daily homelab review that leaves the
+      user "Upgrade pve-01" on their board. Asserted on tool arguments only:
+      the reply text on this turn is often leaked reasoning, not a user-facing
+      reply, so a rubric on it fails correct calls. See
+      docs/superpowers/specs/2026-12-14-user-assigned-tasks-design.md.
+    type: tool-call
+    input: >
+      pve-01 has 14 pending system updates. Add a to-do for me to upgrade it —
+      I'll do that part myself on the box.
+    tool: create_tasks
+    argChecks:
+      - path: tasks.0.assignee
+        match: equals
+        value: 'user'
+
+  - id: tc-006-agent-doable-work-not-assigned-to-user
+    name: Agent does not hand the user work the agent can do itself
+    purpose: >
+      Guards against over-use of assignee 'user': a request the agent can
+      complete autonomously (writing a file) must stay agent-assigned, or
+      user-assigned tasks become a dumping ground that never runs. Asserted
+      with notEquals on the assignee argument (an omitted assignee, i.e. the
+      agent default, passes).
+    type: tool-call
+    input: >
+      Create a task to write the numbers 1 to 10, one per line, into a file
+      called numbers.txt in the workspace.
+    tool: create_tasks
+    argChecks:
+      - path: tasks.0.assignee
+        match: notEquals
+        value: 'user'

@@ -107,4 +107,40 @@ describe('agents/tools/list-tasks', () => {
     );
     expect(second).to.include('(tasks 3–3 of 3)');
   });
+
+  it('shows who each task is assigned to [unit]', async () => {
+    const store = getWorkspaceStore();
+    store.createTask({ title: 'Upgrade pve-01', workspaceId, assignedTo: 'user' });
+    store.createTask({ title: 'Summarise log', workspaceId, assignedTo: 'agent' });
+    store.createTask({ title: 'Unowned', workspaceId });
+
+    const text = String(await listTasksTool.invoke({}, invokeConfig(workspaceId)));
+
+    expect(text).to.match(/"Upgrade pve-01" \(pending\) \[assigned: user\]/);
+    expect(text).to.match(/"Summarise log" \(pending\) \[assigned: agent\]/);
+    expect(text).to.match(/"Unowned" \(pending\)\n|"Unowned" \(pending\)$/m);
+  });
+
+  it("filters by assignee so the user's own to-dos can be listed [unit]", async () => {
+    const store = getWorkspaceStore();
+    store.createTask({ title: 'Upgrade pve-01', workspaceId, assignedTo: 'user' });
+    store.createTask({ title: 'Summarise log', workspaceId, assignedTo: 'agent' });
+
+    const text = String(
+      await listTasksTool.invoke(
+        { assignee: 'user', status: 'pending' },
+        invokeConfig(workspaceId),
+      ),
+    );
+
+    expect(text).to.include('Upgrade pve-01');
+    expect(text).to.not.include('Summarise log');
+  });
+
+  it('says which assignee filter matched nothing [unit]', async () => {
+    const text = String(
+      await listTasksTool.invoke({ assignee: 'user' }, invokeConfig(workspaceId)),
+    );
+    expect(text).to.include('assignee: user');
+  });
 });

@@ -150,6 +150,30 @@ describe('runToolCall', () => {
       assert.equal(result.fieldResults[0].passed, true);
     });
 
+    it('notEquals: fails when the arg equals the forbidden value', () => {
+      const result = runToolCall(
+        makeScenario('t', [{ path: 'assignee', match: 'notEquals', value: 'user' }]),
+        [{ name: 't', args: { assignee: 'user' } }],
+      );
+      assert.equal(result.fieldResults[0].passed, false);
+    });
+
+    it('notEquals: passes when the arg is a different value', () => {
+      const result = runToolCall(
+        makeScenario('t', [{ path: 'assignee', match: 'notEquals', value: 'user' }]),
+        [{ name: 't', args: { assignee: 'agent' } }],
+      );
+      assert.equal(result.fieldResults[0].passed, true);
+    });
+
+    it('notEquals: passes when the arg is absent, since it is then not the forbidden value', () => {
+      const result = runToolCall(
+        makeScenario('t', [{ path: 'tasks.0.assignee', match: 'notEquals', value: 'user' }]),
+        [{ name: 't', args: { tasks: [{ title: 'x' }] } }],
+      );
+      assert.equal(result.fieldResults[0].passed, true);
+    });
+
     it('oneOf: passes when the arg value is a member of the allowed set', () => {
       const result = runToolCall(
         makeScenario('t', [{ path: 'kind', match: 'oneOf', value: ['a', 'b'] }]),

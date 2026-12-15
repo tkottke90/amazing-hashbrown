@@ -151,12 +151,13 @@ input: '...'
 outputSchema: { ... } # JSON-Schema-shaped object, passed to withStructuredOutput()
 fieldChecks:
   - path: shouldWrite # dot-path into the parsed object
-    match: equals # equals | contains | exists | oneOf | gte | between
+    match: equals # equals | notEquals | contains | exists | oneOf | gte | between
     value: true
 minScore: 1 # fraction of fieldChecks that must pass; default 1
 ```
 
-`match` semantics: `equals` is `===`; `contains` is substring or array-includes; `exists` checks
+`match` semantics: `equals` is `===`; `notEquals` is `!==` (an absent value passes — use it to assert
+an argument is _not_ some value); `contains` is substring or array-includes; `exists` checks
 not-`undefined`/`null` (no `value` needed); `oneOf` checks `value` (an array) includes the actual
 value; `gte` is `actual >= value` (both numbers); `between` takes `value: [min, max]` inclusive.
 

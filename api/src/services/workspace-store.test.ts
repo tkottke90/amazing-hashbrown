@@ -10,6 +10,7 @@ import {
   WorkspaceStore,
   isSubAgentTask,
   subAgentTaskSql,
+  type NewTaskInput,
   type TaskTrackerAssignmentChange,
 } from './workspace-store.js';
 
@@ -1203,6 +1204,130 @@ describe('services/workspace-store', () => {
       expect(first!.status).to.equal('ready');
       expect(second!.status).to.equal('pending');
       expect(store.listQueue().some((e) => e.taskId === second!.id)).to.equal(false);
+    });
+  });
+
+  // docs/superpowers/specs/2026-12-14-user-assigned-tasks-design.md: an
+  // automation (e.g. a daily homelab review) can leave the user a to-do. It
+  // stays open until the user closes it, and a re-run must not duplicate it.
+  describe('user-assigned tasks', () => {
+    let db: ReturnType<typeof openDatabase>;
+    let store: WorkspaceStore;
+    let dir: string;
+    let workspaceId: string;
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'workspace-store-user-task-test-'));
+      db = openDatabase(join(dir, 'test.db'));
+      store = new WorkspaceStore(db);
+      workspaceId = store.createWorkspace({ name: 'Homelab', location: '/tmp/homelab' }).id;
+    });
+
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    const userTask = (title: string, overrides: Partial<NewTaskInput> = {}): NewTaskInput => ({
+      workspaceId,
+      title,
+      assignedTo: 'user',
+      ...overrides,
+    });
+
+    it(`createTasks leaves a user-assigned task pending and never enqueues it [unit]`, () => {
+      const [task] = store.createTasks([userTask('Upgrade pve-01')]);
+
+      expect(task!.status).to.equal('pending');
+      expect(task!.assignedTo).to.equal('user');
+      expect(store.listQueue().some((e) => e.taskId === task!.id)).to.equal(false);
+    });
+
+    it(`reuses an open user-assigned task with the same title instead of duplicating it [unit]`, () => {
+      const first = store.createTask(userTask('Upgrade pve-01'));
+      const second = store.createTask(userTask('Upgrade pve-01'));
+
+      expect(second.reused).to.equal(true);
+      expect(second.id).to.equal(first.id);
+      expect(store.listTasks({ workspaceId, assignedTo: 'user' })).to.have.length(1);
+    });
+
+    it(`matches titles ignoring surrounding whitespace and letter case [unit]`, () => {
+      const first = store.createTask(userTask('Upgrade pve-01'));
+      const second = store.createTask(userTask('  upgrade PVE-01 '));
+
+      expect(second.reused).to.equal(true);
+      expect(second.id).to.equal(first.id);
+    });
+
+    it(`creates a fresh task once the earlier one is done [unit]`, () => {
+      const first = store.createTask(userTask('Upgrade pve-01'));
+      store.patchTask(first.id, { status: 'done' });
+
+      const second = store.createTask(userTask('Upgrade pve-01'));
+
+      expect(second.reused).to.not.equal(true);
+      expect(second.id).to.not.equal(first.id);
+    });
+
+    it(`creates a fresh task once the earlier one is cancelled [unit]`, () => {
+      const first = store.createTask(userTask('Upgrade pve-01'));
+      store.patchTask(first.id, { status: 'cancelled' });
+
+      const second = store.createTask(userTask('Upgrade pve-01'));
+
+      expect(second.reused).to.not.equal(true);
+    });
+
+    it(`does not treat an agent-assigned task with the same title as a duplicate [unit]`, () => {
+      store.createTask({ workspaceId, title: 'Upgrade pve-01', assignedTo: 'agent' });
+
+      const created = store.createTask(userTask('Upgrade pve-01'));
+
+      expect(created.reused).to.not.equal(true);
+    });
+
+    it(`does not reuse a user-assigned task from another workspace [unit]`, () => {
+      const other = store.createWorkspace({ name: 'Other', location: '/tmp/other' });
+      store.createTask(userTask('Upgrade pve-01', { workspaceId: other.id }));
+
+      const created = store.createTask(userTask('Upgrade pve-01'));
+
+      expect(created.reused).to.not.equal(true);
+    });
+
+    it(`dedups the second of two same-titled user tasks in one batch [unit]`, () => {
+      const [a, b] = store.createTasks([userTask('Upgrade pve-01'), userTask('Upgrade pve-01')]);
+
+      expect(b!.id).to.equal(a!.id);
+      expect(store.listTasks({ workspaceId, assignedTo: 'user' })).to.have.length(1);
+    });
+
+    it(`rejects a batch where a task depends on a user-assigned task [unit]`, () => {
+      expect(() =>
+        store.createTasks([
+          userTask('Upgrade pve-01'),
+          { workspaceId, title: 'Verify pve-01', assignedTo: 'agent', dependsOnIndexes: [0] },
+        ]),
+      ).to.throw(/assigned to the user/);
+      expect(store.listTasks({ workspaceId })).to.have.length(0);
+    });
+
+    it(`rejects a user-assigned task that depends on another task [unit]`, () => {
+      expect(() =>
+        store.createTasks([
+          { workspaceId, title: 'Check updates', assignedTo: 'agent' },
+          userTask('Upgrade pve-01', { dependsOnIndexes: [0] }),
+        ]),
+      ).to.throw(/assigned to the user/);
+    });
+
+    it(`listTasks filters by assignedTo [unit]`, () => {
+      store.createTask(userTask('Upgrade pve-01'));
+      store.createTask({ workspaceId, title: 'Summarise log', assignedTo: 'agent' });
+
+      const mine = store.listTasks({ workspaceId, assignedTo: 'user' });
+
+      expect(mine.map((t) => t.title)).to.deep.equal(['Upgrade pve-01']);
     });
   });
 
