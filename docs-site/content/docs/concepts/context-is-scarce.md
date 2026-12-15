@@ -14,7 +14,7 @@ Instead of loading everything into the prompt up front, the harness gives the ag
 
 - **The wiki.** Knowledge lives in an on-disk knowledge base. The agent searches it and reads pages as needed, rather than carrying a pile of notes in every prompt. See [LLM Wiki as agent memory](/docs/wiki/llm-wiki/).
 - **Skills and skill-gated tools.** Tools for a specific, less common job are only offered to the model while the matching skill is in use. Without a skill active, they take no space in the prompt. See [Skills and skill-gated tools](/docs/concepts/skills/).
-- **Tool discovery.** Tools from MCP servers are off by default and are discovered when a turn needs them, instead of every tool description being listed every time.
+- **Tool discovery.** Tools from MCP servers are enabled but not offered to the model by default. The agent searches for the ones a turn needs and asks for them, instead of every tool description being listed every time. See [Tools](/docs/concepts/tools/).
 - **Iterative reading of long documents.** A long document is queried in steps rather than pasted into the prompt whole.
 - **Self-documentation.** The agent can look up how the app itself works on demand, so the prompt does not need to explain it.
 
