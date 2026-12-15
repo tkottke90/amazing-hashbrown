@@ -21,22 +21,28 @@ interface Fixture {
 
 let fx: Fixture;
 
-beforeEach(() => {
-  const dir = mkdtempSync(join(tmpdir(), 'telemetry-queries-test-'));
-  const db = openDatabase(join(dir, 'test.db'));
-  fx = {
-    dir,
-    db,
-    threads: new ThreadStore(db),
-    obs: new ObservabilityStore(db),
-    workspaces: new WorkspaceStore(db),
-  };
-});
+// Hooks must be registered inside each describe, never at file top level: mocha
+// loads every spec in one process, so a top-level hook becomes a root hook that
+// runs around every test in the whole API suite (a SQLite open/close and temp
+// dir per test), and its teardown can time out under load.
+function useFixture(): void {
+  beforeEach(() => {
+    const dir = mkdtempSync(join(tmpdir(), 'telemetry-queries-test-'));
+    const db = openDatabase(join(dir, 'test.db'));
+    fx = {
+      dir,
+      db,
+      threads: new ThreadStore(db),
+      obs: new ObservabilityStore(db),
+      workspaces: new WorkspaceStore(db),
+    };
+  });
 
-afterEach(() => {
-  fx.db.close();
-  rmSync(fx.dir, { recursive: true });
-});
+  afterEach(() => {
+    fx.db.close();
+    rmSync(fx.dir, { recursive: true });
+  });
+}
 
 // A done/failed/... Run of a Task, in its own run thread, with fixed timestamps
 // so durations are deterministic.
@@ -88,6 +94,8 @@ function addPrompt(
 }
 
 describe('services/thread-store queryLoopGuardEscalations', () => {
+  useFixture();
+
   it('buckets answers into continue, stop_and_summarize, custom and pending [unit]', () => {
     fx.threads.ensureThreadExists('t', 'chat');
     addPrompt('t', 'p1', { answer: CONTINUE_CHOICE });
@@ -150,6 +158,8 @@ describe('services/thread-store queryLoopGuardEscalations', () => {
 });
 
 describe('services/workspace-store queryEscalationOutcomes', () => {
+  useFixture();
+
   function outcomesFor(runStatus: string): Array<{ answer: string; outcome: string }> {
     const task = fx.workspaces.createTask({ title: 'T' });
     const thread = addRun(task.id, { status: runStatus });
@@ -209,6 +219,8 @@ describe('services/workspace-store queryEscalationOutcomes', () => {
 });
 
 describe('services/workspace-store queryTaskRunDurations', () => {
+  useFixture();
+
   function addTrace(
     threadId: string,
     source: string,
@@ -282,6 +294,8 @@ describe('services/workspace-store queryTaskRunDurations', () => {
 });
 
 describe('services/workspace-store queryDoneTaskRunStats', () => {
+  useFixture();
+
   it('counts every Run, whatever its status, of a done board Task [unit]', () => {
     const task = fx.workspaces.createTask({ title: 'T' });
     addRun(task.id, { status: 'failed' });
@@ -322,6 +336,8 @@ describe('services/workspace-store queryDoneTaskRunStats', () => {
 });
 
 describe('services/workspace-store queryDonePlanStats', () => {
+  useFixture();
+
   const plan = (n: number) => Array.from({ length: n }, (_, i) => ({ step: `s${i}`, done: true }));
 
   it('totals plan steps across done Tasks that have a plan [unit]', () => {
