@@ -4,7 +4,7 @@ order: 8
 updated: 2026-12-14
 ---
 
-An MCP server gives the agent extra tools and resources, such as a code host, a database or a browser. **Settings → MCP Servers** lists the servers you have added. Each server is either a program the app starts ([stdio](/docs/settings/mcp-servers/add-a-stdio-server/)) or a remote endpoint it connects to ([HTTP](/docs/settings/mcp-servers/add-an-http-server/)).
+A [tool](/docs/concepts/tools/) is an action the agent can ask the app to perform. The app ships with built-in tools, and an MCP server is how you add more. An MCP server gives the agent extra tools and resources, such as a code host, a database or a browser. **Settings → MCP Servers** lists the servers you have added. Each server is either a program the app starts ([stdio](/docs/settings/mcp-servers/add-a-stdio-server/)) or a remote endpoint it connects to ([HTTP](/docs/settings/mcp-servers/add-an-http-server/)).
 
 An MCP server is code you choose to run, or a service you choose to send tool calls to. Add only servers you trust. An HTTP server receives whatever the agent passes to its tools.
 
