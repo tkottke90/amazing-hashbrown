@@ -866,7 +866,7 @@ The single computed identity of what an Evaluation Run measured: the Candidate i
 The labelled range of what an Evaluation Run is expected to spend, shown before it starts and split into Evaluation Candidate and Judge. Call counts are exact; the money figure is a range from configured model prices, or "cost unknown" when none is set. Distinct from the actual cost recorded after the Run, and never part of a Verdict or Recommendation.
 
 **Evaluation Report**:
-A view over one or more Evaluation Runs, derived from them and never stored. Pools Evaluation Runs into one Pass Rate only when Evaluation, Evaluation Candidate and skill content hash are all identical; otherwise it compares them.
+A view over one or more Evaluation Runs, derived from them and never stored. Pools Evaluation Runs into one Pass Rate only when they share a Setup Key; otherwise it compares them.
 _Avoid_: Results page, summary
 
 **Catalog Version**:
