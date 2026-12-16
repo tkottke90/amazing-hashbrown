@@ -151,7 +151,7 @@ test.describe(
         await pauseBeforeAction(page, testInfo);
         await row.click();
 
-        const historyRow = page.getByTestId('task-run-history-row');
+        const historyRow = page.locator('dialog[open]').getByTestId('task-run-history-row');
         await expect(historyRow).toContainText('Run #2');
         await expect(historyRow).toContainText('Audited 12 packages; no advisories.');
 

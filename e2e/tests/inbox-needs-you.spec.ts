@@ -37,42 +37,46 @@ test.describe(
       page,
       request,
     }, testInfo) => {
+      // Unique per run so a re-run against a persistent local database
+      // doesn't collide with the previous run's workspace.
+      const wsName = `e2e-needs-you-ws-${Date.now()}`;
       const wsRes = await request.post('/api/v1/workspaces', {
-        data: {
-          name: 'e2e-needs-you-ws',
-          locationRoot: 'temporary',
-          directoryName: 'e2e-needs-you-ws',
-        },
+        data: { name: wsName, locationRoot: 'temporary', directoryName: wsName },
       });
       expect(wsRes.status()).toBe(201);
       const ws = await wsRes.json();
 
-      const taskRes = await request.post('/api/v1/tasks', {
-        data: { title: 'e2e-needs-you-task', workspaceId: ws.id, assignedTo: 'user' },
-      });
-      expect(taskRes.ok()).toBe(true);
+      try {
+        const taskRes = await request.post('/api/v1/tasks', {
+          data: { title: 'e2e-needs-you-task', workspaceId: ws.id, assignedTo: 'user' },
+        });
+        expect(taskRes.ok()).toBe(true);
 
-      await page.goto('/inbox');
-      await pauseBeforeAction(page, testInfo);
+        await page.goto('/inbox');
+        await pauseBeforeAction(page, testInfo);
 
-      const row = page
-        .locator('[data-testid="inbox-task-row"]')
-        .filter({ hasText: 'e2e-needs-you-task' });
-      await expect(row).toBeVisible();
-      await expect(row.locator('[data-testid="inbox-task-workspace"]')).toHaveText(
-        'e2e-needs-you-ws',
-      );
-      await expect(row.locator('[data-testid="inbox-task-reason"]')).toHaveText('Assigned to you');
+        const row = page
+          .locator('[data-testid="inbox-task-row"]')
+          .filter({ hasText: 'e2e-needs-you-task' });
+        await expect(row).toBeVisible();
+        await expect(row.locator('[data-testid="inbox-task-workspace"]')).toHaveText(wsName);
+        await expect(row.locator('[data-testid="inbox-task-reason"]')).toHaveText(
+          'Assigned to you',
+        );
 
-      await row.click();
-      const drawer = page.locator('dialog[open]');
-      await expect(drawer).toBeVisible();
-      await drawer.locator('[data-testid="task-status-select"]').selectOption('done');
-      await pauseBeforeAction(page, testInfo);
-      await drawer.getByRole('button', { name: 'Save changes' }).click();
-      await expect(drawer).not.toBeVisible();
+        await row.click();
+        const drawer = page.locator('dialog[open]');
+        await expect(drawer).toBeVisible();
+        await drawer.locator('[data-testid="task-status-select"]').selectOption('done');
+        await pauseBeforeAction(page, testInfo);
+        await drawer.getByRole('button', { name: 'Save changes' }).click();
+        await expect(drawer).not.toBeVisible();
 
-      await expect(row).toHaveCount(0);
+        await expect(row).toHaveCount(0);
+      } finally {
+        // Clean up even on failure; deleting the workspace removes its tasks.
+        await request.delete(`/api/v1/workspaces/${ws.id}`);
+      }
     });
   },
 );
