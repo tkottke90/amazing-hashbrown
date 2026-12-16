@@ -348,6 +348,10 @@ The one place a user goes to see everything that is waiting on them, across ever
 A derived, cross-workspace view of tasks — never a stored collection a task is "put into". A task is in the Inbox exactly while it matches one of two rules: it belongs to no Workspace (any status, as before), or it belongs to a Workspace and is either assigned to the user or in the board's Attention lane. It leaves the moment the rule stops matching, with no dismiss or snooze.
 _Avoid_: Queue (see Task Queue Monitor), notifications, to-do list
 
+**Needs-You Item**:
+A task that is assigned to the user or sits in the board's Attention lane, wherever it lives — in a Workspace or in none. The Inbox's urgency signal: its sidebar count is the number of Needs-You Items, not the number of rows listed. A workspaceless task that matches is both a Needs-You Item and a row the Inbox would list anyway; it is counted once.
+_Avoid_: Inbox item (every listed row is one), notification, alert
+
 # Task Archiving & Done Lane Retention
 
 How a Done or Cancelled task leaves the Workspace board's Done lane and the Inbox's default view — permanently via Archiving, or temporarily via inactivity — without the task or its history ever being deleted. The same split this app already uses for Thread Archiving & Sidebar Visibility, applied to tasks instead of chat threads.
