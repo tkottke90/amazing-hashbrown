@@ -854,7 +854,10 @@ One persisted execution of one Evaluation against one Evaluation Candidate, with
 _Avoid_: Run (bare — a Task Run is a different thing), Suite Run, eval run
 
 **Run Status**:
-Where an Evaluation Run is in its life: queued, running, complete, stopped (the user ended it, or it ended itself after repeated provider failures), or interrupted (the app restarted mid-Run). Stopped and interrupted Runs keep their finished Trials and are never resumed; running again starts a new Evaluation Run.
+Where an Evaluation Run is in its life: queued, running, complete, stopped (the user ended it, or it ended itself after repeated provider failures or runaway spend), or interrupted (the app restarted mid-Run). Stopped and interrupted Runs keep their finished Trials and are never resumed; running again starts a new Evaluation Run.
+
+**Cost Estimate**:
+The labelled range of what an Evaluation Run is expected to spend, shown before it starts and split into Evaluation Candidate and Judge. Call counts are exact; the money figure is a range from configured model prices, or "cost unknown" when none is set. Distinct from the actual cost recorded after the Run, and never part of a Verdict or Recommendation.
 
 **Evaluation Report**:
 A view over one or more Evaluation Runs, derived from them and never stored. Pools Evaluation Runs into one Pass Rate only when Evaluation, Evaluation Candidate and skill content hash are all identical; otherwise it compares them.
