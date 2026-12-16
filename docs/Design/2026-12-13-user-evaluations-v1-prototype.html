@@ -550,6 +550,87 @@
       .click {
         cursor: pointer;
       }
+
+      .chk {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin: 6px 0;
+      }
+      .chk input {
+        flex: 1;
+        margin: 0;
+      }
+      .chk .kind {
+        flex: none;
+        font-size: 11px;
+        color: var(--muted-foreground);
+        min-width: 118px;
+      }
+      .chk .x {
+        flex: none;
+        color: var(--muted-foreground);
+        cursor: pointer;
+      }
+      .menu {
+        border: 1px solid var(--border);
+        background: var(--background);
+        border-radius: 8px;
+        padding: 4px;
+        width: 330px;
+        margin: 6px 0;
+      }
+      .menu div {
+        padding: 6px 9px;
+        border-radius: 6px;
+        font-size: 13px;
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .menu div:hover {
+        background: var(--muted);
+      }
+      .menu small {
+        color: var(--muted-foreground);
+      }
+      .menu hr {
+        border: 0;
+        border-top: 1px solid var(--border);
+        margin: 4px 0;
+      }
+      .lock {
+        font-size: 11px;
+        color: var(--muted-foreground);
+      }
+      .adv {
+        margin: 2px 0 6px 126px;
+        font-size: 12px;
+        color: var(--muted-foreground);
+      }
+      .adv input {
+        margin-top: 4px;
+      }
+      .chat {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px;
+        margin: 8px 0;
+        font-size: 13px;
+      }
+      .chat.u {
+        background: var(--muted);
+      }
+      .acts {
+        display: flex;
+        gap: 14px;
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--muted-foreground);
+      }
+      .acts .hot {
+        color: var(--primary);
+      }
     </style>
   </head>
   <body>
@@ -564,6 +645,10 @@
       <button data-go="judge">4b Judge detail</button>
       <button data-go="compare">5 Compare</button>
       <button data-go="skill">6 Skill Evals tab</button>
+      <button data-go="skillchecks">6b Other checks</button>
+      <button data-go="skillbuiltin">6c Built-in skill</button>
+      <button data-go="skillpromote">6d From a chat</button>
+      <button data-go="skillrun">6e Run and results</button>
     </div>
     <div class="shell">
       <aside>
@@ -1087,7 +1172,10 @@
 
         <!-- 6 SKILL -->
         <section class="view" id="skill">
-          <div class="dim" style="margin-bottom: 8px">Skills page, with the skill drawer open</div>
+          <div class="dim" style="margin-bottom: 8px">
+            Skills page, drawer open on a user's own skill. Opened from a file that only had plain
+            <span class="mono">assertions</span> strings: each shows up as a Statement.
+          </div>
           <div class="overlay">
             <div class="dialog">
               <div class="head" style="margin-bottom: 0">
@@ -1095,48 +1183,172 @@
                 <span class="pill">custom skill</span>
               </div>
               <div class="tabs"><span>Details</span><span>Files</span><span class="act">Evals</span></div>
-              <div class="casebox">
-                <div class="head" style="margin-bottom: 6px">
-                  <span class="dim">Case 1</span><span class="dim click">Remove</span>
-                </div>
-                <label style="margin-top: 0">Prompt</label>
-                <textarea rows="2">Save this recipe in my notes</textarea>
-                <label>What should happen</label>
-                <select>
-                  <option>It uses a specific tool</option>
-                  <option>It asks me a question first</option>
-                  <option>The answer contains certain text</option>
-                  <option>A Judge decides, using my rubric</option>
-                </select>
-                <label>Which tool</label>
-                <input value="wiki_create_page" />
+              <div class="note" style="margin: 0 0 12px">
+                An eval is a prompt plus things that should be true about the answer. The first
+                time, just write sentences. A <b>Judge</b> (a second model) reads the answer and
+                says yes or no to each one, with a reason.
               </div>
               <div class="casebox">
                 <div class="head" style="margin-bottom: 6px">
-                  <span class="dim">Case 2</span><span class="dim click">Remove</span>
+                  <b>Save a recipe</b><span class="dim click">Remove</span>
                 </div>
-                <label style="margin-top: 0">Prompt</label>
+                <label style="margin-top: 0">What the user says</label>
+                <textarea rows="2">Save this recipe in my notes: ...</textarea>
+                <label>The response should <span class="dim">(one sentence per line)</span></label>
+                <div class="chk"><span class="kind">Statement</span><input value="Saves the recipe as a new wiki page" /><span class="x">✕</span></div>
+                <div class="chk"><span class="kind">Statement</span><input value="Tells the user where the page was saved" /><span class="x">✕</span></div>
+                <div class="chk"><span class="kind"></span><input placeholder="Add another sentence…" /></div>
+                <div class="row" style="margin-top: 8px">
+                  <span class="dim click" data-go="skillchecks" style="color: var(--primary)">+ Add another kind of check ▾</span>
+                </div>
+                <details style="margin-top: 10px">
+                  <summary class="dim click">Optional: what a good answer looks like, attached files</summary>
+                  <label>A good answer looks like <span class="dim">(the Judge reads this as a hint)</span></label>
+                  <textarea rows="2">A new page titled after the recipe, and a one-line confirmation.</textarea>
+                  <label>Attached files <span class="dim">(text files only)</span></label>
+                  <button class="btn out sm">+ Attach file</button>
+                </details>
+              </div>
+              <div class="casebox">
+                <div class="head" style="margin-bottom: 6px">
+                  <b>Plain-language answer</b><span class="dim click">Remove</span>
+                </div>
+                <label style="margin-top: 0">What the user says</label>
                 <textarea rows="2">Answer in plain language: what is RAG?</textarea>
-                <label>What should happen</label>
-                <select><option>A Judge decides, using my rubric</option></select>
-                <label>Rubric <span class="pill" style="margin-left: 6px">first time meeting the Judge</span></label>
-                <input value="Short, no jargon, gives one example" />
+                <label>The response should</label>
+                <div class="chk"><span class="kind">Statement</span><input value="Avoids jargon" /><span class="x">✕</span></div>
+                <div class="chk"><span class="kind">Statement</span><input value="Gives one concrete example" /><span class="x">✕</span></div>
               </div>
               <div class="row" style="margin-bottom: 12px">
                 <button class="btn out sm">+ Add case</button>
-                <button class="btn out sm">+ From a chat response</button>
+                <button class="btn out sm" data-go="skillpromote">+ From a chat response</button>
               </div>
               <div class="head" style="margin: 0; align-items: center">
-                <div class="dim">Runs as a Custom Evaluation. No Recommendation, just Pass Rates.</div>
+                <div class="dim">A Custom Evaluation: you get Pass Rates, no Recommendation.</div>
                 <div style="white-space: nowrap; flex: none">
                   <button class="btn out">Save</button>
-                  <button class="btn" id="runskill">Run on ornith-1.0-35b</button>
+                  <button class="btn" data-go="skillrun">Run check…</button>
                 </div>
               </div>
-              <div id="skillres" style="display: none; margin-top: 14px">
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="skillchecks">
+          <div class="dim" style="margin-bottom: 8px">
+            "+ Add another kind of check" opened. Statements stay the default; the rest appears only on request.
+          </div>
+          <div class="overlay">
+            <div class="dialog">
+              <div class="head" style="margin-bottom: 0"><b style="font-size: 16px">research-notes</b><span class="pill">custom skill</span></div>
+              <div class="tabs"><span>Details</span><span>Files</span><span class="act">Evals</span></div>
+              <div class="casebox">
+                <div class="head" style="margin-bottom: 6px"><b>Save a recipe</b><span class="dim click">Remove</span></div>
+                <label style="margin-top: 0">The response should</label>
+                <div class="chk"><span class="kind">Statement</span><input value="Tells the user where the page was saved" /><span class="x">✕</span></div>
+                <div class="chk"><span class="kind">Calls a tool</span><input value="wiki_create_page" /><span class="x">✕</span></div>
+                <div class="adv">
+                  <span class="click">▾ Advanced: only when it was called with…</span>
+                  <input placeholder="argument name" value="title" />
+                  <input placeholder="contains" value="recipe" />
+                </div>
+                <div class="chk"><span class="kind">Doesn't contain</span><input value="As an AI" /><span class="x">✕</span></div>
+                <div class="chk"><span class="kind">Matches pattern</span><input class="mono" value="^Saved to .+$" /><span class="x">✕</span></div>
+                <div class="menu">
+                  <div><span>Contains text</span><small>no Judge needed</small></div>
+                  <div><span>Doesn't contain text</span><small>no Judge needed</small></div>
+                  <div><span>Calls a tool</span><small>no Judge needed</small></div>
+                  <div><span>Doesn't call a tool</span><small>no Judge needed</small></div>
+                  <hr />
+                  <div><span>Advanced: matches a pattern</span><small>regex</small></div>
+                </div>
+              </div>
+              <div class="note">
+                Statements need a Judge. Text and tool checks are scored in code, so they work even
+                with "No judge". Every check on a case must pass for the case to pass.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="skillbuiltin">
+          <div class="dim" style="margin-bottom: 8px">A built-in skill: the shipped Evaluation is read-only, yours sits beside it</div>
+          <div class="overlay">
+            <div class="dialog">
+              <div class="head" style="margin-bottom: 0"><b style="font-size: 16px">ingest-document</b><span class="pill">built-in skill</span></div>
+              <div class="tabs"><span>Details</span><span>Files</span><span class="act">Evals</span></div>
+              <div class="cap">Built-In Evaluation <span class="lock">🔒 read-only · ships with the app</span></div>
+              <div class="rub"><span>Imports a pasted document</span><span class="dim">3 checks</span></div>
+              <div class="rub"><span>Asks before overwriting a page</span><span class="dim">2 checks</span></div>
+              <div class="rub"><span>Handles an unsupported file type</span><span class="dim">2 checks</span></div>
+              <div class="cap" style="margin-top: 16px">Your Custom Evaluation <span class="pill">custom</span></div>
+              <div class="casebox">
+                <div class="head" style="margin-bottom: 6px"><b>Our meeting notes format</b><span class="dim click">Remove</span></div>
+                <label style="margin-top: 0">What the user says</label>
+                <textarea rows="2">Import the attached notes</textarea>
+                <label>The response should</label>
+                <div class="chk"><span class="kind">Statement</span><input value="Keeps the action items as a checklist" /><span class="x">✕</span></div>
+              </div>
+              <button class="btn out sm">+ Add case</button>
+              <div class="note">Built-In and Custom Evaluations run and report separately. Yours never changes the shipped one.</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="skillpromote">
+          <div class="dim" style="margin-bottom: 8px">In a chat: turn a response into a case for a skill</div>
+          <div class="chat u"><b>You</b><br />/research-notes Save this recipe in my notes: lemon pasta, 3 steps ...</div>
+          <div class="chat">
+            <b>Assistant</b><br />Saved as "Lemon pasta" in your wiki under Recipes.
+            <div class="acts"><span>Copy</span><span>Regenerate</span><span class="hot">🧪 Add to a skill's evals</span></div>
+          </div>
+          <div class="overlay" style="margin-top: 10px">
+            <div class="dialog">
+              <b style="font-size: 16px">Add to a skill's evals</b>
+              <label>Skill</label>
+              <select><option>research-notes (used in this chat)</option><option>ingest-document</option></select>
+              <label>What the user says <span class="dim">(from the message above; secrets are masked)</span></label>
+              <textarea rows="2">Save this recipe in my notes: lemon pasta, 3 steps ...</textarea>
+              <label>A good answer looks like <span class="dim">(from the response above)</span></label>
+              <textarea rows="2">Saved as "Lemon pasta" in your wiki under Recipes.</textarea>
+              <label>The response should</label>
+              <div class="chk"><span class="kind">Statement</span><input placeholder="Write what makes this answer good…" /></div>
+              <div class="row" style="margin-top: 10px">
+                <button class="btn out sm">Suggest statements</button>
+                <span class="dim">Asks the Judge to draft some from the response; you edit them.</span>
+              </div>
+              <div class="note">The case is added to the skill's Custom Evaluation. Nothing is run until you choose Run.</div>
+              <div class="row" style="margin-top: 12px; justify-content: flex-end">
+                <button class="btn out">Cancel</button><button class="btn" data-go="skill">Add case</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="skillrun">
+          <div class="dim" style="margin-bottom: 8px">Run check, then the results, on the skill's own tab</div>
+          <div class="overlay">
+            <div class="dialog">
+              <div class="head" style="margin-bottom: 0"><b style="font-size: 16px">research-notes</b><span class="pill">custom skill</span></div>
+              <div class="tabs"><span>Details</span><span>Files</span><span class="act">Evals</span></div>
+              <div class="casebox">
+                <label style="margin-top: 0">Model under test</label>
+                <select><option>ornith-1.0-35b (current chat model)</option><option>glm-5.1</option></select>
+                <label>Judge</label>
+                <select><option>claude-sonnet (different model)</option><option>No judge (statements are not scored)</option></select>
+                <div class="dim" style="margin-top: 8px">2 cases · 5 checks · 3 tries each · about 30 calls. The Judge runs on Anthropic.</div>
+                <button class="btn" style="margin-top: 10px" id="runskill">Run</button>
+              </div>
+              <div id="skillres" style="display: none">
                 <div class="cap">Last run · 3 tries each · skill unchanged since this run</div>
-                <div class="rub"><span>Case 1 · uses wiki_create_page</span><span>3/3 <span class="trial p"></span><span class="trial p"></span><span class="trial p"></span></span></div>
-                <div class="rub"><span>Case 2 · Judge: plain language</span><span>2/3 <span class="trial p"></span><span class="trial p"></span><span class="trial f"></span></span></div>
+                <div class="rub"><span><b>Save a recipe</b> · all checks pass in</span><span>2/3 <span class="trial p"></span><span class="trial p"></span><span class="trial f"></span></span></div>
+                <div class="rub dim"><span>↳ Statement: Tells the user where the page was saved</span><span>2/3</span></div>
+                <div class="rub dim"><span>↳ Calls wiki_create_page</span><span>3/3</span></div>
+                <div class="rub"><span><b>Plain-language answer</b> · all checks pass in</span><span>3/3 <span class="trial p"></span><span class="trial p"></span><span class="trial p"></span></span></div>
+                <div class="note">
+                  Try 3 failed: "Tells the user where the page was saved". Judge: the reply only said "Done." and named no page.
+                </div>
+                <div class="note">Skill changed since this run? The result is marked, and a new run is a separate Report.</div>
               </div>
             </div>
           </div>
