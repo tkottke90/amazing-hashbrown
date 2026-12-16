@@ -856,6 +856,12 @@ _Avoid_: Run (bare — a Task Run is a different thing), Suite Run, eval run
 **Run Status**:
 Where an Evaluation Run is in its life: queued, running, complete, stopped (the user ended it, or it ended itself after repeated provider failures or runaway spend), or interrupted (the app restarted mid-Run). Stopped and interrupted Runs keep their finished Trials and are never resumed; running again starts a new Evaluation Run.
 
+**Run Batch**:
+One user-started group of Evaluation Runs that share an Evaluation Candidate and a Judge, such as every Built-In Evaluation in a first check of a model. It owns the Cost Estimate and its confirmation, Stop, and an overall status; each Evaluation Run belongs to exactly one.
+
+**Setup Key**:
+The single computed identity of what an Evaluation Run measured: the Candidate identity, the Judge, the Evaluation Content Hash and any Skill Content Hash. Runs with the same Setup Key pool into one Evaluation Report; Compare shows the fields where two differ. A Leaderboard row is keyed by the Candidate identity alone.
+
 **Cost Estimate**:
 The labelled range of what an Evaluation Run is expected to spend, shown before it starts and split into Evaluation Candidate and Judge. Call counts are exact; the money figure is a range from configured model prices, or "cost unknown" when none is set. Distinct from the actual cost recorded after the Run, and never part of a Verdict or Recommendation.
 
