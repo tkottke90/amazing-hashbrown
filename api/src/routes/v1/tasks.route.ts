@@ -36,6 +36,7 @@ import {
   generatePlanForTaskHandler,
   saveHandOffGuidanceHandler,
 } from './tasks.handlers.js';
+import { listInboxHandler } from './inbox.handlers.js';
 
 export const tasksRouter = Router();
 
@@ -53,6 +54,18 @@ tasksRouter.get('/queue', (_req: Request, res: Response) => {
     return;
   }
   res.json(result.data);
+});
+
+// The Inbox: workspaceless tasks plus every Needs-You Item, each flagged with
+// `needsYou`. Registered before /:id so it isn't matched as an id param.
+tasksRouter.get('/inbox', (req: Request, res: Response) => {
+  const { exclude_hidden_done } = req.query as { exclude_hidden_done?: string };
+  res.json(
+    listInboxHandler(getWorkspaceStore(), getThreadStore(), {
+      doneRetentionDays: env.taskBoard.doneRetentionDays,
+      showArchived: exclude_hidden_done === 'false',
+    }),
+  );
 });
 
 tasksRouter.get('/', (req: Request, res: Response) => {

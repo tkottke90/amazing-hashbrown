@@ -14,7 +14,7 @@ One page where the user finds everything that needs them, across all Workspaces,
 
 1. **Membership.** A task is in the Inbox if either holds:
    - it belongs to no Workspace (any status, as today); or
-   - it belongs to a Workspace and is a **Needs-You Item**: `assignedTo: 'user'`, or in the board's Attention lane (`blocked`, `failed`, `waiting_on_user`, including paused schedules and failed dependencies).
+   - it belongs to a Workspace and is a **Needs-You Item**: not Done and either `assignedTo: 'user'` or in the board's Attention lane (`blocked`, `failed`, `waiting_on_user`, including paused schedules and failed dependencies).
 2. **Derived, no state.** No membership flag, dismiss, snooze or "mark read". A row leaves when its rule stops matching.
 3. **Done workspace tasks leave.** Done/Cancelled tasks in a Workspace never appear. Workspaceless tasks keep today's Done behavior unchanged: Archive/Unarchive, Show Archived, and the Done Lane Retention Window.
 4. **Layout.** One list, grouped by due date as today ("Due soon", "No due date"). New **Workspace** column (workspaceless rows show a dash). New **Reason** column, taken from the existing `board.reason` (Waiting on your answer, Failed, Paused, Dependency failed, Schedule paused, Externally blocked, Assigned to you). Rows with no reason show nothing.

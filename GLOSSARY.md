@@ -349,7 +349,7 @@ A derived, cross-workspace view of tasks — never a stored collection a task is
 _Avoid_: Queue (see Task Queue Monitor), notifications, to-do list
 
 **Needs-You Item**:
-A task that is assigned to the user or sits in the board's Attention lane, wherever it lives — in a Workspace or in none. The Inbox's urgency signal: its sidebar count is the number of Needs-You Items, not the number of rows listed. A workspaceless task that matches is both a Needs-You Item and a row the Inbox would list anyway; it is counted once.
+A task that is assigned to the user or sits in the board's Attention lane and is not Done, wherever it lives — in a Workspace or in none. The Inbox's urgency signal: its sidebar count is the number of Needs-You Items, not the number of rows listed. A workspaceless task that matches is both a Needs-You Item and a row the Inbox would list anyway; it is counted once.
 _Avoid_: Inbox item (every listed row is one), notification, alert
 
 # Task Archiving & Done Lane Retention
