@@ -1,4 +1,4 @@
-import { inboxReasonLabel } from './inbox-reason';
+import { inboxReasonLabel } from '@/lib/inbox-reason';
 import type { BoardReason } from '@/services/tasks-api';
 
 const task = (reason?: BoardReason) => ({

@@ -1,11 +1,11 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/preact';
 
-const mockFetchTasks = jest.fn();
+const mockFetchInbox = jest.fn();
 const mockApiArchiveTask = jest.fn();
 const mockApiUnarchiveTask = jest.fn();
 jest.mock('@/services/tasks-api', () => ({
   ...jest.requireActual('@/services/tasks-api'),
-  fetchTasks: (...args: unknown[]) => mockFetchTasks(...args),
+  fetchInbox: (...args: unknown[]) => mockFetchInbox(...args),
   archiveTask: (...args: unknown[]) => mockApiArchiveTask(...args),
   unarchiveTask: (...args: unknown[]) => mockApiUnarchiveTask(...args),
 }));
@@ -17,6 +17,9 @@ jest.mock('preact-iso', () => ({
 import { InboxView } from '@/pages/inbox';
 import { ThemeProvider } from '@/hooks/use-theme';
 import { boardTask } from './fixtures/board-task';
+import { workspaces } from '@/hooks/use-workspaces';
+import { inboxTasks } from '@/hooks/use-inbox';
+import type { Workspace } from '@/services/workspaces-api';
 
 function renderInbox() {
   return render(
@@ -28,34 +31,31 @@ function renderInbox() {
 
 describe('InboxView — archiving', () => {
   beforeEach(() => {
-    mockFetchTasks.mockReset();
+    mockFetchInbox.mockReset();
     mockApiArchiveTask.mockReset();
     mockApiUnarchiveTask.mockReset();
-    mockFetchTasks.mockResolvedValue([]);
+    mockFetchInbox.mockResolvedValue([]);
+    inboxTasks.value = [];
   });
 
   it('requests the normal (decluttered) fetch by default, with Show Archived off [unit]', async () => {
     renderInbox();
 
-    await waitFor(() =>
-      expect(mockFetchTasks).toHaveBeenCalledWith({ workspace_id: null, showArchived: false }),
-    );
+    await waitFor(() => expect(mockFetchInbox).toHaveBeenCalledWith({ showArchived: false }));
     expect(screen.getByTestId('inbox-show-archived')).toHaveAttribute('aria-checked', 'false');
   });
 
   it('re-fetches with showArchived: true when the toggle is switched on [unit]', async () => {
     renderInbox();
-    await waitFor(() => expect(mockFetchTasks).toHaveBeenCalled());
+    await waitFor(() => expect(mockFetchInbox).toHaveBeenCalled());
 
     fireEvent.click(screen.getByTestId('inbox-show-archived'));
 
-    await waitFor(() =>
-      expect(mockFetchTasks).toHaveBeenCalledWith({ workspace_id: null, showArchived: true }),
-    );
+    await waitFor(() => expect(mockFetchInbox).toHaveBeenCalledWith({ showArchived: true }));
   });
 
   it('shows an Archived badge and an Unarchive action for an archived Done-lane task [unit]', async () => {
-    mockFetchTasks.mockResolvedValue([
+    mockFetchInbox.mockResolvedValue([
       boardTask(
         {
           id: 'a',
@@ -84,7 +84,7 @@ describe('InboxView — archiving', () => {
         { lane: 'done' },
       ),
     );
-    mockFetchTasks.mockResolvedValue([
+    mockFetchInbox.mockResolvedValue([
       boardTask(
         { id: 'a', title: 'Audit old server', workspaceId: null, status: 'done' },
         { lane: 'done' },
@@ -102,7 +102,7 @@ describe('InboxView — archiving', () => {
   });
 
   it('shows no archive action for a task outside the Done lane [unit]', async () => {
-    mockFetchTasks.mockResolvedValue([
+    mockFetchInbox.mockResolvedValue([
       boardTask(
         { id: 'a', title: 'Set up SMTP', workspaceId: null, status: 'pending' },
         { lane: 'backlog' },
@@ -112,5 +112,60 @@ describe('InboxView — archiving', () => {
 
     const row = await screen.findByTestId('inbox-task-row');
     expect(within(row).queryByTestId('inbox-task-archive-toggle')).not.toBeInTheDocument();
+  });
+});
+
+describe('InboxView — needs-you rows', () => {
+  beforeEach(() => {
+    mockFetchInbox.mockReset();
+    // The Inbox list is a module-level signal; start each test from empty.
+    inboxTasks.value = [];
+  });
+
+  it('shows the owning workspace and why a workspace task needs the user [unit]', async () => {
+    workspaces.value = [{ id: 'w1', name: 'Home Lab' } as Workspace];
+    mockFetchInbox.mockResolvedValue([
+      {
+        ...boardTask(
+          {
+            id: 'a',
+            title: 'Approve firewall change',
+            workspaceId: 'w1',
+            status: 'waiting_on_user',
+          },
+          {
+            lane: 'attention',
+            reason: { kind: 'waiting_on_user', question: 'Ok?', choices: [], allowFreeText: true },
+          },
+        ),
+        needsYou: true,
+      },
+    ]);
+    renderInbox();
+
+    const row = await screen.findByTestId('inbox-task-row');
+    expect(within(row).getByTestId('inbox-task-workspace')).toHaveTextContent('Home Lab');
+    expect(within(row).getByTestId('inbox-task-reason')).toHaveTextContent(
+      'Waiting on your answer',
+    );
+  });
+
+  it('shows a dash for workspace and reason on a workspaceless task that needs nothing [unit]', async () => {
+    mockFetchInbox.mockResolvedValue([
+      {
+        ...boardTask(
+          { id: 'b', title: 'Rotate keys', workspaceId: null, status: 'running' },
+          {
+            lane: 'queue',
+          },
+        ),
+        needsYou: false,
+      },
+    ]);
+    renderInbox();
+
+    const row = await screen.findByTestId('inbox-task-row');
+    expect(within(row).getByTestId('inbox-task-workspace')).toHaveTextContent('—');
+    expect(within(row).getByTestId('inbox-task-reason')).toHaveTextContent('—');
   });
 });
