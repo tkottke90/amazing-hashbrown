@@ -1,6 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { forwardRef } from 'preact/compat';
-import { useComputed, useSignal } from '@preact/signals';
+import { useComputed } from '@preact/signals';
 import { Archive, ArchiveRestore, Plus, Inbox as InboxIcon } from 'lucide-preact';
 
 import { Layout } from '@/components/layout';
@@ -9,8 +9,11 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { CardBadge } from '@/components/card-badge';
 import { TaskDrawer } from '@/components/task-drawer';
-import { tasks, refreshTasks, archiveTask, unarchiveTask } from '@/hooks/use-tasks';
-import type { Task } from '@/services/tasks-api';
+import { archiveTask, unarchiveTask } from '@/hooks/use-tasks';
+import { inboxTasks, inboxShowArchived, refreshInbox } from '@/hooks/use-inbox';
+import { workspaces, refreshWorkspaces } from '@/hooks/use-workspaces';
+import { inboxReasonLabel } from '@/lib/inbox-reason';
+import type { InboxTask as Task } from '@/services/tasks-api';
 import { useTitle } from '@/hooks/use-title';
 import { triggerTypeLabel } from '@/lib/task-runs';
 import { formatFireTime } from '@/lib/cron-drafts';
@@ -32,6 +35,20 @@ const TaskRow = forwardRef<HTMLTableRowElement, { task: Task }>(function TaskRow
         </p>
         {task.outcome && (
           <p class="text-xs text-muted-foreground mt-0.5 truncate max-w-sm">{task.outcome}</p>
+        )}
+      </td>
+      <td class="px-4 py-3" data-testid="inbox-task-workspace">
+        <span class="text-xs text-muted-foreground">
+          {workspaces.value.find((w) => w.id === task.workspaceId)?.name ?? '—'}
+        </span>
+      </td>
+      <td class="px-4 py-3" data-testid="inbox-task-reason">
+        {inboxReasonLabel(task) ? (
+          <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium bg-amber-500/15 text-amber-700 dark:text-amber-400">
+            {inboxReasonLabel(task)}
+          </span>
+        ) : (
+          <span class="text-xs text-muted-foreground">—</span>
         )}
       </td>
       <td class="px-4 py-3">
@@ -89,6 +106,8 @@ const TaskRow = forwardRef<HTMLTableRowElement, { task: Task }>(function TaskRow
 const TABLE_HEADER = (
   <tr class="border-b border-border bg-muted/40">
     <th class="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Task</th>
+    <th class="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Workspace</th>
+    <th class="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Reason</th>
     <th class="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Assigned</th>
     <th class="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Trigger</th>
     <th class="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Status</th>
@@ -124,24 +143,26 @@ export function InboxView(_props: { path?: string }) {
 
   // Resets to off on every load of this view (D14), never remembered
   // across sessions.
-  const showArchived = useSignal(false);
+  const showArchived = inboxShowArchived;
 
   useEffect(() => {
-    void refreshTasks({ workspace_id: null, showArchived: showArchived.value });
-  }, [showArchived.value]);
+    showArchived.value = false;
+    void refreshInbox();
+    if (workspaces.value.length === 0) void refreshWorkspaces();
+  }, []);
 
-  const inboxTasks = useComputed(() => tasks.value.filter((t) => !t.workspaceId));
+  const rows = inboxTasks;
 
   const dueSoon = useComputed(() =>
-    inboxTasks.value
+    rows.value
       .filter((t) => t.dueAt)
       .sort((a, b) => new Date(a.dueAt!).getTime() - new Date(b.dueAt!).getTime()),
   );
 
-  const noDueDate = useComputed(() => inboxTasks.value.filter((t) => !t.dueAt));
+  const noDueDate = useComputed(() => rows.value.filter((t) => !t.dueAt));
 
   function onSaved() {
-    void refreshTasks({ workspace_id: null, showArchived: showArchived.value });
+    void refreshInbox();
   }
 
   return (
@@ -154,7 +175,7 @@ export function InboxView(_props: { path?: string }) {
               <div>
                 <h1 class="text-xl font-semibold">Inbox</h1>
                 <p class="text-sm text-muted-foreground mt-0.5">
-                  Tasks not assigned to any workspace
+                  Everything waiting on you, plus tasks outside a workspace
                 </p>
               </div>
             </div>
@@ -185,15 +206,15 @@ export function InboxView(_props: { path?: string }) {
             </div>
           </div>
 
-          {inboxTasks.value.length === 0 && (
+          {rows.value.length === 0 && (
             <div
               data-testid="inbox-empty"
               class="flex flex-col items-center justify-center py-16 text-center"
             >
               <InboxIcon class="size-10 text-muted-foreground/40 mb-3" />
-              <p class="text-sm text-muted-foreground">Inbox is empty</p>
+              <p class="text-sm text-muted-foreground">Nothing needs you right now</p>
               <p class="text-xs text-muted-foreground/70 mt-1">
-                Tasks without a workspace will appear here
+                Work that needs you will appear here
               </p>
             </div>
           )}

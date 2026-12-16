@@ -47,7 +47,7 @@ import {
   type ThreadSummary,
 } from '@/hooks/use-thread';
 import { queueState, refreshQueue } from '@/hooks/use-tasks';
-import { fetchTasks } from '@/services/tasks-api';
+import { needsYouCount, refreshInbox } from '@/hooks/use-inbox';
 import { confirmNavigateAway } from '@/hooks/use-settings-guard';
 import { useIsMobileViewport } from '@/hooks/use-is-mobile-viewport';
 import { formatRelativeTime } from '@/lib/format-relative-time';
@@ -279,7 +279,6 @@ function guardAnchorClick(e: MouseEvent) {
 
 export function ThreadSidebar() {
   const { url, route } = useLocation();
-  const inboxCount = useSignal(0);
   const isMobile = useIsMobileViewport();
 
   const mobileThreadCount = useSignal(4);
@@ -299,14 +298,7 @@ export function ThreadSidebar() {
     // (use-live-events.ts, opened once in app.tsx) pushes task_queue_update
     // events from here on, replacing what used to be a 10s poll.
     void refreshQueue();
-    void Promise.all([
-      fetchTasks({ workspace_id: null, status: 'pending' }),
-      fetchTasks({ workspace_id: null, status: 'ready' }),
-    ])
-      .then(([pending, ready]) => {
-        inboxCount.value = pending.length + ready.length;
-      })
-      .catch(() => {});
+    void refreshInbox();
   }, []);
 
   return (
@@ -362,9 +354,9 @@ export function ThreadSidebar() {
       >
         <Inbox className="size-4 shrink-0" />
         <span class="flex-1">Inbox</span>
-        {inboxCount.value > 0 && (
+        {needsYouCount.value > 0 && (
           <span class="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
-            {inboxCount.value}
+            {needsYouCount.value}
           </span>
         )}
       </a>

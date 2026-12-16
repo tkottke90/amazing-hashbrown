@@ -34,7 +34,7 @@ An agent can get stuck repeating the same step. A loop guard enforces a budget o
 
 ## Where to look
 
-- [Inbox](/docs/activity-and-reports/inbox/) lists tasks that belong to no workspace.
+- [Inbox](/docs/activity-and-reports/inbox/) lists everything waiting on you across all workspaces, plus tasks that belong to no workspace.
 - [Monitoring](/docs/activity-and-reports/monitoring/) shows the task queue and what each provider is doing at the moment.
 - A [task report](/docs/activity-and-reports/task-reports/) shows every run of a task and how it ended.
 

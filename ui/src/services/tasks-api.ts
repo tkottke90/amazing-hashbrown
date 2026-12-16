@@ -246,6 +246,16 @@ export async function fetchTasks(filters: TaskFilters = {}): Promise<Task[]> {
   return request<Task[]>(`/api/v1/tasks${qs ? `?${qs}` : ''}`);
 }
 
+// A row of the Inbox: a Task plus the server's verdict on whether it is a
+// Needs-You Item (see GLOSSARY.md § Inbox). The badge and the page both read
+// `needsYou` — the rule lives only on the server.
+export type InboxTask = Task & { needsYou: boolean };
+
+export async function fetchInbox(opts: { showArchived?: boolean } = {}): Promise<InboxTask[]> {
+  const qs = opts.showArchived ? '?exclude_hidden_done=false' : '';
+  return request<InboxTask[]>(`/api/v1/tasks/inbox${qs}`);
+}
+
 export async function createTask(input: CreateTaskInput): Promise<Task> {
   return request<Task>('/api/v1/tasks', {
     method: 'POST',
