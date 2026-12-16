@@ -65,15 +65,20 @@ export { loadSuites, loadSuite } from './loader.js';
 export type { SuiteLoaderConfig } from './loader.js';
 
 // Runner
-export { runEval, executeScenario, getScoredScenarios } from './runner.js';
+export { runEval, executeScenario, runScenario, getScoredScenarios } from './runner.js';
 export type {
   RunConfig,
   RunResult,
+  RunScenarioResult,
   SkillExpansionMiddlewareLike,
   SkillGatedToolsMiddlewareLike,
   SkillGatedMcpToolsMiddlewareFactoryLike,
   ToolSyntaxMiddlewareLike,
 } from './runner.js';
+
+// Token usage reported by a provider
+export { extractUsage } from './usage.js';
+export type { TokenUsage } from './usage.js';
 
 // Comparator
 export { compareRuns } from './comparator.js';
@@ -159,3 +164,19 @@ export type {
   ScenarioToolTurnSeed,
   ScenarioDraftOptions,
 } from './trace-scenario-source.js';
+
+// User-facing skill Scenario (typed Checks + Statements)
+export { runSkillScenario } from './user/skill-scenario.js';
+export type {
+  SkillCheck,
+  SkillScenarioCase,
+  SkillScenarioConfig,
+  SkillCheckResult,
+  SkillScenarioResult,
+} from './user/skill-scenario.js';
+export { runRubricJudge } from './executors/rubric-judge.js';
+export type {
+  RubricJudgeDetails,
+  RubricJudgeInput,
+  RubricCriterionResult,
+} from './executors/rubric-judge.js';

@@ -98,12 +98,31 @@ export interface SkillInspection {
 
 // ── Output quality eval types ──────────────────────────────────────────
 
+// A condition on one argument of a tool call: the argument named `name`
+// must contain `contains` (string match on its JSON text).
+export interface EvalToolArgCondition {
+  name: string;
+  contains: string;
+}
+
+// A typed, code-scored Check on a skill case (GLOSSARY.md: Check). Statements
+// are the plain `assertions` strings and are judged by a Judge; these kinds
+// need no Judge. One shape per kind, discriminated on `kind`, so each kind
+// keeps its own honest fields.
+export type EvalCheck =
+  | { kind: 'contains'; text: string }
+  | { kind: 'not_contains'; text: string }
+  | { kind: 'calls_tool'; tool: string; arg?: EvalToolArgCondition }
+  | { kind: 'not_calls_tool'; tool: string }
+  | { kind: 'matches'; pattern: string };
+
 export interface EvalCase {
   id: number | string;
   prompt: string;
   expected_output: string;
   files?: string[]; // relative paths to input files (under evals/files/)
-  assertions?: string[]; // verifiable statements about expected output
+  assertions?: string[]; // Statements: plain sentences about the output, judged by a Judge
+  checks?: EvalCheck[]; // typed Checks scored in code, no Judge needed
 }
 
 export interface EvalSuite {

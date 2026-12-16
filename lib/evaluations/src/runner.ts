@@ -13,6 +13,7 @@ import { loadSuite, type SuiteLoaderConfig } from './loader.js';
 import { runDeterministic } from './executors/deterministic.js';
 import { runSemantic } from './executors/semantic.js';
 import { runLlmJudge } from './executors/llm-judge.js';
+import { runRubricJudge } from './executors/rubric-judge.js';
 import { runStructured } from './executors/structured.js';
 import { runToolCall, type InvokedToolCall } from './executors/tool-call.js';
 import { runToolSequence } from './executors/tool-sequence.js';
@@ -44,6 +45,7 @@ import type {
   ToolSequenceStepAssert,
 } from './schemas.js';
 import type { EvaluationsStore } from './store.js';
+import { extractUsage, type TokenUsage } from './usage.js';
 
 // Structural, framework-agnostic shapes for the two production
 // Skill-Gated Tools middleware hooks (api/src/agents/skill-expansion.
@@ -710,7 +712,7 @@ export function extractToolCallData(response: AIMessage): ExtractedToolCallData 
   };
 }
 
-async function invokeToolCallModel(
+export async function invokeToolCallModel(
   model: BaseChatModel,
   input: string | BaseMessage[],
   tools: BindToolsInput[],
@@ -1013,13 +1015,18 @@ export async function executeScenario(
         config.model,
         input,
       );
-      const details = await runLlmJudge(
-        s,
-        content,
-        config.modelId,
-        config.judgeModel,
-        config.judgeModelId,
-      );
+      const rubricDetails = s.criteria
+        ? await runRubricJudge(
+            { input: s.input, rubric: s.rubric, criteria: s.criteria },
+            content,
+            config.modelId,
+            config.judgeModel,
+            config.judgeModelId,
+          )
+        : undefined;
+      const details =
+        rubricDetails ??
+        (await runLlmJudge(s, content, config.modelId, config.judgeModel, config.judgeModelId));
       // llm-judge binds no tools, so a text-embedded tool call always shows
       // up as plain content here — this is the ws-002/ws-003 repro from
       // issue #227: a low judge score caused by raw tool-call text, not a
@@ -1034,7 +1041,12 @@ export async function executeScenario(
       const judgeDetailsBase = malformedToolCall ? { ...details, malformedToolCall } : details;
       const judgeDetails =
         stepResults.length > 0 ? { ...judgeDetailsBase, steps: stepResults } : judgeDetailsBase;
-      const passed = details.score >= s.minScore && stepResults.every((r) => r.passed);
+      // Rubric mode passes only when every criterion passed; the 0-10 path
+      // keeps its minScore threshold.
+      const judgePassed = rubricDetails
+        ? rubricDetails.criteria.every((c) => c.passed)
+        : details.score >= s.minScore;
+      const passed = judgePassed && stepResults.every((r) => r.passed);
       return {
         ...baseResult,
         passed,
@@ -1552,6 +1564,32 @@ export async function executeScenario(
       },
     };
   }
+}
+
+export interface RunScenarioResult {
+  result: ScenarioResult;
+  /** Token counts the provider reported for the Scenario's final model call;
+   * undefined when none were reported (never zero). The Judge's own calls are
+   * not included. */
+  usage?: TokenUsage;
+}
+
+/**
+ * Runs one Scenario once and returns its result — the same scoring path
+ * runEval uses for every Scenario of a suite, without the suite loop, the
+ * progress board, human review or file output. Used by the user-facing
+ * Evaluation orchestrator, which owns persistence, queueing and progress.
+ */
+export async function runScenario(
+  scenario: Scenario,
+  suite: Suite,
+  config: RunConfig,
+): Promise<RunScenarioResult> {
+  const result = await executeScenario(scenario, suite, crypto.randomUUID(), config, {
+    count: 0,
+    total: 0,
+  });
+  return { result, usage: extractUsage(result.transport?.response) };
 }
 
 export function computeRunSummary(

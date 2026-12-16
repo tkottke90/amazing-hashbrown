@@ -313,5 +313,97 @@ describe('skills.handlers', () => {
       if (!getResult.ok) return;
       expect(getResult.data).to.deep.equal(suite);
     });
+
+    it('still accepts a legacy case with only string assertions [unit]', async () => {
+      const suite = {
+        skill_name: 'eval-owner',
+        evals: [{ id: 'a', prompt: 'p', expected_output: 'e', assertions: ['Is polite'] }],
+      };
+      const saveResult = await saveSkillEvalsHandler(manager, 'eval-owner', suite);
+      expect(saveResult.ok).to.equal(true);
+    });
+
+    it('saves then reads back every kind of typed check [unit]', async () => {
+      const suite = {
+        skill_name: 'eval-owner',
+        evals: [
+          {
+            id: 'a',
+            prompt: 'p',
+            expected_output: 'e',
+            assertions: ['Tells the user where it was saved'],
+            checks: [
+              { kind: 'contains' as const, text: 'saved' },
+              { kind: 'not_contains' as const, text: 'As an AI' },
+              {
+                kind: 'calls_tool' as const,
+                tool: 'wiki_create_page',
+                arg: { name: 'title', contains: 'recipe' },
+              },
+              { kind: 'not_calls_tool' as const, tool: 'shell' },
+              { kind: 'matches' as const, pattern: '^Saved to .+$' },
+            ],
+          },
+        ],
+      };
+      const saveResult = await saveSkillEvalsHandler(manager, 'eval-owner', suite);
+      expect(saveResult.ok).to.equal(true);
+
+      const getResult = await getSkillEvalsHandler(manager, 'eval-owner');
+      expect(getResult.ok).to.equal(true);
+      if (!getResult.ok) return;
+      expect(getResult.data).to.deep.equal(suite);
+    });
+
+    it('400s save for an unknown check kind [unit]', async () => {
+      const result = await saveSkillEvalsHandler(manager, 'eval-owner', {
+        skill_name: 'eval-owner',
+        evals: [
+          {
+            id: 1,
+            prompt: 'p',
+            expected_output: 'e',
+            checks: [{ kind: 'similar_to', text: 'x' }],
+          },
+        ],
+      });
+      expect(result.ok).to.equal(false);
+      if (result.ok) return;
+      expect(result.status).to.equal(400);
+    });
+
+    it('400s save for a check carrying a field its kind does not have [unit]', async () => {
+      const result = await saveSkillEvalsHandler(manager, 'eval-owner', {
+        skill_name: 'eval-owner',
+        evals: [
+          {
+            id: 1,
+            prompt: 'p',
+            expected_output: 'e',
+            checks: [{ kind: 'contains', text: 'x', tool: 'shell' }],
+          },
+        ],
+      });
+      expect(result.ok).to.equal(false);
+      if (result.ok) return;
+      expect(result.status).to.equal(400);
+    });
+
+    it('400s save for a pattern check that is not a valid regular expression [unit]', async () => {
+      const result = await saveSkillEvalsHandler(manager, 'eval-owner', {
+        skill_name: 'eval-owner',
+        evals: [
+          {
+            id: 1,
+            prompt: 'p',
+            expected_output: 'e',
+            checks: [{ kind: 'matches', pattern: '(' }],
+          },
+        ],
+      });
+      expect(result.ok).to.equal(false);
+      if (result.ok) return;
+      expect(result.status).to.equal(400);
+    });
   });
 });

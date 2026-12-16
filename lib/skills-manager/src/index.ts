@@ -16,6 +16,8 @@ export type {
   ScriptResult,
   SkillInspection,
   EvalCase,
+  EvalCheck,
+  EvalToolArgCondition,
   EvalSuite,
   AssertionResult,
   GradingResult,

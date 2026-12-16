@@ -90,12 +90,50 @@ const EditSkillSchema = z.object({
   enabled: z.boolean().optional(),
 });
 
+// One schema per Check kind, discriminated on `kind` — each kind keeps its own
+// fields rather than sharing an option bag (see EvalCheck in skills-manager).
+const EvalCheckSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('contains'), text: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal('not_contains'), text: z.string().min(1) }).strict(),
+  z
+    .object({
+      kind: z.literal('calls_tool'),
+      tool: z.string().min(1),
+      arg: z
+        .object({ name: z.string().min(1), contains: z.string() })
+        .strict()
+        .optional(),
+    })
+    .strict(),
+  z.object({ kind: z.literal('not_calls_tool'), tool: z.string().min(1) }).strict(),
+  z
+    .object({
+      kind: z.literal('matches'),
+      pattern: z
+        .string()
+        .min(1)
+        .refine(
+          (p) => {
+            try {
+              new RegExp(p);
+              return true;
+            } catch {
+              return false;
+            }
+          },
+          { message: 'Invalid regular expression' },
+        ),
+    })
+    .strict(),
+]);
+
 const EvalCaseSchema = z.object({
   id: z.union([z.number(), z.string()]),
   prompt: z.string(),
   expected_output: z.string(),
   files: z.array(z.string()).optional(),
   assertions: z.array(z.string()).optional(),
+  checks: z.array(EvalCheckSchema).optional(),
 });
 
 const EvalSuiteSchema = z.object({

@@ -338,6 +338,34 @@ describe('ToolCallScenarioSchema', () => {
   });
 });
 
+describe('LlmJudgeScenarioSchema — criteria', () => {
+  const base = {
+    id: 'x',
+    name: 'x',
+    purpose: 'x',
+    input: 'x',
+    type: 'llm-judge' as const,
+    rubric: 'r',
+  };
+
+  it('parses a scenario with a list of criteria [unit]', () => {
+    const result = LlmJudgeScenarioSchema.parse({ ...base, criteria: ['Names the page'] });
+    assert.deepEqual(result.criteria, ['Names the page']);
+  });
+
+  it('leaves criteria undefined when absent, so the 0-10 path is unchanged [unit]', () => {
+    assert.equal(LlmJudgeScenarioSchema.parse(base).criteria, undefined);
+  });
+
+  it('rejects an empty criteria list, since a Rubric with no criteria cannot pass or fail [unit]', () => {
+    assert.throws(() => LlmJudgeScenarioSchema.parse({ ...base, criteria: [] }));
+  });
+
+  it('rejects a blank criterion [unit]', () => {
+    assert.throws(() => LlmJudgeScenarioSchema.parse({ ...base, criteria: [''] }));
+  });
+});
+
 describe('LlmJudgeScenarioSchema', () => {
   it('parses with a plain input string and no turns (existing behavior unchanged) [unit]', () => {
     const result = LlmJudgeScenarioSchema.parse({

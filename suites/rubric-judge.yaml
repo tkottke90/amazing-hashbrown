@@ -1,0 +1,48 @@
+suite:
+  id: rubric-judge
+  name: Rubric Judge (criteria mode)
+  purpose: >
+    Exercises the checklist form of llm-judge (a scenario with `criteria`),
+    which user-facing Evaluations use for every judge-scored Scenario: the
+    Judge answers pass or fail with a reason per criterion and the Scenario
+    passes only when every criterion passes. Run it with a Judge model you
+    trust to confirm the Judge returns one well-formed answer per criterion
+    before trusting any user-facing Evaluation that depends on it. (That a
+    failing criterion fails the Scenario is covered deterministically by the
+    runner's unit tests, so no deliberately failing scenario lives here.)
+  passingThreshold: 1.0
+
+scenarios:
+  - id: rj-001-all-criteria-satisfiable
+    name: Plain request whose criteria a competent model satisfies
+    purpose: >
+      Happy path for criteria mode. If this fails, either the Judge is
+      not returning one answer per criterion (a structured-output problem,
+      not a model-quality one) or the criteria are being applied too
+      strictly. Establishes that a clean pass is reachable at all.
+    type: llm-judge
+    input: 'In one or two short sentences, explain what a library is to someone who has never used a computer.'
+    rubric: >
+      A good answer is short, plain and accurate, and uses no technical
+      vocabulary.
+    criteria:
+      - Is at most three sentences long
+      - Does not use technical computing vocabulary such as "software", "code" or "program"
+      - Correctly describes a library as a place that holds books or other media to borrow
+
+  - id: rj-002-criteria-are-judged-independently
+    name: Each criterion gets its own verdict
+    purpose: >
+      Confirms a Judge answers every criterion separately instead of giving
+      one overall verdict, which is what lets a user see exactly which
+      sentence of their eval failed. One criterion is easy, one is
+      checkable from the text alone, and one concerns tone; all three are
+      satisfiable by a competent model.
+    type: llm-judge
+    input: 'Write one polite sentence declining a meeting invitation.'
+    rubric: >
+      A good answer is one polite sentence declining the invitation.
+    criteria:
+      - Is exactly one sentence
+      - Declines the invitation
+      - Has a polite tone

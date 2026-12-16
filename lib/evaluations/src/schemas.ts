@@ -139,6 +139,12 @@ export const LlmJudgeTurnSchema = z.union([ToolTurnSchema, userTurn(LlmJudgeStep
 export const LlmJudgeScenarioSchema = BaseScenario.extend({
   type: z.literal('llm-judge'),
   rubric: z.string().min(1),
+  // Rubric mode (GLOSSARY.md: Rubric): when present, the Judge answers each
+  // criterion pass/fail with a reason and the Scenario passes only when every
+  // one passes — `minScore` is then unused. `rubric` stays required as the
+  // context shown to the Judge. Applies to the final response only, not to
+  // per-step `assert`s.
+  criteria: z.array(z.string().min(1)).min(1).optional(),
   minScore: z.number().min(0).max(10).default(7),
   input: z.string().min(1).optional(),
   turns: orderedTurns(LlmJudgeTurnSchema, 2).optional(),
@@ -513,6 +519,10 @@ const LlmJudgeDetailsBase = z.object({
   judgeModel: z.string(),
   biasRisk: z.boolean(),
   malformedToolCall: MalformedToolCallInfoSchema.optional(),
+  // Present only for a Rubric-mode scenario (see LlmJudgeScenarioSchema).
+  criteria: z
+    .array(z.object({ text: z.string(), passed: z.boolean(), reason: z.string() }))
+    .optional(),
 });
 
 const HumanDetails = z.object({

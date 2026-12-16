@@ -169,7 +169,9 @@ All under `/api/v1`. Handlers are plain Express-agnostic functions (typed argume
 
 ## 12. Code structure
 
-- Add one exported function to `lib/evaluations` that runs one Scenario once for a given model, Judge and sampling and returns a typed result. The dev runner calls it too, so there is one scoring path. Judge scoring stays in the library's existing executors.
+- The scoring path already exists: `executeScenario` in `lib/evaluations` runs one Scenario once and is what the dev runner calls for each Scenario. A thin exported `runScenario` wraps it for the orchestrator and returns the provider-reported token usage alongside the result. Built-In Evaluations are ordinary dev-type Scenarios scored this way.
+- A skill Scenario has mixed Checks that fit no single dev Scenario type, so it has its own small `runSkillScenario` that loads the skill like `/<skill>`, scores typed Checks in code, and sends Statements to the Judge. The dev `Scenario` union is not extended.
+- Judge scoring in Rubric mode is a new executor (`runRubricJudge`), selected by an optional `criteria` list on an `llm-judge` Scenario. The 0-10 path is unchanged.
 - The API owns orchestration: the queue lane, one-at-a-time Runs, persistence, SSE, Stop, boot recovery, estimates and the spend guard.
 - Composition over customization (root `AGENTS.md`): the Setup Key function, the Verdict rules and the Cost Estimate are small separate units that the orchestrator composes; none is a configuration-driven generic.
 - UI follows `ui/AGENTS.md`: `@preact/signals`, page folder under `pages/`, shared presentational pieces in `components/`.

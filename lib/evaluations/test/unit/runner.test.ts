@@ -8,6 +8,7 @@ import {
   withSystemPrompt,
   extractToolCallData,
   executeScenario,
+  runScenario,
   computeRunSummary,
   getScoredScenarios,
   invokeWithResilience,
@@ -357,6 +358,153 @@ describe('executeScenario — skip', () => {
       total: 0,
     });
     assert.ok(result.actualOutput.includes('model should never be invoked'));
+  });
+});
+
+// runRubricJudge drives the same chain as runLlmJudge but expects one answer per
+// criterion instead of a 0-10 score.
+function makeFakeRubricJudgeModel(
+  answers: Array<{ index: number; passed: boolean; reason: string }>,
+): BaseChatModel {
+  return {
+    withStructuredOutput: () => ({
+      withRetry: () => ({
+        invoke: async () => ({ criteria: answers }),
+      }),
+    }),
+  } as unknown as BaseChatModel;
+}
+
+describe('executeScenario — llm-judge rubric mode', () => {
+  const scenario: LlmJudgeScenario = {
+    id: 'sc-rubric',
+    name: 'Rubric scenario',
+    purpose: 'p',
+    input: 'where did you save it?',
+    type: 'llm-judge',
+    rubric: 'A good answer names the page.',
+    criteria: ['Names the page', 'Avoids jargon'],
+    minScore: 7,
+  };
+
+  async function run(answers: Array<{ index: number; passed: boolean; reason: string }>) {
+    const { model } = makeCapturingModel('Saved as Lemon pasta.');
+    const config: RunConfig = {
+      ...makeRunConfig(),
+      model,
+      judgeModel: makeFakeRubricJudgeModel(answers),
+    };
+    return executeScenario(scenario, makeSuite([scenario]), 'run-1', config, {
+      count: 0,
+      total: 0,
+    });
+  }
+
+  it('passes when every criterion passes [orchestration]', async () => {
+    const result = await run([
+      { index: 1, passed: true, reason: 'ok' },
+      { index: 2, passed: true, reason: 'ok' },
+    ]);
+    assert.equal(result.passed, true);
+  });
+
+  it('fails when one criterion fails even though the derived score clears minScore [orchestration]', async () => {
+    // 3 of 4 would be 7.5/10, above the default minScore of 7 — rubric mode must
+    // still fail because passing means EVERY criterion passes.
+    const four: LlmJudgeScenario = { ...scenario, criteria: ['a', 'b', 'c', 'd'] };
+    const { model } = makeCapturingModel('out');
+    const config: RunConfig = {
+      ...makeRunConfig(),
+      model,
+      judgeModel: makeFakeRubricJudgeModel([
+        { index: 1, passed: true, reason: 'ok' },
+        { index: 2, passed: true, reason: 'ok' },
+        { index: 3, passed: true, reason: 'ok' },
+        { index: 4, passed: false, reason: 'no' },
+      ]),
+    };
+    const result = await executeScenario(four, makeSuite([four]), 'run-1', config, {
+      count: 0,
+      total: 0,
+    });
+    assert.equal(result.passed, false);
+  });
+
+  it('records each criterion with its reason in the result details [orchestration]', async () => {
+    const result = await run([
+      { index: 1, passed: true, reason: 'Names Lemon pasta' },
+      { index: 2, passed: false, reason: 'Used jargon' },
+    ]);
+    assert.equal(result.details.type, 'llm-judge');
+    if (result.details.type !== 'llm-judge') return;
+    assert.deepEqual(result.details.criteria, [
+      { text: 'Names the page', passed: true, reason: 'Names Lemon pasta' },
+      { text: 'Avoids jargon', passed: false, reason: 'Used jargon' },
+    ]);
+  });
+});
+
+describe('runScenario', () => {
+  const scenario: LlmJudgeScenario = {
+    id: 'sc-run',
+    name: 'Run scenario',
+    purpose: 'p',
+    input: 'hello',
+    type: 'llm-judge',
+    rubric: 'r',
+    minScore: 7,
+  };
+
+  it('returns the same result executeScenario would, scored by the judge [orchestration]', async () => {
+    const { model } = makeCapturingModel('hi there');
+    const config: RunConfig = {
+      ...makeRunConfig(),
+      model,
+      judgeModel: makeFakeJudgeModel(9, 'Good'),
+    };
+    const { result } = await runScenario(scenario, makeSuite([scenario]), config);
+    assert.equal(result.scenarioId, 'sc-run');
+    assert.equal(result.passed, true);
+    assert.equal(result.actualOutput, 'hi there');
+  });
+
+  it('reports the token usage the model returned [orchestration]', async () => {
+    const model = {
+      invoke: async () => ({
+        content: 'hi',
+        usage_metadata: { input_tokens: 40, output_tokens: 7 },
+      }),
+    } as unknown as BaseChatModel;
+    const config: RunConfig = {
+      ...makeRunConfig(),
+      model,
+      judgeModel: makeFakeJudgeModel(9, 'Good'),
+    };
+    const { usage } = await runScenario(scenario, makeSuite([scenario]), config);
+    assert.deepEqual(usage, { inputTokens: 40, outputTokens: 7 });
+  });
+
+  it('leaves usage undefined when the model reported none [orchestration]', async () => {
+    const { model } = makeCapturingModel('hi');
+    const config: RunConfig = {
+      ...makeRunConfig(),
+      model,
+      judgeModel: makeFakeJudgeModel(9, 'Good'),
+    };
+    const { usage } = await runScenario(scenario, makeSuite([scenario]), config);
+    assert.equal(usage, undefined);
+  });
+
+  it('gives each call its own run id [orchestration]', async () => {
+    const { model } = makeCapturingModel('hi');
+    const config: RunConfig = {
+      ...makeRunConfig(),
+      model,
+      judgeModel: makeFakeJudgeModel(9, 'Good'),
+    };
+    const a = await runScenario(scenario, makeSuite([scenario]), config);
+    const b = await runScenario(scenario, makeSuite([scenario]), config);
+    assert.notEqual(a.result.runId, b.result.runId);
   });
 });
 
