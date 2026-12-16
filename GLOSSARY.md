@@ -910,6 +910,15 @@ _Avoid_: Judge model, evaluator
 The list of yes/no criteria a Judge answers for one judge-scored Evaluation Scenario, each answered pass or fail with a one-line reason. The Scenario passes when every criterion passes, unless it sets a lower minimum.
 _Avoid_: Score, grade, 0-10 rating
 
+**Check**:
+One pass/fail test inside a Custom Evaluation Scenario of a skill, written in plain terms. A Statement is judged by the Judge; the other kinds (contains or doesn't contain text, calls or doesn't call a tool, matches a pattern) are scored without a Judge. A Scenario passes when every Check passes. A Scenario with a Statement and no Judge is not scored.
+
+**Statement**:
+The default kind of Check: a plain sentence the response should satisfy, judged yes or no with a reason. A Statement is one criterion of the Scenario's Rubric.
+
+**Content Hash**:
+A fingerprint stamped on every Evaluation Run so Reports pool only Runs that measured the same thing. The Skill Content Hash covers the exact expanded skill text the Candidate receives and the skill's gated tool names. The Evaluation Content Hash covers the Evaluation's Scenarios; for a Built-In Evaluation it stands in for the Catalog Version.
+
 **Self-judging**:
 The Judge having the same provider name and model id as the Evaluation Candidate of that Evaluation Run, which biases the scores. Surfaced as a non-blocking warning, never a block.
 _Avoid_: Bias (the reason it matters, not the term)
