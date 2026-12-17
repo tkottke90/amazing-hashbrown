@@ -180,3 +180,14 @@ export type {
   RubricJudgeInput,
   RubricCriterionResult,
 } from './executors/rubric-judge.js';
+
+// User-facing evaluations: pure domain units (no I/O)
+export * from './user/catalog-values.js';
+export * from './user/content-hash.js';
+export * from './user/setup-key.js';
+export * from './user/verdict.js';
+export * from './user/cost-estimate.js';
+export * from './user/evals-json-to-scenarios.js';
+export * from './user/judge-check.js';
+export * from './user/report.js';
+export * from './user/rule-sentence.js';
