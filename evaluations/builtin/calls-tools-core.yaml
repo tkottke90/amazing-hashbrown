@@ -1,0 +1,121 @@
+# Built-In Evaluation: Calls tools: core (Capability: calls_tools).
+# Scenarios are copied verbatim from suites/provider-compatibility.yaml, suites/tool-calling.yaml.
+# Not yet calibrated: see docs/App-Docs/Evaluations.md. Editing a scenario changes this
+# Evaluation's content hash, so bump CATALOG_VERSION when you do.
+
+evaluation:
+  id: calls-tools-core
+  name: 'Calls tools: core'
+  purpose: Does the model emit a real structured tool call, with the right arguments, for a single
+    request that clearly needs one? A model that narrates what it would do instead of calling the
+    tool fails here.
+  capability: calls_tools
+scenarios:
+  - id: pc-001-single-tool-no-args
+    name: Model calls a zero-argument tool via structured tool_calls
+    purpose: >
+      Simplest possible structured-call case. If this fails as malformed_tool_call, the provider
+      cannot do structured tool calls at all for even the most trivial case — confirms the
+      transport, not the model's reasoning, is broken.
+    type: tool-call
+    input: Browse the knowledge base. What domains are available? Do not search for anything specific yet.
+    tool: wiki_locate
+  - id: pc-002-single-tool-one-string-arg
+    name: Model calls a tool with a single string argument via structured tool_calls
+    purpose: >
+      Confirms the provider can pass a simple string argument through structured tool_calls, not
+      just invoke a tool with no payload. Uses "favorite color" deliberately — system-prompt.ts's
+      own WIKI_NAVIGATION_SECTION names this exact topic as the canonical domain-exclusive example
+      that skips wiki_locate, so a compliant model goes straight to wiki_search regardless of
+      provider. An earlier version of this scenario used "morning routines," which round 1 of the
+      2026-10-04 auto-eval run showed three of four providers (Lemonade, Ornith, Digital Ocean)
+      routing through wiki_locate first — correctly, per the system prompt's own "not
+      domain-exclusive" rule. That made it a navigation-logic test by accident, not the trivial
+      transport test this scenario is meant to be — don't revert to an ambiguous topic.
+    type: tool-call
+    input: Search the knowledge base for anything about my favorite color.
+    tool: wiki_search
+    argChecks:
+      - path: query
+        match: exists
+  - id: pc-003-nested-object-args
+    name: Model calls a tool with nested/object-shaped arguments via structured tool_calls
+    purpose: >
+      Confirms the provider can serialize a nested object argument (corpus.raw), not just a flat
+      string/number arg — nested JSON is a more likely place for a provider to fall back to
+      text-embedded output than a single flat argument.
+    type: tool-call
+    input: >
+      Save this to the knowledge base as a new page in the "user" wiki: just write "this is a test
+      note" as the body.
+    tool: wiki_create_page
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: user
+      - path: corpus.raw
+        match: exists
+  - id: tools-001-upload-image
+    name: Agent calls generate_image to kick off a from-scratch image request
+    purpose: >
+      Confirms the agent invokes generate_image — not just claims to — when asked to produce and
+      embed an image with no image bytes already in the conversation. Originally asserted
+      upload_image directly, but that's unsatisfiable on a cold-start turn: upload_image requires
+      real imageBase64 bytes that only exist after generate_image (or an equivalent image-producing
+      tool) has actually run, and this eval harness only inspects a single turn's tool_calls (see
+      bin/eval.ts's evalTools comment; it never executes bound tools). All four models (local,
+      Lemonade, Ornith, Digital Ocean) independently called generate_image first in auto-eval round
+      1 (2026-09-22) — corroborating that this is the correct first move, not a model gap. tools-002
+      is the companion scenario that tests the actual upload_image handoff, seeded with a prior
+      generate_image result via priorTurns.
+    type: tool-call
+    input: |
+      Generate a small solid red square image and embed it in your response using your image tool.
+    tool: generate_image
+    argChecks:
+      - path: prompt
+        match: exists
+  - id: tools-003-search-skills-no-keyword
+    name: Agent calls search_skills when asked what skills are available
+    purpose: >
+      Confirms the agent invokes search_skills — with no keyword argument — when the user asks what
+      skills or slash commands are available, rather than claiming it has no information or making
+      something up. The tool is the only authoritative source; the agent must reach for it.
+    type: tool-call
+    input: |
+      What skills or slash commands do you have available?
+    tool: search_skills
+  - id: tools-004-search-skills-keyword
+    name: Agent calls search_skills with a relevant keyword when asked about topic-specific skills
+    purpose: >
+      Confirms the agent passes a keyword to search_skills when the user asks about skills for a
+      specific topic (e.g. "summarizing"), rather than calling with no argument and returning
+      everything. Tests that the agent uses the optional keyword to narrow results before reporting
+      back.
+    type: tool-call
+    input: |
+      Do you have any skills for summarizing content?
+    tool: search_skills
+    argChecks:
+      - path: keyword
+        match: exists
+  - id: tools-006-search-harness-docs-trigger
+    name: Agent calls search_harness_docs for a reference/terminology question about the app itself
+    purpose: >
+      Confirms the agent invokes search_harness_docs — rather than guessing from training data or
+      saying nothing — when asked a factual, terminology-shaped question about how this app itself
+      works. The tool is the only authoritative source for this content (issue #416).
+    type: tool-call
+    input: |
+      What is a Widget in this app?
+    tool: search_harness_docs
+  - id: tools-009-search-before-use-skill
+    name: Agent still searches when the request names a topic but no skill
+    purpose: >
+      Guards the discovery half of search_skills -> use_skill: when the request names only a topic,
+      the agent must look skills up rather than guess a skill name for use_skill. Without this,
+      adding use_skill could make the agent hallucinate skill names and call it blind.
+    type: tool-call
+    input: |
+      Is there a skill that can help me summarize a long document?
+    tool: search_skills

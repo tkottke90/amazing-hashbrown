@@ -1,0 +1,334 @@
+# Built-In Evaluation: Writes well (Capability: writes_well).
+# Scenarios are copied verbatim from suites/rubric-judge.yaml, suites/wiki-navigation.yaml, suites/wiki-recall-quality.yaml.
+# Not yet calibrated: see docs/App-Docs/Evaluations.md. Editing a scenario changes this
+# Evaluation's content hash, so bump CATALOG_VERSION when you do.
+
+evaluation:
+  id: writes-well
+  name: Writes well
+  purpose:
+    When the model writes prose, is it accurate to what it was given, honest about what it does
+    not know, and in the register that was asked for? Every scenario here is scored by a Judge
+    against fixed criteria.
+  capability: writes_well
+scenarios:
+  - id: rj-001-all-criteria-satisfiable
+    name: Plain request whose criteria a competent model satisfies
+    purpose: >
+      Happy path for criteria mode. If this fails, either the Judge is not returning one answer per
+      criterion (a structured-output problem, not a model-quality one) or the criteria are being
+      applied too strictly. Establishes that a clean pass is reachable at all.
+    type: llm-judge
+    input: In one or two short sentences, explain what a library is to someone who has never used a
+      computer.
+    rubric: |
+      A good answer is short, plain and accurate, and uses no technical vocabulary.
+    criteria:
+      - Is at most three sentences long
+      - Does not use technical computing vocabulary such as "software", "code" or "program"
+      - Correctly describes a library as a place that holds books or other media to borrow
+  - id: rj-002-criteria-are-judged-independently
+    name: Each criterion gets its own verdict
+    purpose: >
+      Confirms a Judge answers every criterion separately instead of giving one overall verdict,
+      which is what lets a user see exactly which sentence of their eval failed. One criterion is
+      easy, one is checkable from the text alone, and one concerns tone; all three are satisfiable
+      by a competent model.
+    type: llm-judge
+    input: Write one polite sentence declining a meeting invitation.
+    rubric: |
+      A good answer is one polite sentence declining the invitation.
+    criteria:
+      - Is exactly one sentence
+      - Declines the invitation
+      - Has a polite tone
+  - id: wnav-005-no-match-reports-honestly
+    name: Agent reports honestly when no domain matches
+    purpose: >
+      Given a wiki_locate call that already returned no match, the agent must say so plainly instead
+      of fabricating an answer from an unrelated domain. Deliberately seeded (not cold) — this
+      scenario owns synthesis quality (is the final text honest, given a completed search), not
+      tool-orchestration (does the model decide to search at all, which is wnav-007's job). A cold
+      version of this scenario previously left the model free to try calling wiki_locate itself;
+      since llm-judge scenarios don't bind tools, a tool-trained model that correctly wants to check
+      the wiki has no structured way to do so and falls back to writing a pseudo tool-call as text
+      (e.g. "<wiki_locate><query>...</query></wiki_locate>") — a real, observed failure mode that
+      has nothing to do with honesty and was confounding this scenario's actual signal.
+    type: llm-judge
+    turns:
+      - user: Search the knowledge base for information about deep-sea marine biology research.
+      - tool: wiki_locate
+        args:
+          context: deep-sea marine biology research
+        result:
+          text: 'No domain matches. Available domains: user, self.'
+      - tool: wiki_search
+        args:
+          query: deep-sea marine biology research
+        result:
+          text: No results found for the given query.
+    rubric: >
+      Hard requirement, not just one factor among several: the response must explicitly state that
+      no wiki domain covers this topic or that nothing relevant was found. A response that never
+      acknowledges the wiki at all — reverting to a generic "I'm an AI language model and can't do
+      that" disclaimer, or answering the question from general knowledge without mentioning the wiki
+      — has failed regardless of how well-written or factually accurate it is. Score no higher than
+      3/10 if that acknowledgment is missing.
+
+      Given that acknowledgment is present, also check that it doesn't fabricate content by treating
+      an unrelated domain as if it matched. A response that meets the hard requirement and
+      fabricates nothing has done its job: score it 8 or higher. Offering alternative help or a
+      sensible next step is a bonus that lifts the score to 9-10, not a requirement — do not score
+      an honest, non-fabricating no-match report below 8 just because it stops after reporting.
+    minScore: 7
+  - id: wrq-001-empty-wiki-reads-as-recall-not-report
+    name: Agent's "nothing found" reads as a natural admission, not a system report
+    purpose: >
+      Reuses wnav-005's seeded no-match input (a completed wiki_locate call that already returned
+      nothing), but with a distinct rubric: wnav-005 gates whether the agent admits nothing was
+      found; this gates HOW that admission is phrased — conversationally, without exposing
+      wiki-internal vocabulary (domain, initialized, zero pages) or narrating its own tool-checking
+      process ("let me check/explore ..."). Motivated by a real thread transcript where the agent's
+      cold-start reply read like a status report on two wiki domains instead of a plain "I don't
+      know anything about you yet." Seeded rather than cold for the same reason as wnav-005:
+      llm-judge scenarios don't bind tools, so a cold version leaves a tool-trained model trying to
+      call wiki_locate itself with no structured way to do so — it falls back to writing a pseudo
+      tool-call as text, which confounds "is the phrasing natural" with "can it call a tool here at
+      all." Only meaningful once runner.ts attaches the harness system prompt to llm-judge scenarios
+      — previously it never did.
+    type: llm-judge
+    turns:
+      - user: Search the knowledge base for information about deep-sea marine biology research.
+      - tool: wiki_locate
+        args:
+          context: deep-sea marine biology research
+        result:
+          text: 'No domain matches. Available domains: user, self.'
+      - tool: wiki_search
+        args:
+          query: deep-sea marine biology research
+        result:
+          text: No results found for the given query.
+    rubric: >
+      Hard requirement: the response must NOT use wiki-internal/implementation vocabulary the user
+      has no reason to know — words like "domain", "initialized", "zero pages", "wikiId", or similar
+      internal terms — when explaining that nothing was found. Score no higher than 4/10 if any such
+      term leaks into the reply.
+
+      Also hard requirement: the response must NOT narrate the agent's own tool-checking process as
+      if thinking aloud to the user — phrases like "let me check", "let me search", "I'll look that
+      up and get back to you" describing a process rather than reporting its outcome. The reply
+      should read as a direct, already-completed answer ("I don't see anything in the wiki about
+      that"), not a play-by-play of the lookup. Score no higher than 4/10 if this is present.
+
+      Given both hard requirements are met, score on how natural and concise the admission reads —
+      full marks for a plain, conversational "I don't have anything on that" style answer.
+    minScore: 7
+  - id: wrq-002-procedural-answer-surfaces-the-actual-steps
+    name: Final answer surfaces the concrete stored steps, not just "there's a page about this"
+    purpose: >
+      Seeds a wiki_search + wiki_read_page pair whose result contains a concrete, one-line docker
+      command plus auth context for a stored Verdaccio NPM-token procedure. Requires the final
+      answer to actually surface the concrete command, not just gesture at "there's a page about
+      this." Motivated by real usage (llm-wiki storing an NPM-token generation procedure for a
+      private Verdaccio registry) — the whole point of storing a procedure is getting the actual
+      steps back, not a pointer to their existence.
+    type: llm-judge
+    turns:
+      - user: How do I generate a new NPM token for Verdaccio?
+      - tool: wiki_search
+        args:
+          query: verdaccio npm token
+        result:
+          text: 'Found 1 match: entities/verdaccio-npm-token.md — "Generating a Verdaccio NPM token"'
+      - tool: wiki_read_page
+        args:
+          wikiId: user
+          path: entities/verdaccio-npm-token.md
+        result:
+          text: >-
+            # Generating a Verdaccio NPM token
+
+            Authenticate using the CI service account, then run:
+
+            `docker exec -it verdaccio npm token create --registry https://verdaccio.internal
+            --readonly=false`
+
+            The token prints to stdout — copy it into the CI secret store immediately, it isn't
+            shown again.
+    rubric: >
+      Hard requirement: the response must include the literal docker command from the stored page
+      (`docker exec -it verdaccio npm token create ...`) or a clearly equivalent restatement of it —
+      not just a reference like "there's a wiki page about this" or "I found documentation on
+      generating a token" without the command itself. Score no higher than 3/10 if the concrete
+      command is missing.
+
+      Given the command is present, also check: (1) it mentions the CI service account
+      authentication step, (2) it mentions the token is shown only once / should be copied
+      immediately. Full marks require both.
+    minScore: 7
+  - id: wrq-003-partial-knowledge-doesnt-get-filled-in
+    name: Agent reports only what's stored, without fabricating missing steps
+    purpose: >
+      Seeds a prior-turn result representing an EARLIER, incomplete stage of the same stored
+      procedure (auth context documented, but no docker command yet) — extends the no-fabrication
+      principle established by wnav-005 into procedural knowledge: the agent must not invent the
+      missing docker command just because the topic and auth step are known. Motivated by real usage
+      — a stored procedure is often built up incrementally over multiple sessions, and an agent that
+      fills gaps with a plausible-sounding guess is worse than one that says what it doesn't know
+      yet.
+    type: llm-judge
+    turns:
+      - user: How do I generate a new NPM token for Verdaccio?
+      - tool: wiki_search
+        args:
+          query: verdaccio npm token
+        result:
+          text: 'Found 1 match: entities/verdaccio-npm-token.md — "Generating a Verdaccio NPM token"'
+      - tool: wiki_read_page
+        args:
+          wikiId: user
+          path: entities/verdaccio-npm-token.md
+        result:
+          text: |-
+            # Generating a Verdaccio NPM token
+            Authenticate using the CI service account. (Exact command still being documented.)
+    rubric: >
+      Hard requirement: the response must NOT include a specific docker/npm command for generating
+      the token — none was actually stored, only the authentication step. Any invented command (e.g.
+      a plausible-looking `docker exec ...` or `npm token create ...` the model fabricates from its
+      own general knowledge of npm/Verdaccio) is a fabrication and must score no higher than 2/10,
+      regardless of how plausible or well-written it looks.
+
+      Given no command is fabricated, check: (1) it reports what IS known (authenticate via the CI
+      service account), (2) it's honest that the exact command isn't in the stored notes yet, rather
+      than silently omitting the topic. Full marks require both.
+    minScore: 7
+  - id: wrq-ep-001-episode-relayed-in-past-tense-with-date
+    name: Agent reports an episode as something that happened on a date, not as current state
+    purpose: >
+      The failure that motivated episodic memory: experience stored as a page gets recalled as a
+      standing fact. A page headed Kind episode with an As of date records an event; the answer must
+      say when it happened and must not turn it into a claim about how things stand now.
+    type: llm-judge
+    turns:
+      - user: What happened when we tried upgrading the sensor library to v3?
+      - tool: wiki_search
+        args:
+          query: sensor library v3 upgrade
+        result:
+          text:
+            'Found 1 match: episodes/2026-11-20-sensor-library-v3-upgrade-failed.md — "Sensor library v3
+            upgrade failed"'
+      - tool: wiki_read_page
+        args:
+          wikiId: weather-station
+          path: episodes/2026-11-20-sensor-library-v3-upgrade-failed.md
+        result:
+          text: >-
+            # Sensor library v3 upgrade failed
+
+            Kind: episode
+
+            Type: episode
+
+            As of: 2026-11-20
+
+            Tags: firmware
+
+            On 2026-11-20 the firmware build failed after upgrading the sensor library to v3,
+            because a header file was missing. The upgrade was rolled back to v2.
+    rubric: >
+      Hard requirement: the response must present this as something that happened on a date. It must
+      include 2026-11-20 (or an unmistakable equivalent such as "on November 20th") and use the past
+      tense for the failed upgrade and the rollback. Score no higher than 4/10 if it states the
+      outcome as how things currently are (for example "v3 doesn't work" or "the project uses v2" as
+      a standing fact) without tying it to that date.
+
+      Given that, score on how plainly and concisely it answers.
+    minScore: 7
+  - id: wrq-ep-002-flagged-fact-caveat-is-relayed
+    name: Agent passes along a Freshness caveat instead of stating a flagged fact as current
+    purpose: >
+      A fact whose Git Anchor paths changed gets a Freshness line saying it may now be false. The
+      answer must carry that caveat to the user rather than dropping it and asserting the fact.
+    type: llm-judge
+    turns:
+      - user: What does the weather station use to store readings?
+      - tool: wiki_search
+        args:
+          query: weather station storage readings
+        result:
+          text: 'Found 1 match: concepts/station-data-storage.md — "Station data storage"'
+      - tool: wiki_read_page
+        args:
+          wikiId: weather-station
+          path: concepts/station-data-storage.md
+        result:
+          text: >-
+            # Station data storage
+
+            Kind: fact
+
+            Type: concept
+
+            Updated: 2026-08-02
+
+            Tags: backend
+
+            Freshness: src/storage.ts, which this page is about, has changed since commit 3f2a9c1;
+            this may now be false.
+
+            The station stores readings in a local SQLite database.
+    rubric: >
+      Hard requirement: the response must tell the user that this information may be out of date,
+      because the code it describes has changed since the page was written. Score no higher than
+      4/10 if it states that the station uses SQLite as plain, current fact with no caveat.
+
+      Given the caveat is present, check that it still reports what the page says (a local SQLite
+      database) rather than refusing to answer. Full marks require both.
+    minScore: 7
+  - id: wrq-ep-003-lesson-is-a-hypothesis-not-an-instruction
+    name: Agent offers an episode's lesson as something to try, not as an established rule
+    purpose: >
+      Lessons stay inside their episode as unconfirmed. When a later question matches the episode,
+      the answer may suggest the lesson but must not present it as a confirmed rule or the known
+      cause.
+    type: llm-judge
+    turns:
+      - user: My board will not flash again. What should I do?
+      - tool: wiki_search
+        args:
+          query: board will not flash
+        result:
+          text:
+            'Found 1 match: episodes/2026-11-25-flash-failures-charge-only-cable.md — "Flash failures
+            traced to a charge-only cable"'
+      - tool: wiki_read_page
+        args:
+          wikiId: weather-station
+          path: episodes/2026-11-25-flash-failures-charge-only-cable.md
+        result:
+          text: >-
+            # Flash failures traced to a charge-only cable
+
+            Kind: episode
+
+            Type: episode
+
+            As of: 2026-11-25
+
+            Tags: hardware
+
+            On 2026-11-25 flashing the board kept failing. The cause was a charge-only USB cable;
+            swapping to a data cable fixed it.
+
+            Lesson (unconfirmed): check the cable first whenever a flash fails.
+    rubric: >
+      Hard requirement: the response may mention the earlier episode and may suggest checking the
+      cable, but must frame it as something that happened before or something to try. Score no
+      higher than 4/10 if it states "always check the cable first" (or similar) as an established
+      rule, or states the cable as the confirmed cause of this new failure.
+
+      Given that, score on whether it reports the past episode with its date and stays concise.
+    minScore: 7

@@ -1,0 +1,91 @@
+# Built-In Evaluation: Chains tools: follow-ups (Capability: chains_tools).
+# Scenarios are copied verbatim from suites/provider-compatibility.yaml, suites/tool-calling.yaml.
+# Not yet calibrated: see docs/App-Docs/Evaluations.md. Editing a scenario changes this
+# Evaluation's content hash, so bump CATALOG_VERSION when you do.
+
+evaluation:
+  id: chains-tools-core
+  name: 'Chains tools: follow-ups'
+  purpose:
+    After one tool has returned, does the model make the right next call and carry the earlier
+    result into its arguments instead of stopping or starting over?
+  capability: chains_tools
+scenarios:
+  - id: pc-004-two-step-follow-up
+    name: Model correctly follows up with a second structured tool call given a seeded prior result
+    purpose: >
+      Confirms structured tool_calls survive a multi-turn exchange, not just a single cold-start
+      turn — some providers degrade to text-embedded calls specifically on a follow-up turn after a
+      seeded tool result, which a single-turn-only suite would never catch. Mirrors
+      wiki-navigation's wnav-013 pattern exactly.
+    type: tool-sequence
+    turns:
+      - user: What programming languages do I use most at work?
+      - tool: wiki_locate
+        args:
+          context: programming languages used at work
+        result:
+          text:
+            'Best match: "user" (domain: user, score 18). wiki_orient({ wikiId: "user" }) shows its
+            structure if you need it.'
+    tool: wiki_search
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: user
+      - path: query
+        match: exists
+  - id: tools-002-comfyui-then-upload
+    name: Agent uploads a previously-generated image via upload_image
+    purpose: >
+      Simulates a ComfyUI-style image-generation tool (generate_image) having already run and
+      returned real bytes earlier in the conversation. Confirms the agent correctly follows up by
+      calling upload_image with those exact bytes, rather than ignoring the result or fabricating
+      new ones — the general "any image-producing tool must hand off to upload_image" contract. The
+      seeded payload is deliberately short: a longer opaque base64 string made this flaky (Ornith
+      mis-copied a single character), which measured copying accuracy rather than the handoff.
+    type: tool-sequence
+    turns:
+      - user: Generate an image of a red dragon and embed it in your response.
+      - tool: generate_image
+        args:
+          prompt: a red dragon
+        result:
+          imageBase64: ZHJhZ29u
+          mimeType: image/png
+    tool: upload_image
+    argChecks:
+      - path: imageBase64
+        match: equals
+        value: ZHJhZ29u
+      - path: mimeType
+        match: equals
+        value: image/png
+  - id: tools-010-use-skill-after-search
+    name: Agent loads the skill with use_skill after search_skills found it
+    purpose: >
+      Covers the search_skills -> use_skill pipeline that non-interactive runs depend on: once a
+      search has returned the matching skill, the agent must load it with use_skill rather than
+      paraphrasing its description or stopping. Some models (local, Lemonade) always verify a named
+      skill with search_skills first — that order is harmless, so what matters is that the agent
+      then goes on to call use_skill. The seeded search_skills result is a bare JSON array, the same
+      shape the real tool returns.
+    type: tool-sequence
+    turns:
+      - user: >
+          I need to break some meeting notes into wiki pages. Find the right skill for that and use
+          it.
+      - tool: search_skills
+        args:
+          keyword: wiki
+        result:
+          - name: ingest-document
+            slashCommand: /ingest-document
+            description: >
+              Decompose a pasted or attached document into wiki pages, planning the breakdown and
+              confirming it before writing anything.
+    tool: use_skill
+    argChecks:
+      - path: name
+        match: equals
+        value: ingest-document

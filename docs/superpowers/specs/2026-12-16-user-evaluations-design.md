@@ -183,7 +183,7 @@ All under `/api/v1`. Handlers are plain Express-agnostic functions (typed argume
 These need real runs against real models, which only the user can do (root `AGENTS.md`, EDD rule 5). Until then they are placeholders and must not be reported as validated:
 
 - Verdict bands on pooled Pass Rate: Works well at 90% or more, Unreliable from 50% to 89%, Doesn't work below 50%.
-- The Built-In Evaluation list per Capability and the Scenarios seeded into each.
+- The Built-In Evaluation list per Capability and the Scenarios seeded into each. Seeded (six Evaluations, 9 to 16 Scenarios per Capability, copied from the developer suites), but never run by the author.
 - Capability Weights and Role Floors for Full Agent and Sub-Agent.
 - Regression callout threshold: 10 points.
 - Judge Check: the six fixed pairs and the 5-of-6 warning threshold; to be set from real runs against Anthropic, Ornith and Lemonade as Judges.

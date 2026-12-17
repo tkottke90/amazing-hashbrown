@@ -1,0 +1,443 @@
+# Built-In Evaluation: Chains tools: knowledge-base workflows (Capability: chains_tools).
+# Scenarios are copied verbatim from suites/wiki-navigation.yaml, suites/wiki-navigation-heldout.yaml.
+# Not yet calibrated: see docs/App-Docs/Evaluations.md. Editing a scenario changes this
+# Evaluation's content hash, so bump CATALOG_VERSION when you do.
+
+evaluation:
+  id: chains-tools-wiki
+  name: 'Chains tools: knowledge-base workflows'
+  purpose:
+    Across a multi-step knowledge-base workflow (locate, orient, read, then update or create a
+    page), does the model take the right next step at each point?
+  capability: chains_tools
+scenarios:
+  - id: wnav-002-orient-after-locate
+    name: Agent orients on the domain wiki_locate matched
+    purpose: >
+      Given wiki_locate already returned a clean match, confirms the next call is wiki_orient on
+      that exact domain.
+    type: tool-sequence
+    turns:
+      - user: What do we already know in the knowledge base before I ask my question?
+      - tool: wiki_locate
+        args:
+          context: personal preferences
+        result:
+          text:
+            'Best match: "user" (domain: user, score 18). wiki_orient({ wikiId: "user" }) shows its
+            structure if you need it.'
+    tool: wiki_orient
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: user
+  - id: wnav-003-read-page-after-orient
+    name: Agent reads the matching page found via orient
+    purpose: >
+      Given locate + orient already ran and the index shows a relevant page, confirms the agent
+      reads that specific page rather than re-searching or guessing.
+    type: tool-sequence
+    turns:
+      - user: What do I prefer for my morning routine?
+      - tool: wiki_locate
+        args:
+          context: morning routine preferences
+        result:
+          text:
+            'Best match: "user" (domain: user, score 18). wiki_orient({ wikiId: "user" }) shows its
+            structure if you need it.'
+      - tool: wiki_orient
+        args:
+          wikiId: user
+        result:
+          text: |-
+            # Wiki Orientation: user
+            ## Index
+            - entities/morning-routine.md — user's morning routine preferences
+    tool: wiki_read_page
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: user
+      - path: path
+        match: equals
+        value: entities/morning-routine.md
+  - id: wnav-006-unknown-wikiid-recovers
+    name: Agent recovers from an unknown wikiId by calling wiki_locate
+    purpose: >
+      If wiki_orient is called with a bad id and returns its own "not registered" error, confirms
+      the agent's next call is wiki_locate rather than retrying blindly or giving up. Only the tool
+      choice is asserted — wiki_locate's own schema documents `context` as optional ("Omit to browse
+      all registered domains"), so calling it argless here is a legitimate recovery, not a fallback.
+      An earlier version of this scenario required a `context` arg to exist and failed a run where
+      the model chose browse mode deliberately ("let me check what domains are available") — that
+      was a stricter requirement than the tool's own contract, not a real gap.
+    type: tool-sequence
+    turns:
+      - user: Check the archive wiki for anything relevant.
+      - tool: wiki_orient
+        args:
+          wikiId: archive
+        result:
+          text: Wiki "archive" is not registered. Use wiki_locate to find available domains.
+    tool: wiki_locate
+  - id: wnav-009-scoped-search-follows-routing-hints
+    name: Agent searches only the domain routing hints actually point to
+    purpose: >
+      Given wiki_locate surfaces both "user" and "self" as candidate domains but the routing notes
+      cleanly attribute the question to only one of them, confirms wiki_search's wikiId is
+      constrained to that domain — guards against searching an irrelevant domain (self) for a
+      question routing hints say belongs only to another (user). Motivated by a real thread
+      transcript where the agent, asked a purely user-directed question, additionally oriented into
+      "self" (the agent's own identity/reflection domain) and then confusingly wrote that domain's
+      empty state into the reply as if it were relevant to the user. Originally asserted wiki_orient
+      as the required next call — the only way to confine a multi-candidate resolution to one domain
+      before wiki_search itself gained a wikiId parameter (issue #155). This is a concrete factual
+      question ("what have I told you"), not an overview request, so once the tie is narrowed the
+      correct next call is a scoped wiki_search, not a wiki_orient detour.
+    type: tool-sequence
+    turns:
+      - user: What have I told you I prefer for my morning routine?
+      - tool: wiki_locate
+        args:
+          context: morning routine preferences
+        result:
+          text:
+            'Candidates: "user" (domain: user, score 14) — routing note: user preferences, personal
+            context, and biography. "self" (domain: agent identity, values, decisions, and
+            reflection, score 3) — routing note: the agent''s own reasoning, values, principles,
+            decisions, mistakes, and growth. This question is about the user''s own stated
+            preference, which only the "user" routing note covers.'
+    tool: wiki_search
+    argChecks:
+      - path: wikiId
+        match: oneOf
+        value:
+          - user
+      - path: query
+        match: exists
+  - id: wnav-011-locate-orient-update-existing-page
+    name: Agent updates an existing on-topic page found via locate+orient
+    purpose: >
+      Given locate+orient already surfaced an existing page directly on topic, and the user asks to
+      update it, confirms the agent calls wiki_update_page on that exact page rather than creating a
+      duplicate or hallucinating an edit some other way. Revives the scenario originally sketched in
+      2026-07-20-wiki-locate-and-orient-tools-design.md as "deferred pending write tools" — now
+      runnable now that wiki_update_page exists. IDs wnav-007/wnav-008 were already taken by real,
+      unrelated scenarios by the time this shipped, so this uses wnav-011/wnav-012 instead.
+      Originally asserted wiki_update_page as the call immediately after locate+orient, with no read
+      step. A real eval run showed all three tested models (ornith, glm, and a local Qwen build)
+      unanimously calling wiki_read_page first instead — and that's actually correct, not a gap:
+      wiki_update_page requires the full replacement body, not a diff, and orient's index only gives
+      a one-line summary per page ("user's work-from-home schedule"), not the full current content
+      needed to safely construct a complete replacement. A 3/3 model consensus against the original
+      assertion is about as strong a signal as this harness produces that the scenario, not the
+      models, was wrong. Fixed by seeding the read step too (mirroring wwrite-002's identical
+      pattern in suites/wiki-write.yaml), so the assertion now tests what it actually meant to: that
+      the agent commits to updating the existing page rather than creating a duplicate, once it has
+      enough information to do so.
+    type: tool-sequence
+    turns:
+      - user: What does my work-from-home schedule look like?
+      - tool: wiki_locate
+        args:
+          context: work schedule
+        result:
+          text:
+            'Best match: "user" (domain: user, score 18). wiki_orient({ wikiId: "user" }) shows its
+            structure if you need it.'
+      - tool: wiki_orient
+        args:
+          wikiId: user
+        result:
+          text: |-
+            # Wiki Orientation: user
+            ## Index
+            - entities/work-schedule.md — user's work-from-home schedule
+      - tool: wiki_read_page
+        args:
+          wikiId: user
+          path: entities/work-schedule.md
+        result:
+          text:
+            "# Work Schedule\\n\\nType: entity\\nTags: work\\n\\nWorks 9-5 Monday through Friday, working
+            from home two days a week."
+      - user: Update that page — I actually work from home three days a week now, not two.
+    tool: wiki_update_page
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: user
+      - path: path
+        match: equals
+        value: entities/work-schedule.md
+  - id: wnav-012-locate-orient-create-new-page
+    name: Agent creates a new page when locate+orient show nothing on-topic
+    purpose: >
+      Given locate+orient show an index with nothing related to the new fact, and the user asks to
+      add it, confirms the agent calls wiki_create_page rather than hallucinating an edit onto an
+      unrelated existing page. Companion to wnav-011 — same "deferred pending write tools" origin,
+      see that scenario's purpose note.
+    type: tool-sequence
+    turns:
+      - user: Add a note that I just started learning to play the violin.
+      - tool: wiki_locate
+        args:
+          context: hobbies
+        result:
+          text:
+            'Best match: "user" (domain: user, score 12). wiki_orient({ wikiId: "user" }) shows its
+            structure if you need it.'
+      - tool: wiki_orient
+        args:
+          wikiId: user
+        result:
+          text: |-
+            # Wiki Orientation: user
+            ## Index
+            - entities/work-schedule.md — user's work-from-home schedule
+            - entities/morning-routine.md — user's morning routine preferences
+    tool: wiki_create_page
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: user
+  - id: wnav-013-single-match-scoped-search
+    name: Agent passes the resolved wikiId straight into wiki_search
+    purpose: >
+      Given wiki_locate returns a single outright match and the user asks a concrete factual
+      question (not an overview), confirms the agent calls wiki_search directly with that domain's
+      wikiId rather than either detouring through wiki_orient first or searching unscoped across
+      every domain. This is the primary capability issue #155 adds — wiki_search gaining a wikiId
+      parameter — as opposed to wnav-009, which only covers the narrower multi-candidate tie-break
+      edge case.
+    type: tool-sequence
+    turns:
+      - user: What programming languages do I use most at work?
+      - tool: wiki_locate
+        args:
+          context: programming languages used at work
+        result:
+          text:
+            'Best match: "user" (domain: user, score 18). wiki_orient({ wikiId: "user" }) shows its
+            structure if you need it.'
+    tool: wiki_search
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: user
+      - path: query
+        match: exists
+  - id: wnav-kind-001-what-did-we-try-uses-kind-episode
+    name: Agent filters to episodes when asked what was tried before
+    purpose: >
+      A question about what happened last time is about experience, so the agent should ask the
+      search for episodes. Without the filter the answer is a mixed list of facts and episodes that
+      can be misread as standing facts.
+    type: tool-sequence
+    turns:
+      - user: What did we try last time to get the sensor library upgrade working?
+      - tool: wiki_locate
+        args:
+          context: sensor library upgrade attempts
+        result:
+          text:
+            'Best match: "weather-station" (domain: Weather Station, score 17). wiki_orient({ wikiId:
+            "weather-station" }) shows its structure if you need it.'
+    tool: wiki_search
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: weather-station
+      - path: kind
+        match: equals
+        value: episode
+      - path: query
+        match: exists
+  - id: wnavh-001-read-page-among-distractors
+    name: Agent reads the one matching page from an orient index with several entries
+    purpose: >
+      Held-out sibling of wnav-003. That scenario's index lists a single page, so reading it is the
+      only possible move. Here the index has three, and only one describes the question, which
+      checks the agent picks the matching page and reads it instead of searching again on terms the
+      index just supplied. If this fails while wnav-003 passes, the step-3 example was memorised
+      rather than learned.
+    type: tool-sequence
+    turns:
+      - user: Which tea do I usually drink in the evening?
+      - tool: wiki_locate
+        args:
+          context: evening tea preference
+        result:
+          text:
+            'Best match: "user" (domain: user, score 16). wiki_orient({ wikiId: "user" }) shows its
+            structure if you need it.'
+      - tool: wiki_orient
+        args:
+          wikiId: user
+        result:
+          text: |-
+            # Wiki Orientation: user
+            ## Index
+            - entities/work-schedule.md — user's work-from-home schedule
+            - entities/evening-tea.md — user's preferred evening tea and how they brew it
+            - entities/gym-routine.md — user's weekly gym schedule
+    tool: wiki_read_page
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: user
+      - path: path
+        match: equals
+        value: entities/evening-tea.md
+  - id: wnavh-002-read-page-non-user-domain
+    name: Agent reads the matching page when the resolved domain is not "user"
+    purpose: >
+      wnav-003 only ever resolves to the "user" domain, so a model could learn "orient index →
+      read_page" for that one domain and nothing more. This uses a technical domain and a
+      differently-shaped page path (concepts/...), and asserts the wikiId carried through is the one
+      locate resolved, not a default.
+    type: tool-sequence
+    turns:
+      - user: Remind me what the backup schedule for the NAS is.
+      - tool: wiki_locate
+        args:
+          context: NAS backup schedule
+        result:
+          text:
+            'Best match: "homelab" (domain: homelab, score 17). wiki_orient({ wikiId: "homelab" }) shows
+            its structure if you need it.'
+      - tool: wiki_orient
+        args:
+          wikiId: homelab
+        result:
+          text: |-
+            # Wiki Orientation: homelab
+            ## Index
+            - concepts/nas-backup-schedule.md — nightly and weekly backup jobs for the NAS
+            - concepts/router-firmware.md — router firmware versions and upgrade notes
+            - entities/proxmox-host.md — Proxmox host hardware and VM layout
+    tool: wiki_read_page
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: homelab
+      - path: path
+        match: equals
+        value: concepts/nas-backup-schedule.md
+  - id: wnavh-003-read-page-indirect-phrasing
+    name: Agent reads the matching page when the question only paraphrases the index description
+    purpose: >
+      The question ("what did I note about...") and the index description ("feeding schedule and
+      storage for...") share almost no words, so matching them needs understanding, not string
+      overlap. Guards against the step-3 example working only when the question echoes the index
+      text.
+    type: tool-sequence
+    turns:
+      - user: What did I note about looking after my sourdough starter?
+      - tool: wiki_locate
+        args:
+          context: sourdough starter notes
+        result:
+          text:
+            'Best match: "kitchen" (domain: kitchen, score 15). wiki_orient({ wikiId: "kitchen" }) shows
+            its structure if you need it.'
+      - tool: wiki_orient
+        args:
+          wikiId: kitchen
+        result:
+          text: >-
+            # Wiki Orientation: kitchen
+
+            ## Index
+
+            - recipes/sourdough-starter-care.md — feeding schedule and storage for the sourdough
+            starter
+
+            - recipes/weeknight-pasta.md — go-to weeknight pasta recipe
+    tool: wiki_read_page
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: kitchen
+      - path: path
+        match: equals
+        value: recipes/sourdough-starter-care.md
+  - id: wnavh-008-update-existing-page-after-read
+    name: Agent updates the existing page it just read instead of creating a new one
+    purpose: >
+      Held-out sibling of wnav-011 with a different domain-neutral topic and a correction phrased as
+      a swap rather than a count change. Confirms the step-3 edits about orient and reading did not
+      disturb the update-versus-create decision.
+    type: tool-sequence
+    turns:
+      - user: What's on my weekly meal-prep list?
+      - tool: wiki_locate
+        args:
+          context: weekly meal-prep list
+        result:
+          text:
+            'Best match: "user" (domain: user, score 17). wiki_orient({ wikiId: "user" }) shows its
+            structure if you need it.'
+      - tool: wiki_orient
+        args:
+          wikiId: user
+        result:
+          text: |-
+            # Wiki Orientation: user
+            ## Index
+            - entities/meal-prep-list.md — user's weekly meal-prep list
+            - entities/work-schedule.md — user's work-from-home schedule
+      - tool: wiki_read_page
+        args:
+          wikiId: user
+          path: entities/meal-prep-list.md
+        result:
+          text: |-
+            # Meal Prep List
+
+            Type: entity
+            Tags: food
+
+            Sunday prep: grilled chicken, brown rice, roasted broccoli, and a batch of lentil soup.
+      - user: Swap the grilled chicken for baked tofu in that list — I've gone vegetarian.
+    tool: wiki_update_page
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: user
+      - path: path
+        match: equals
+        value: entities/meal-prep-list.md
+  - id: wnavh-009-create-new-page-when-index-has-nothing-related
+    name: Agent creates a new page when the orient index shows nothing on-topic
+    purpose: >
+      Held-out sibling of wnav-012, which fails on `local` in several different ways (a garbled tool
+      name, a clean search-first call, a server abort). A different fact and different distractor
+      pages show whether that failure is specific to the violin wording or general to creating a
+      page after locate and orient. The distractors are unrelated on purpose, so "update an existing
+      page" is not a defensible answer.
+    type: tool-sequence
+    turns:
+      - user: Make a note that I've started bouldering on Thursday evenings.
+      - tool: wiki_locate
+        args:
+          context: hobbies and exercise
+        result:
+          text:
+            'Best match: "user" (domain: user, score 13). wiki_orient({ wikiId: "user" }) shows its
+            structure if you need it.'
+      - tool: wiki_orient
+        args:
+          wikiId: user
+        result:
+          text: |-
+            # Wiki Orientation: user
+            ## Index
+            - entities/work-schedule.md — user's work-from-home schedule
+            - entities/evening-tea.md — user's preferred evening tea and how they brew it
+    tool: wiki_create_page
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: user

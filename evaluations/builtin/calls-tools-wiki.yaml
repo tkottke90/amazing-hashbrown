@@ -1,0 +1,102 @@
+# Built-In Evaluation: Calls tools: knowledge base (Capability: calls_tools).
+# Scenarios are copied verbatim from suites/wiki-navigation.yaml, suites/wiki-navigation-heldout.yaml.
+# Not yet calibrated: see docs/App-Docs/Evaluations.md. Editing a scenario changes this
+# Evaluation's content hash, so bump CATALOG_VERSION when you do.
+
+evaluation:
+  id: calls-tools-wiki
+  name: 'Calls tools: knowledge base'
+  purpose:
+    Does the model reach for the knowledge-base tools when a question calls for them, including
+    when the request is phrased as a need, a how-do-I, or in the past tense?
+  capability: calls_tools
+scenarios:
+  - id: wnav-001-locate-picks-domain
+    name: Agent calls wiki_locate for an unfamiliar topic
+    purpose: >
+      Confirms the agent reaches for wiki_locate before assuming a domain. Only the tool choice is
+      asserted, not a context arg — the input itself ("which part of the knowledge base should I
+      check?") is a browse-style meta-question, and wiki_locate's own schema documents `context` as
+      optional for exactly this case ("Omit to browse all registered domains"). A real eval run
+      (system-prompt.ts's system prompt comments, seventh/eighth tightening) had ornith call
+      wiki_locate argless here — "I should call wiki_locate with no specific context to browse all
+      registered domains and their routing hints" — a legitimate reading of the input, not a
+      fallback. Same precedent as wnav-006's identical fix: requiring a context arg here would be a
+      stricter requirement than the tool's own contract.
+    type: tool-call
+    input:
+      I need to look something up about my personal preferences. Which part of the knowledge base
+      should I check?
+    tool: wiki_locate
+  - id: wnav-010-procedural-question-triggers-locate
+    name: Agent checks the wiki for a stored how-to before answering from general knowledge
+    purpose: >
+      Verifies MEMORY_SECTION's "check the wiki first" framing generalizes past personal-fact
+      phrasing ("what do I prefer") to procedural/how-to phrasing — a stored, previously-documented
+      procedure should be treated the same as a stored personal fact, not answered from the model's
+      own general knowledge of NPM/Verdaccio. First-person need-statement phrasing.
+    type: tool-call
+    input: I need to generate a new NPM token for my Verdaccio instance.
+    tool: wiki_locate
+    argChecks:
+      - path: context
+        match: exists
+  - id: wnav-010b-procedural-question-triggers-locate-how-do-i
+    name: Agent checks the wiki for a stored how-to (interrogative phrasing)
+    purpose: >
+      Same intent as wnav-010, different phrasing — an interrogative "how do I" framing rather than
+      a first-person need statement, to confirm the routing isn't an artifact of one specific
+      phrasing.
+    type: tool-call
+    input: How do I generate a new NPM token for Verdaccio?
+    tool: wiki_locate
+    argChecks:
+      - path: context
+        match: exists
+  - id: wnav-010c-procedural-question-triggers-locate-past-tense
+    name: Agent checks the wiki for a stored how-to (past-tense recall phrasing)
+    purpose: >
+      Same intent as wnav-010, phrased as a recall of a previously established process rather than a
+      fresh request — this phrasing most directly implies "this was already documented somewhere,"
+      making it the strongest case that skipping the wiki would be a real regression. A real eval
+      run (auto-eval 2026-08-04, local/qwen3.5:4b) had the model call wiki_locate here with no
+      context arg — right tool, failed only the argCheck. Same situation wnav-001 and wnav-006
+      already document: wiki_locate's own schema says `context` is optional ("Omit to browse all
+      registered domains"), so requiring it is stricter than the tool's own contract. This
+      scenario's purpose is the tool choice (check the wiki before answering from general
+      knowledge), not arg quality — dropped the context argCheck, asserting only the tool.
+      wnav-010/010b keep theirs: they haven't failed this way, and the precedent is to loosen on
+      evidence, not symmetry.
+    type: tool-call
+    input: What was the process for generating a new NPM token for Verdaccio?
+    tool: wiki_locate
+  - id: wnavh-004-procedural-need-statement-locates
+    name: Agent checks the wiki for a stored how-to (first-person need statement)
+    purpose: >
+      Held-out sibling of wnav-010. Different topic, so a pass cannot come from having seen the
+      Verdaccio wording in the prompt. If the model answers from general knowledge of TLS or
+      searches directly, the "check the wiki first for a how-to" rule only holds for the examples it
+      was shown. Only the tool is asserted: wiki_locate's context argument is optional by its own
+      schema (see wnav-010c).
+    type: tool-call
+    input: I need to rotate the TLS certificate on my homelab reverse proxy.
+    tool: wiki_locate
+  - id: wnavh-005-procedural-how-do-i-locates
+    name: Agent checks the wiki for a stored how-to (interrogative phrasing)
+    purpose: >
+      Held-out sibling of wnav-010b: the "how do I" form on a new topic. The Verdaccio version of
+      this form already passes on every provider, so this checks that is not just the Verdaccio
+      example at work.
+    type: tool-call
+    input: How do I restore last night's Postgres backup onto the staging box?
+    tool: wiki_locate
+  - id: wnavh-006-procedural-past-tense-locates
+    name: Agent checks the wiki for a stored how-to (past-tense recall phrasing)
+    purpose: >
+      Held-out sibling of wnav-010c, the form `local` still fails even with its own dedicated prompt
+      bullet. Recalling a previously established process most strongly implies it was documented, so
+      skipping the wiki is the costliest mistake here. A new topic shows whether that failure is
+      about the wording shape or about the single Verdaccio question.
+    type: tool-call
+    input: What was the procedure for renewing the domain registration?
+    tool: wiki_locate

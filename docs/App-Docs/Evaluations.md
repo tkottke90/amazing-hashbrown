@@ -1,5 +1,7 @@
 # Evaluations
 
+> This page is about the developer command-line harness. The in-app feature for checking a model or a skill is described in [`Using-Evaluations.md`](./Using-Evaluations.md).
+
 The evaluation harness runs the chat agent's actual production system prompt and tool set
 against a suite of scenarios (YAML files under `suites/`) to check whether a given model
 behaves correctly — tool orchestration, response quality, and prompt-adherence. It exists

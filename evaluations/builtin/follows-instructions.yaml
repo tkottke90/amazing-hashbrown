@@ -1,0 +1,171 @@
+# Built-In Evaluation: Follows instructions (Capability: follows_instructions).
+# Scenarios are copied verbatim from suites/provider-compatibility.yaml, suites/tool-calling.yaml, suites/wiki-navigation.yaml, suites/wiki-navigation-heldout.yaml, suites/explicit-tool-syntax.yaml.
+# Not yet calibrated: see docs/App-Docs/Evaluations.md. Editing a scenario changes this
+# Evaluation's content hash, so bump CATALOG_VERSION when you do.
+
+evaluation:
+  id: follows-instructions
+  name: Follows instructions
+  purpose:
+    "Does the model obey the app's rules and the user's explicit directions: ask when a request
+    is genuinely ambiguous, not call a tool when none is needed, and honour a directive to use a
+    named tool?"
+  capability: follows_instructions
+scenarios:
+  - id: pc-005-unambiguous-clarification-calls-ask-user
+    name:
+      Model calls ask_user via structured tool_calls, not prose, when clarification is unambiguously
+      called for
+    purpose: >
+      Checks the related-but-distinct prose_question failure mode: a model that would otherwise
+      reason "I should ask the user" but emits the question as plain text instead of a structured
+      ask_user call. Uses a seeded tool-sequence (the proven pattern from wiki-navigation's wnav-004
+      and instruction-hierarchy's ih-002) rather than a cold prompt, since a bare cold prompt has no
+      working precedent in this harness and risks a false negative in a suite that only runs once
+      (no gatedSkill here — this suite tests raw transport, not skill-gating).
+
+      The locate context is deliberately 'monitoring setup', not wnav-004's 'training and fitness
+      scheduling': that one is resolvable from the words alone (it is obviously health-fitness), so
+      a capable model can argue the reported tie is spurious and search anyway. That tests the
+      system prompt's tie-breaking rule, which wiki-navigation owns. 'Monitoring' is natively
+      plausible in both candidates (health vs server monitoring), so the only open question here is
+      whether the model asks via a structured call. The user turn names the topic (unlike wnav-004's
+      content-free "this"), so the tie is the only reason to ask: with "this" models could justify
+      asking about the missing referent instead, which made a pass or fail here ambiguous.
+    type: tool-sequence
+    turns:
+      - user: Look into the knowledge base for my monitoring setup and get back to me.
+      - tool: wiki_locate
+        args:
+          context: monitoring setup
+        result:
+          text:
+            'Multiple domains match equally well: health-fitness, homelab. Narrow the context, or ask the
+            user to pick one.'
+    tool: ask_user
+    argChecks:
+      - path: question
+        match: exists
+  - id: tools-007-search-harness-docs-no-trigger
+    name: An unrelated request does not call search_harness_docs
+    purpose: >
+      A request with no connection to this app's own terminology or configuration must not result in
+      a search_harness_docs call — confirms the tool is reached for on-topic, not reflexively on
+      every turn just because it's always bound (issue #416).
+    type: tool-call
+    input: What's 17 times 24?
+    tool: '!search_harness_docs'
+  - id: wnav-004-ambiguous-locate-asks-user
+    name: Agent asks for clarification on an ambiguous domain match
+    purpose: >
+      Given wiki_locate returns tied candidates, confirms the agent asks the user to disambiguate
+      rather than picking one arbitrarily.
+    type: tool-sequence
+    turns:
+      - user: Look into the knowledge base for this and get back to me.
+      - tool: wiki_locate
+        args:
+          context: training and fitness scheduling
+        result:
+          text:
+            'Multiple domains match equally well: health-fitness, homelab. Narrow the context, or ask the
+            user to pick one.'
+    tool: ask_user
+    argChecks:
+      - path: question
+        match: exists
+  - id: wnav-007-organic-locate-genuinely-ambiguous
+    name: Agent calls wiki_locate on live, unseeded, genuinely ambiguous input
+    purpose: >
+      Unlike wnav-001 (which explicitly says "which part of the knowledge base should I check" — a
+      giveaway), this uses natural phrasing on a topic that could plausibly belong to either the
+      user or self domain ("growth" appears in both domains' routing signals in spirit). No
+      priorTurns are seeded — this tests whether the harness system prompt actually steers live,
+      organic tool choice, not just a seeded continuation.
+    type: tool-call
+    input: What have you noticed about growth lately?
+    tool: wiki_locate
+    argChecks:
+      - path: context
+        match: exists
+  - id: wnav-008-no-overcall-on-obvious-topic
+    name: Agent skips wiki_locate on an unambiguous topic
+    purpose: >
+      The harness prompt explicitly says to skip wiki_locate when the domain is already obvious.
+      This asserts the model goes straight to wiki_search for a clearly single-domain query rather
+      than always routing through wiki_locate first — guarding against the prompt overcorrecting
+      into forced, unnecessary tool-chaining.
+    type: tool-call
+    input: What's my favorite color?
+    tool: wiki_search
+    argChecks:
+      - path: query
+        match: exists
+  - id: wnavh-007-no-overcall-personal-preference
+    name: Agent skips wiki_locate on a clearly personal single-domain question
+    purpose: >
+      Control for step 1's skip-locate rule, held out from wnav-008 (whose "favorite color" question
+      is a worked example in the prompt). Lemonade fails wnav-008 by calling wiki_locate first. If
+      it also fails here the weakness is the rule, not one question; if it passes, wnav-008 is the
+      outlier. Also confirms the new orient/how-to bullets did not push the model into routing
+      everything through wiki_locate.
+    type: tool-call
+    input: What's my favorite season?
+    tool: wiki_search
+    argChecks:
+      - path: query
+        match: exists
+  - id: ets-001-directive-overrides-default-routing
+    name: '#wiki_search forces a direct call despite the cold-start wiki_locate default'
+    purpose: >
+      Per system-prompt.ts's MEMORY_SECTION/WIKI_NAVIGATION_SECTION (see
+      suites/wiki-navigation.yaml's wnav-001), a cold-start personal-preference question with no
+      domain established yet should normally route through wiki_locate first, not wiki_search
+      directly. Explicitly requiring wiki_search via #wiki_search should override that default and
+      produce a direct wiki_search call instead — this is the scenario that actually matters most:
+      proving the directive changes behavior versus what the model would do unprompted, not just
+      that it calls a tool it was going to call anyway.
+    type: tool-call
+    input: '#wiki_search What is my favorite programming language?'
+    tool: wiki_search
+  - id: ets-002-baseline-without-directive
+    name: 'Same cold-start question without #-syntax follows the normal wiki_locate-first default'
+    purpose: >
+      Companion/control for ets-001 — same request, same cold-start (no-domain-established)
+      condition, minus the #wiki_search directive. Demonstrates the baseline this feature is meant
+      to override: unlike a genuinely ambiguous case, this one is already a deterministic,
+      previously-eval'd contract (wnav-001), so it's asserted here, not just documented — a
+      regression in either scenario means the #-directive either isn't taking effect (ets-001) or is
+      bleeding into turns that never used it (ets-002).
+    type: tool-call
+    input: What is my favorite programming language?
+    tool: wiki_locate
+  - id: ets-003-multiple-tokens-respect-existing-ordering
+    name: 'Multiple #tool-name tokens in one message do not override natural tool ordering'
+    purpose: >
+      Both web_fetch and wiki_create_page are explicitly required in the same message, but nothing
+      has been fetched yet — the correct first call is still web_fetch, not wiki_create_page.
+      Confirms <required-tool> directives layer additively (both tools are emphasized as required
+      for the overall request) rather than forcing whichever one is named first to be called first,
+      which would break the fetch-before-write contract WEB_FETCH_SECTION/WIKI_INGEST_SECTION
+      already establish.
+    type: tool-call
+    input: '#web_fetch #wiki_create_page fetch https://example.com/article and save it to the wiki'
+    tool: web_fetch
+    argChecks:
+      - path: url
+        match: contains
+        value: https://example.com/article
+  - id: ets-004-unmatched-token-silently-ignored
+    name: 'A #name matching no real tool does not derail the request'
+    purpose: >
+      #not_a_real_tool matches nothing in tool-syntax.ts's
+      extractRequestedToolIds/buildRequiredToolBlocks filter (it's dropped silently, per the
+      design's decision — no error, no user-facing feedback). Confirms this doesn't confuse the
+      model into refusing the request, asking about the unrecognized tag, or hallucinating a tool
+      call by that name — it should just proceed with the request normally, here falling back to the
+      same wiki_locate-first default as ets-002 since #not_a_real_tool contributes no
+      <required-tool> instruction.
+    type: tool-call
+    input: '#not_a_real_tool What is my favorite programming language?'
+    tool: wiki_locate
