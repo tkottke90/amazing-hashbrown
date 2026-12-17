@@ -915,6 +915,10 @@ _Avoid_: Core capability, gate, minimum score
 The model that scores judge-scored Evaluation Scenarios. Always runs pinned at temperature 0, whatever the Evaluation Candidate uses. Optional per Evaluation Run: without one, judge-scored Evaluation Scenarios go unscored.
 _Avoid_: Judge model, evaluator
 
+**Judge Check**:
+A short built-in test of a Judge: it answers a few fixed statements whose correct verdicts are already known, and the result is how many it got right. Shown beside the Judge choice so a user can see whether a Judge is competent before trusting its scores. Informational: a poor result warns, never blocks.
+_Avoid_: Judge test, judge calibration
+
 **Rubric**:
 The list of yes/no criteria a Judge answers for one judge-scored Evaluation Scenario, each answered pass or fail with a one-line reason. The Scenario passes when every criterion passes, unless it sets a lower minimum.
 _Avoid_: Score, grade, 0-10 rating

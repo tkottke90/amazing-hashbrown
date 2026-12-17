@@ -73,6 +73,8 @@ Verdicts live only on Capabilities. An Evaluation shows its Pass Rate and Trials
 - **Self-judging** means the same provider name and model id as the Candidate. It shows a non-blocking bias warning.
 - The pre-run card states where the Judge runs and its cost. "No judge" is selectable: judge-scored Capabilities become Not assessed and no Recommendation is given.
 - Judge failures are errored Trials.
+- **Judge Check:** before a Judge is first used, or when the user presses "Check this Judge" beside the picker, a built-in check runs about six fixed Statement and answer pairs with known correct verdicts (three that must pass, three that must fail) through the same Rubric path. It needs no Candidate and its input is fixed text. The result is cached per Judge identity (provider, model, the five sampling values) and shown as "Agreed on N of 6 known answers". Below a placeholder threshold (5 of 6) it shows a warning; it never blocks a Run. A Report records the Judge Check result its Run used. Reason: a weak local Judge can return well-formed but wrong verdicts, and a Report would look authoritative; the first real runs showed a local Judge returning valid structured verdicts but gave no evidence of how often they are right.
+- The Judge is warmed up with one untimed call before its first scored call, like a Candidate (§6a).
 - A differing Judge breaks pooling and appears as a changed field in Compare.
 - Verdicts are read-only in v1. Re-scoring stored Trials with another Judge is deferred (§14).
 
@@ -184,6 +186,7 @@ These need real runs against real models, which only the user can do (root `AGEN
 - The Built-In Evaluation list per Capability and the Scenarios seeded into each.
 - Capability Weights and Role Floors for Full Agent and Sub-Agent.
 - Regression callout threshold: 10 points.
+- Judge Check: the six fixed pairs and the 5-of-6 warning threshold; to be set from real runs against Anthropic, Ornith and Lemonade as Judges.
 - Confirmation threshold $1.00; spend guard at 2x the estimate's top; request timeout 120s hosted / 300s local; default 3 Trials.
 
 Calibration is the user's step: author the Built-In Evaluations (each LLM-facing Scenario needs a run, per EDD), run them against several known-good and known-poor models, and set the numbers so the Recommendations match the user's judgment of those models. The commands are `npm run eval -- --suite <id> --model <provider> --judge-model <provider>` for the seed Scenarios; the user-facing Runs go through the new UI once built.
