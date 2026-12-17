@@ -2,6 +2,7 @@ import { describe, it } from 'mocha';
 import { expect } from 'chai';
 import {
   CostEntrySchema,
+  EvaluationsConfigSchema,
   ContextWindowSchema,
   LoopGuardSchema,
   ModelConfigSchema,
@@ -16,6 +17,29 @@ import {
 } from './env.js';
 
 describe('config/env', () => {
+  describe('EvaluationsConfigSchema', () => {
+    it('defaults to a $1 threshold, 3 trials and 120s hosted / 300s local timeouts [unit]', () => {
+      expect(EvaluationsConfigSchema.parse({})).to.deep.equal({
+        confirmationThresholdUsd: 1,
+        defaultTrials: 3,
+        hostedTimeoutMs: 120_000,
+        localTimeoutMs: 300_000,
+      });
+    });
+
+    it('accepts a default Judge and rejects an incomplete one [unit]', () => {
+      expect(
+        EvaluationsConfigSchema.parse({ defaultJudge: { provider: 'a', model: 'b' } }).defaultJudge,
+      ).to.deep.equal({ provider: 'a', model: 'b' });
+      expect(() => EvaluationsConfigSchema.parse({ defaultJudge: { provider: 'a' } })).to.throw();
+    });
+
+    it('rejects zero trials and negative thresholds [unit]', () => {
+      expect(() => EvaluationsConfigSchema.parse({ defaultTrials: 0 })).to.throw();
+      expect(() => EvaluationsConfigSchema.parse({ confirmationThresholdUsd: -1 })).to.throw();
+    });
+  });
+
   describe('SkillsConfigSchema', () => {
     it('defaults scriptTimeoutMs to 5 minutes when given an empty object', () => {
       expect(SkillsConfigSchema.parse({}).scriptTimeoutMs).to.equal(300_000);

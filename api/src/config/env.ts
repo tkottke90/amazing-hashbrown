@@ -673,6 +673,20 @@ export const GitCredentialsSchema = z.object({
   github: z.object({ token: z.string().optional() }).optional(),
 });
 
+// User-facing Evaluations. Defaults are placeholders pending calibration
+// (docs/superpowers/specs/2026-12-16-user-evaluations-design.md, section 13).
+export const EvaluationsConfigSchema = z.object({
+  // A Batch whose estimate tops out above this needs a second click.
+  confirmationThresholdUsd: z.number().nonnegative().default(1),
+  defaultTrials: z.number().int().positive().default(3),
+  // Local models cold-load for minutes, so they get a longer per-call timeout.
+  hostedTimeoutMs: z.number().int().positive().default(120_000),
+  localTimeoutMs: z.number().int().positive().default(300_000),
+  defaultJudge: z.object({ provider: z.string().min(1), model: z.string().min(1) }).optional(),
+});
+
+export type EvaluationsConfig = z.infer<typeof EvaluationsConfigSchema>;
+
 export const WorkspacesSchema = z.object({
   git: GitCredentialsSchema.optional(),
   tasks: TasksConfigSchema.optional(),
@@ -712,6 +726,7 @@ const AppConfigSchema = z.object({
   agent: AgentSchema.optional(),
   artifactGc: ArtifactGcSchema.optional(),
   skills: SkillsConfigSchema.optional(),
+  evaluations: EvaluationsConfigSchema.optional(),
   costs: z.record(z.string(), CostEntrySchema).default({}),
   tools: ToolsConfigSchema,
   workspaces: WorkspacesSchema.optional(),
@@ -941,6 +956,17 @@ export const env = {
       return (configManager as any).getSection('skills', SkillsConfigSchema) as SkillsConfig;
     } catch {
       return SkillsConfigSchema.parse({});
+    }
+  },
+  get evaluations(): EvaluationsConfig {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (configManager as any).getSection(
+        'evaluations',
+        EvaluationsConfigSchema,
+      ) as EvaluationsConfig;
+    } catch {
+      return EvaluationsConfigSchema.parse({});
     }
   },
   get costs(): Record<string, CostEntry> {

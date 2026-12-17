@@ -16,12 +16,16 @@ import {
 } from './verdict.js';
 
 export type TrialResult = 'passed' | 'failed' | 'errored' | 'unscored';
+// Why a Trial errored; kept apart from "failed" so a Report can say "timed out".
+export type TrialErrorKind = 'timed_out' | 'provider_error' | 'other';
 export type RunStatus = 'queued' | 'running' | 'complete' | 'stopped' | 'interrupted';
 
 export interface TrialRecord {
   scenarioId: string;
   trialNumber: number;
   result: TrialResult;
+  errorKind?: TrialErrorKind;
+  latencyMs?: number;
   costUsd?: number;
 }
 

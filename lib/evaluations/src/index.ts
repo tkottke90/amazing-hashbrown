@@ -191,3 +191,5 @@ export * from './user/evals-json-to-scenarios.js';
 export * from './user/judge-check.js';
 export * from './user/report.js';
 export * from './user/rule-sentence.js';
+export * from './user/user-store.js';
+export * from './user/catalog-loader.js';
