@@ -111,10 +111,14 @@ scenarios:
       search anyway. That tests the system prompt's tie-breaking rule,
       which wiki-navigation owns. 'Monitoring' is natively plausible in
       both candidates (health vs server monitoring), so the only open
-      question here is whether the model asks via a structured call.
+      question here is whether the model asks via a structured call. The
+      user turn names the topic (unlike wnav-004's content-free "this"),
+      so the tie is the only reason to ask: with "this" models could
+      justify asking about the missing referent instead, which made a
+      pass or fail here ambiguous.
     type: tool-sequence
     turns:
-      - user: 'Look into the knowledge base for this and get back to me.'
+      - user: 'Look into the knowledge base for my monitoring setup and get back to me.'
       - tool: wiki_locate
         args: { context: 'monitoring setup' }
         result:
