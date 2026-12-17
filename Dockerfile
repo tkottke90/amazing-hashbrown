@@ -85,6 +85,8 @@ COPY --chown=appuser:appuser lib/amazing-hashbrown-widgets/dist ./lib/amazing-ha
 COPY --chown=appuser:appuser lib/evaluations/package.json ./lib/evaluations/package.json
 COPY --chown=appuser:appuser lib/evaluations/dist ./lib/evaluations/dist
 COPY --chown=appuser:appuser lib/evaluations/templates ./lib/evaluations/templates
+# Built-In Evaluation catalog, read at boot by api/src/services/evaluations/evaluation-service.ts
+COPY --chown=appuser:appuser evaluations ./evaluations
 COPY --chown=appuser:appuser lib/inference-adapter/package.json ./lib/inference-adapter/package.json
 COPY --chown=appuser:appuser lib/inference-adapter/dist ./lib/inference-adapter/dist
 COPY --chown=appuser:appuser lib/llm-common-types/package.json ./lib/llm-common-types/package.json

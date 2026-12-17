@@ -1,0 +1,352 @@
+import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import {
+  setupKey,
+  type BatchStopReason,
+  type CandidateIdentity,
+  type CapabilityId,
+  type JudgeIdentity,
+  type ModelPricing,
+  type TokenUsage,
+  type TotalCost,
+  type UserEvaluationsStore,
+} from '@tkottke90/evaluations';
+import type { CallerIdentity } from '../caller-identity.js';
+import { formatCallerLabel } from '../caller-identity.js';
+import {
+  guardDecision,
+  initialGuardState,
+  nextGuardState,
+  type GuardState,
+} from './batch-guard.js';
+import { costOf } from './estimate.js';
+import { EvaluationEvents } from './evaluation-events.js';
+import { runTrial, type TrialExecution } from './trial-runner.js';
+import { warmUp } from './warm-up.js';
+
+// One Scenario of an Evaluation, ready to run. `spec` is opaque here: the
+// ScenarioExecutor that built the plan knows how to run it.
+export interface PlannedScenario {
+  scenarioId: string;
+  /** Needs a Judge to be scored. Without one the Trial is "unscored" and no call is made. */
+  judgeScored: boolean;
+  spec: unknown;
+}
+
+export interface PlannedEvaluation {
+  evaluationId: string;
+  name: string;
+  /** null for a Custom Evaluation. */
+  capability: CapabilityId | null;
+  scenarios: PlannedScenario[];
+}
+
+export interface BatchPlan {
+  candidate: CandidateIdentity;
+  judge: JudgeIdentity | null;
+  trialsPerScenario: number;
+  baseSeed: number;
+  catalogVersion: string;
+  /** One hash for the whole Batch, so its Runs pool into one Report (spec 9). */
+  evaluationContentHash: string;
+  skillContentHash: string | null;
+  evaluations: PlannedEvaluation[];
+  /** The Cost Estimate shown to the user; the spend guard stops at 2x its top. */
+  estimate: TotalCost;
+  candidatePricing: ModelPricing;
+  judgePricing: ModelPricing | null;
+}
+
+export interface TrialContext {
+  candidate: BaseChatModel;
+  judge: BaseChatModel | null;
+  signal: AbortSignal;
+  /** Judge tokens used since the last call to this function's reset. */
+  judgeUsage: () => TokenUsage | undefined;
+}
+
+// Runs one Scenario once. Supplied by the caller so the orchestrator never
+// needs to know how a Built-In or a skill Scenario is scored.
+export type ScenarioExecutor = (
+  scenario: PlannedScenario,
+  context: TrialContext,
+) => Promise<TrialExecution>;
+
+export interface OrchestratorDeps {
+  store: UserEvaluationsStore;
+  events: EvaluationEvents;
+  execute: ScenarioExecutor;
+  buildCandidate: (identity: CandidateIdentity, seed: number) => BaseChatModel;
+  buildJudge: (identity: JudgeIdentity) => {
+    model: BaseChatModel;
+    usage: () => TokenUsage | undefined;
+    reset: () => void;
+  };
+  /** Holds one provider slot on the async lane for the duration of `fn`. */
+  withSlot: <T>(
+    provider: string,
+    fn: () => Promise<T>,
+    opts: { signal: AbortSignal; caller: CallerIdentity; onWaitChange: (waiting: boolean) => void },
+  ) => Promise<T>;
+  timeoutFor: (provider: string) => number;
+  newId: () => string;
+  now: () => string;
+}
+
+interface QueuedBatch {
+  batchId: string;
+  plan: BatchPlan;
+  runIds: string[];
+  controller: AbortController;
+}
+
+export class EvaluationOrchestrator {
+  private chain: Promise<void> = Promise.resolve();
+  private readonly batches = new Map<string, QueuedBatch>();
+
+  constructor(private readonly deps: OrchestratorDeps) {}
+
+  // Creates the Batch and one queued Run per Evaluation, then queues it behind
+  // any Batch already running: one Run at a time app-wide (spec 6).
+  startBatch(plan: BatchPlan): { batchId: string; runIds: string[]; done: Promise<void> } {
+    const { store } = this.deps;
+    const batchId = this.deps.newId();
+    const key = setupKey({
+      candidate: plan.candidate,
+      judge: plan.judge,
+      evaluationContentHash: plan.evaluationContentHash,
+      skillContentHash: plan.skillContentHash,
+    });
+    store.createBatch({ batchId, createdAt: this.deps.now() });
+    const runIds = plan.evaluations.map((evaluation, position) => {
+      const runId = this.deps.newId();
+      store.createRun({
+        runId,
+        batchId,
+        position,
+        evaluationId: evaluation.evaluationId,
+        capability: evaluation.capability,
+        candidate: plan.candidate,
+        judge: plan.judge,
+        evaluationContentHash: plan.evaluationContentHash,
+        setupKey: key,
+        skillContentHash: plan.skillContentHash,
+        catalogVersion: plan.catalogVersion,
+        trialsPerScenario: plan.trialsPerScenario,
+        startedAt: this.deps.now(),
+      });
+      return runId;
+    });
+
+    const batch: QueuedBatch = { batchId, plan, runIds, controller: new AbortController() };
+    this.batches.set(batchId, batch);
+    const done = this.chain
+      .then(() => this.runBatch(batch))
+      .finally(() => this.batches.delete(batchId));
+    // The chain must survive one Batch failing, or every later Batch would hang.
+    this.chain = done.catch(() => undefined);
+    return { batchId, runIds, done };
+  }
+
+  // Immediate: aborts the call in flight, keeps every finished Trial, and
+  // marks what has not finished stopped. False if the Batch is not active.
+  stopBatch(batchId: string): boolean {
+    const batch = this.batches.get(batchId);
+    if (!batch) return false;
+    batch.controller.abort();
+    return true;
+  }
+
+  private async runBatch(batch: QueuedBatch): Promise<void> {
+    const { store, events } = this.deps;
+    const { plan, batchId, controller } = batch;
+    let stopReason: BatchStopReason | null = null;
+    let finishedRuns = 0;
+
+    try {
+      if (controller.signal.aborted) {
+        // Stopped while still waiting in the queue: nothing ran.
+        stopReason = 'user';
+        for (const runId of batch.runIds) {
+          store.setRunStatus(runId, 'stopped', this.deps.now());
+          events.emit({ type: 'run_finished', batchId, runId, status: 'stopped' });
+        }
+      } else {
+        const judge = plan.judge ? this.deps.buildJudge(plan.judge) : null;
+        const warmCaller = this.caller(batch.runIds[0] ?? batchId, 'Warming up');
+        await this.slotted(batch, warmCaller, [plan.candidate.provider], () =>
+          warmUp(this.deps.buildCandidate(plan.candidate, plan.baseSeed), controller.signal),
+        );
+        if (judge && plan.judge && !controller.signal.aborted) {
+          await this.slotted(batch, warmCaller, [plan.judge.provider], () =>
+            warmUp(judge.model, controller.signal),
+          );
+        }
+
+        let guard: GuardState = initialGuardState;
+        for (const [index, evaluation] of plan.evaluations.entries()) {
+          const runId = batch.runIds[index]!;
+          if (stopReason || controller.signal.aborted) {
+            stopReason ??= 'user';
+            store.setRunStatus(runId, 'stopped', this.deps.now());
+            events.emit({ type: 'run_finished', batchId, runId, status: 'stopped' });
+            continue;
+          }
+          store.setRunStatus(runId, 'running');
+          events.emit({
+            type: 'run_started',
+            batchId,
+            runId,
+            evaluationId: evaluation.evaluationId,
+            position: index,
+            total: plan.evaluations.length,
+          });
+          const outcome = await this.runEvaluation(batch, runId, evaluation, judge, guard);
+          guard = outcome.guard;
+          if (outcome.stopReason) stopReason = outcome.stopReason;
+          const status = outcome.stopReason ? 'stopped' : 'complete';
+          store.setRunStatus(runId, status, this.deps.now());
+          events.emit({ type: 'run_finished', batchId, runId, status });
+          finishedRuns++;
+        }
+      }
+    } catch (err) {
+      // Neither a Stop nor an unexpected failure may leave Runs queued forever.
+      stopReason = controller.signal.aborted ? 'user' : 'provider_failures';
+      for (const runId of batch.runIds.slice(finishedRuns)) {
+        store.setRunStatus(runId, 'stopped', this.deps.now());
+        events.emit({ type: 'run_finished', batchId, runId, status: 'stopped' });
+      }
+      if (!controller.signal.aborted) throw err;
+    } finally {
+      store.finishBatch(batchId, this.deps.now(), stopReason);
+      events.emit({ type: 'batch_finished', batchId, stopReason });
+    }
+  }
+
+  private async runEvaluation(
+    batch: QueuedBatch,
+    runId: string,
+    evaluation: PlannedEvaluation,
+    judge: ReturnType<OrchestratorDeps['buildJudge']> | null,
+    startGuard: GuardState,
+  ): Promise<{ guard: GuardState; stopReason: BatchStopReason | null }> {
+    const { store, events } = this.deps;
+    const { plan, batchId, controller } = batch;
+    let guard = startGuard;
+
+    for (const scenario of evaluation.scenarios) {
+      for (let trial = 1; trial <= plan.trialsPerScenario; trial++) {
+        if (controller.signal.aborted) return { guard, stopReason: 'user' };
+
+        let outcome: Awaited<ReturnType<typeof runTrial>>;
+        let costUsd: number | undefined;
+
+        if (scenario.judgeScored && !judge) {
+          // No Judge to score it: record it as unscored without spending a call.
+          outcome = { result: 'unscored', latencyMs: 0 };
+        } else {
+          const needsJudge = scenario.judgeScored && judge !== null && plan.judge !== null;
+          const providers = needsJudge
+            ? [plan.candidate.provider, plan.judge!.provider]
+            : [plan.candidate.provider];
+          const timeoutMs = Math.max(...providers.map((p) => this.deps.timeoutFor(p)));
+          const seed = plan.baseSeed + trial - 1;
+          judge?.reset();
+          // Candidate and Judge slots are taken together for the whole Trial, in
+          // a fixed order, so a Judge on the same provider never waits on a slot
+          // the Candidate is already holding.
+          try {
+            outcome = await this.slotted(
+              batch,
+              this.caller(runId, evaluation.name),
+              providers,
+              () =>
+                runTrial({
+                  signal: controller.signal,
+                  timeoutMs,
+                  execute: (signal) =>
+                    this.deps.execute(scenario, {
+                      candidate: this.deps.buildCandidate(plan.candidate, seed),
+                      judge: needsJudge ? judge!.model : null,
+                      signal,
+                      judgeUsage: () => judge?.usage(),
+                    }),
+                }),
+              (waiting) => events.emit({ type: 'waiting', batchId, runId, waiting }),
+            );
+          } catch (err) {
+            // Stopped while waiting for a slot: nothing ran, nothing to store.
+            if (controller.signal.aborted) return { guard, stopReason: 'user' };
+            throw err;
+          }
+          if (outcome.aborted) return { guard, stopReason: 'user' };
+          costUsd = this.trialCost(plan, outcome.usage, needsJudge ? judge?.usage() : undefined);
+        }
+
+        store.appendTrial(runId, {
+          trialId: this.deps.newId(),
+          scenarioId: scenario.scenarioId,
+          trialNumber: trial,
+          result: outcome.result,
+          errorKind: outcome.errorKind,
+          latencyMs: outcome.latencyMs,
+          inputTokens: outcome.usage?.inputTokens,
+          outputTokens: outcome.usage?.outputTokens,
+          costUsd,
+          details:
+            outcome.details ?? (outcome.errorMessage ? { error: outcome.errorMessage } : undefined),
+        });
+        events.emit({
+          type: 'trial_finished',
+          batchId,
+          runId,
+          scenarioId: scenario.scenarioId,
+          trialNumber: trial,
+          result: outcome.result,
+          ...(outcome.errorKind ? { errorKind: outcome.errorKind } : {}),
+        });
+
+        guard = nextGuardState(guard, {
+          result: outcome.result,
+          errorKind: outcome.errorKind,
+          costUsd,
+        });
+        const decision = guardDecision(guard, plan.estimate);
+        if (decision) return { guard, stopReason: decision };
+      }
+    }
+    return { guard, stopReason: null };
+  }
+
+  private trialCost(
+    plan: BatchPlan,
+    candidateUsage: TokenUsage | undefined,
+    judgeUsage: TokenUsage | undefined,
+  ): number | undefined {
+    const parts = [
+      costOf(candidateUsage, plan.candidatePricing),
+      plan.judgePricing ? costOf(judgeUsage, plan.judgePricing) : undefined,
+    ].filter((c): c is number => c !== undefined);
+    return parts.length > 0 ? parts.reduce((a, b) => a + b, 0) : undefined;
+  }
+
+  private caller(runId: string, name: string): CallerIdentity {
+    return { threadId: runId, kind: 'evaluation', label: formatCallerLabel('evaluation', name) };
+  }
+
+  // Holds one slot per distinct provider, acquired in name order.
+  private slotted<T>(
+    batch: QueuedBatch,
+    caller: CallerIdentity,
+    providers: string[],
+    fn: () => Promise<T>,
+    onWaitChange: (waiting: boolean) => void = () => undefined,
+  ): Promise<T> {
+    const ordered = [...new Set(providers)].sort();
+    const opts = { signal: batch.controller.signal, caller, onWaitChange };
+    return ordered.reduceRight<() => Promise<T>>(
+      (inner, provider) => () => this.deps.withSlot(provider, inner, opts),
+      fn,
+    )();
+  }
+}
