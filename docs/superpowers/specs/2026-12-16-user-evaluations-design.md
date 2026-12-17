@@ -84,13 +84,13 @@ Verdicts live only on Capabilities. An Evaluation shows its Pass Rate and Trials
 - **Run Status:** queued, running, complete, stopped, interrupted.
 - **Stop** is one immediate action on the Batch. It aborts the in-flight request and keeps finished Trials. Capabilities without all Evaluations complete become Not assessed, so no Recommendation. There is no resume; running again starts a new Batch.
 - **Restart:** on boot, any `running` or `queued` Run becomes `interrupted`. No auto-resume, because that could spend money on a paid provider unprompted. The partial Report shows an "Interrupted by restart" banner and a Run again button.
-- **Failures:** per-request timeout 120s (placeholder), one retry, then errored. Three consecutive provider-level failures (unreachable, auth) stop the Batch as `stopped` with the reason shown.
+- **Failures:** per-request timeout (placeholder: 120s hosted, 300s local), one retry, then errored. Before its first Trial each Candidate gets one untimed warm-up call that is not counted: first eval runs showed local models taking 134-141s on the first call (cold load), which would otherwise time out a working model. Three consecutive provider-level failures (unreachable, auth) stop the Batch as `stopped` with the reason shown.
 - **Progress:** per Capability and per Evaluation (Trials done of total, live pass tally, elapsed, current Evaluation), and "Waiting for <provider>" when gated.
 
 ## 7. Cost and safeguards
 
 - A model is **paid** when it has `inputPricePerM` or `outputPricePerM` configured in provider settings (already used by usage tracking). A hosted provider with no price is "cost unknown"; local providers are free. No new setting.
-- **Cost Estimate** before start: exact call counts (Scenarios x Trials for the Candidate, plus Judge calls for judge-scored Scenarios) and a labelled money range per role from configured prices, prompt lengths and an output ceiling. "Cost unknown" shows calls only.
+- **Cost Estimate** before start: exact call counts (Scenarios x Trials for the Candidate, plus Judge calls for judge-scored Scenarios) and a labelled money range per role from configured prices, prompt lengths and an output ceiling. "Cost unknown" shows calls only. The estimate also shows a rough duration (call count times the Candidate's prior latencies when known); first local runs took 2-5 minutes per 7 Scenarios per Trial.
 - **Confirmation:** no hard cap in v1. At or below the threshold (placeholder $1.00, in config) the Batch starts in one click. Above it, or when cost is unknown on a hosted provider, the button reads "Run (about $X)" and needs a second click. The server enforces this (§10).
 - **Spend guard:** if actual spend exceeds twice the top of the estimate, the Batch stops itself as `stopped` with the reason shown, keeping finished Trials.
 - **No usage reported:** tokens show "not reported", cost a dash, the spend guard is skipped, the Report notes cost is incomplete. The Run is never blocked.
@@ -114,7 +114,7 @@ Verdicts live only on Capabilities. An Evaluation shows its Pass Rate and Trials
 - **Trial record:** Run, Scenario id, Trial number, seed, result (passed, failed, errored), prompt as sent, response, per-Check results as schema-validated typed JSON including the Judge's reasons, tool calls made, tokens in and out and actual cost where reported, latency, error message. Written as each Trial finishes, so a crash loses at most the one in flight.
 - **Setup Key:** one pure function over Candidate identity, Judge (provider name and model id, or none), Evaluation Content Hash and Skill Content Hash. It is computed when the Run is created and stored indexed. Pooling, Compare, the regression callout and delete all group by it. A Leaderboard row is keyed by Candidate identity alone.
 - **Reports and the Leaderboard are queries**, never stored.
-- **Settings:** an `evaluations` config section: confirmation threshold ($1.00), default Trial count (3), request timeout (120s), default Judge preference. Per-Run choices ride on the start request and are recorded on the Run.
+- **Settings:** an `evaluations` config section: confirmation threshold ($1.00), default Trial count (3), request timeout (120s hosted, 300s local), default Judge preference. Per-Run choices ride on the start request and are recorded on the Run.
 - **Catalog stores:**
   - Built-In Evaluations are checked-in files (for example `evaluations/builtin/*.yaml`), separate from `suites/`, validated at boot against the Scenario schema and carrying the Catalog Version.
   - Custom cases for a built-in skill live in a small table keyed by skill name, validated by the same typed case schema as `evals.json`.
@@ -184,7 +184,7 @@ These need real runs against real models, which only the user can do (root `AGEN
 - The Built-In Evaluation list per Capability and the Scenarios seeded into each.
 - Capability Weights and Role Floors for Full Agent and Sub-Agent.
 - Regression callout threshold: 10 points.
-- Confirmation threshold $1.00; spend guard at 2x the estimate's top; request timeout 120s; default 3 Trials.
+- Confirmation threshold $1.00; spend guard at 2x the estimate's top; request timeout 120s hosted / 300s local; default 3 Trials.
 
 Calibration is the user's step: author the Built-In Evaluations (each LLM-facing Scenario needs a run, per EDD), run them against several known-good and known-poor models, and set the numbers so the Recommendations match the user's judgment of those models. The commands are `npm run eval -- --suite <id> --model <provider> --judge-model <provider>` for the seed Scenarios; the user-facing Runs go through the new UI once built.
 
