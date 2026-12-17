@@ -781,7 +781,7 @@ function assertExpectedToolsExist(
   if (unknown.length > 0) {
     throw new Error(
       `scenario "${scenarioId}" expects tool(s) never offered to the model: ${unknown.join(', ')}. ` +
-        'Register them in the harness tool catalog (bin/eval-setup.ts evalTools) or fix the scenario.',
+        'Register them in the harness tool catalog (api/src/agents/eval-harness.ts evalTools) or fix the scenario.',
     );
   }
 }

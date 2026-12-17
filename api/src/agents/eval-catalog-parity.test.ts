@@ -1,6 +1,6 @@
 import { describe, it } from 'mocha';
 import { expect } from 'chai';
-import { evalTools } from '../../../bin/eval-setup.js';
+import { evalTools } from './eval-harness.js';
 import { STATIC_CHAT_TOOLS, WAKEUP_TOOLS } from './chat-agent.js';
 
 // Issue #454: suites/tool-calling.yaml asked models to call search_harness_docs
