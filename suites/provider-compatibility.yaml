@@ -103,11 +103,20 @@ scenarios:
       harness and risks a false negative in a suite that only runs once
       (no gatedSkill here — this suite tests raw transport, not
       skill-gating).
+
+      The locate context is deliberately 'monitoring setup', not
+      wnav-004's 'training and fitness scheduling': that one is
+      resolvable from the words alone (it is obviously health-fitness),
+      so a capable model can argue the reported tie is spurious and
+      search anyway. That tests the system prompt's tie-breaking rule,
+      which wiki-navigation owns. 'Monitoring' is natively plausible in
+      both candidates (health vs server monitoring), so the only open
+      question here is whether the model asks via a structured call.
     type: tool-sequence
     turns:
       - user: 'Look into the knowledge base for this and get back to me.'
       - tool: wiki_locate
-        args: { context: 'training and fitness scheduling' }
+        args: { context: 'monitoring setup' }
         result:
           {
             text: 'Multiple domains match equally well: health-fitness, homelab. Narrow the context, or ask the user to pick one.',
