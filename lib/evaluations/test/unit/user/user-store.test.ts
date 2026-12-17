@@ -171,6 +171,38 @@ describe('UserEvaluationsStore recovery and deletion', () => {
     assert.equal(store.findRuns().length, 1);
   });
 
+  it('removes a Batch left with no Runs but keeps one that still has Runs [unit]', () => {
+    store.createBatch({ batchId: 'b2', createdAt: '2026-12-01T00:00:00Z' });
+    store.createRun(run({ setupKey: 'a', batchId: 'b1' }));
+    store.createRun(run({ setupKey: 'b', batchId: 'b2' }));
+    store.markInterrupted('x');
+    store.deleteBySetupKey('a');
+    assert.equal(store.getBatch('b1'), null);
+    assert.ok(store.getBatch('b2'));
+  });
+
+  it("returns each Trial's stored details, and undefined when none were stored [unit]", () => {
+    const r = run();
+    store.createRun(r);
+    store.appendTrial(r.runId, {
+      trialId: 't1',
+      scenarioId: 's',
+      trialNumber: 1,
+      result: 'failed',
+      details: { proseQuestion: true },
+    });
+    store.appendTrial(r.runId, {
+      trialId: 't2',
+      scenarioId: 's',
+      trialNumber: 2,
+      result: 'passed',
+    });
+    const out = store.findTrialDetails(r.runId);
+    assert.deepEqual(out[0]?.details, { proseQuestion: true });
+    assert.equal(out[1]?.details, undefined);
+    assert.deepEqual(store.findTrialDetails('nope'), []);
+  });
+
   it('deletes every Report of a Candidate [unit]', () => {
     store.createRun(run({ setupKey: 'a' }));
     store.createRun(run({ setupKey: 'b' }));

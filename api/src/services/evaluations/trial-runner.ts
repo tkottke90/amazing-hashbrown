@@ -31,6 +31,16 @@ export interface RunTrialInput {
 
 class TimedOut extends Error {}
 
+// The Scenario itself cannot run (e.g. a skill case points at a missing or
+// binary file). That is not the provider's fault, so it is not retried and
+// does not count toward the consecutive-provider-failure stop.
+export class ScenarioInvalid extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ScenarioInvalid';
+  }
+}
+
 // AbortSignal.any is not in this project's Node typings, so combine by hand.
 function combineSignals(...signals: AbortSignal[]): AbortSignal {
   const controller = new AbortController();
@@ -78,6 +88,14 @@ export async function runTrial(input: RunTrialInput): Promise<TrialOutcome> {
     } catch (err) {
       if (input.signal.aborted) {
         return { result: 'errored', latencyMs: now() - started, aborted: true };
+      }
+      if (err instanceof ScenarioInvalid) {
+        return {
+          result: 'errored',
+          errorKind: 'other',
+          latencyMs: now() - started,
+          errorMessage: err.message,
+        };
       }
       last = {
         result: 'errored',

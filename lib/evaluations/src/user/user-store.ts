@@ -124,6 +124,14 @@ export interface RunFilters {
   evaluationId?: string;
 }
 
+export interface TrialDetailRecord {
+  scenarioId: string;
+  trialNumber: number;
+  result: TrialRecord['result'];
+  errorKind?: TrialErrorKind;
+  details?: unknown;
+}
+
 export class DeleteBlockedError extends Error {
   constructor() {
     super('Cannot delete results while a Run is queued or running');
@@ -424,9 +432,46 @@ export class UserEvaluationsStore extends BaseStore {
         )
         .get(value);
       if (active) throw new DeleteBlockedError();
-      return this.db.prepare(`DELETE FROM evaluation_runs WHERE ${column} = ?`).run(value).changes;
+      const removed = this.db
+        .prepare(`DELETE FROM evaluation_runs WHERE ${column} = ?`)
+        .run(value).changes;
+      // A Batch left with no Runs has nothing to show, so it goes too (spec 10).
+      this.db
+        .prepare(
+          `DELETE FROM evaluation_batches
+           WHERE batch_id NOT IN (SELECT DISTINCT batch_id FROM evaluation_runs)`,
+        )
+        .run();
+      return removed;
     });
     return doIt();
+  }
+
+  // What each Trial of a Run actually produced, for failure-mode analysis and
+  // the Report drill-down. Kept apart from findRuns so lists stay light.
+  findTrialDetails(runId: string): TrialDetailRecord[] {
+    return this.db
+      .prepare(
+        `SELECT scenario_id, trial_number, result, error_kind, details
+         FROM evaluation_trials WHERE run_id = ? ORDER BY scenario_id, trial_number`,
+      )
+      .all(runId)
+      .map((row) => {
+        const r = row as {
+          scenario_id: string;
+          trial_number: number;
+          result: TrialRecord['result'];
+          error_kind: string | null;
+          details: string | null;
+        };
+        return {
+          scenarioId: r.scenario_id,
+          trialNumber: r.trial_number,
+          result: r.result,
+          ...(r.error_kind ? { errorKind: r.error_kind as TrialErrorKind } : {}),
+          details: r.details === null ? undefined : (JSON.parse(r.details) as unknown),
+        };
+      });
   }
 
   saveJudgeCheck(

@@ -1,6 +1,6 @@
 import { describe, it } from 'mocha';
 import { expect } from 'chai';
-import { runTrial } from './trial-runner.js';
+import { runTrial, ScenarioInvalid } from './trial-runner.js';
 
 const never = new AbortController().signal;
 
@@ -54,6 +54,24 @@ describe('runTrial', () => {
     });
     expect(calls).to.equal(2);
     expect(out).to.include({ result: 'errored', errorKind: 'provider_error' });
+  });
+
+  it('records an invalid Scenario as errored/other without retrying [unit]', async () => {
+    let calls = 0;
+    const out = await runTrial({
+      execute: async () => {
+        calls++;
+        throw new ScenarioInvalid('attached file is missing');
+      },
+      timeoutMs: 1000,
+      signal: never,
+    });
+    expect(calls, 'a broken case will not heal on a retry').to.equal(1);
+    expect(out).to.include({
+      result: 'errored',
+      errorKind: 'other',
+      errorMessage: 'attached file is missing',
+    });
   });
 
   it('records errored/timed_out when the call never settles in time [unit]', async () => {
