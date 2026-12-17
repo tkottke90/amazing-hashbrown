@@ -159,7 +159,7 @@ const DashboardReorderedSchema = z.object({
 // the gate are represented the same way here, deliberately (ADR-0068).
 const ProviderActivityCallerSchema = z.object({
   threadId: z.string(),
-  kind: z.enum(['chat', 'wiki', 'workspace-chat', 'task']),
+  kind: z.enum(['chat', 'wiki', 'workspace-chat', 'task', 'evaluation']),
   label: z.string(),
 });
 const ProviderActivitySnapshotSchema = z.object({

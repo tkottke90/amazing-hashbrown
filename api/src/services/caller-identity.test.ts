@@ -25,6 +25,9 @@ describe('services/caller-identity', () => {
       expect(formatCallerLabel('task', 'Billing — Sync pricing')).to.equal(
         'Task: Billing — Sync pricing',
       );
+      expect(formatCallerLabel('evaluation', 'Calls tools correctly')).to.equal(
+        'Evaluation: Calls tools correctly',
+      );
     });
   });
 

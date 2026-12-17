@@ -13,6 +13,7 @@ const KIND_LABEL: Record<CallerKind, string> = {
   wiki: 'Wiki',
   'workspace-chat': 'Workspace',
   task: 'Task',
+  evaluation: 'Evaluation',
 };
 
 export function formatCallerLabel(kind: CallerKind, name: string): string {
