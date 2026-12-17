@@ -7,6 +7,7 @@ import { formatDuration, formatUsd } from '@/components/evaluations/labels';
 import { providers, fetchProviders, type ProviderInfo } from '@/hooks/use-providers';
 import { estimateBatch, runJudgeCheck, startBatch } from '@/services/evaluations-api';
 import type {
+  BatchScope,
   EstimateResponse,
   JudgeIdentity,
   StoredJudgeCheck,
@@ -83,7 +84,17 @@ function JudgeCheckLine({
 
 // First check (spec 3): pick a model, optionally a Judge, see what it will cost,
 // start. Everything else is under Customize.
-export function CheckModelCard({ initial }: { initial?: { provider: string; model: string } }) {
+export function CheckModelCard({
+  initial,
+  scope,
+  title = 'Check a model',
+  intro = "Find out whether a model can run this app's agents, and in what role.",
+}: {
+  initial?: { provider: string; model: string };
+  scope?: BatchScope;
+  title?: string;
+  intro?: string;
+}) {
   const { route } = useLocation();
   const model = useSignal(initial ? pair(initial.provider, initial.model) : '');
   const judgeChoice = useSignal<string>('default'); // 'default' | 'none' | pair
@@ -118,6 +129,7 @@ export function CheckModelCard({ initial }: { initial?: { provider: string; mode
       preset: preset.value,
       ownSampling: ownSamplingOf(providers.value, picked.provider, picked.model),
       custom: {},
+      scope,
     };
   }
 
@@ -144,7 +156,14 @@ export function CheckModelCard({ initial }: { initial?: { provider: string; mode
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [model.value, judgeChoice.value, trials.value, preset.value, providers.value]);
+  }, [
+    model.value,
+    judgeChoice.value,
+    trials.value,
+    preset.value,
+    providers.value,
+    scope?.kind === 'skill' ? `${scope.skill}:${scope.custom}` : 'builtin',
+  ]);
 
   async function start(confirmed: boolean) {
     const current = input();
@@ -184,10 +203,8 @@ export function CheckModelCard({ initial }: { initial?: { provider: string; mode
   return (
     <Card data-testid="check-model-card">
       <CardHeader>
-        <CardTitle>Check a model</CardTitle>
-        <p class="text-sm text-muted-foreground">
-          Find out whether a model can run this app's agents, and in what role.
-        </p>
+        <CardTitle>{title}</CardTitle>
+        <p class="text-sm text-muted-foreground">{intro}</p>
       </CardHeader>
       <CardContent class="space-y-4">
         <div class="space-y-1.5">

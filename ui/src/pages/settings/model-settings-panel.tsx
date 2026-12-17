@@ -1,4 +1,6 @@
 import { useEffect } from 'preact/hooks';
+import { useSignal } from '@preact/signals';
+import { useLocation } from 'preact-iso';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { fetchProviders, providers } from '@/hooks/use-providers';
@@ -8,6 +10,7 @@ import { useSettingsSection } from './use-settings-section';
 import { SaveDiscardBar } from './save-discard-bar';
 import { FieldError } from './field-error';
 import { ModelEntryModal, type ModelSettingsRow } from './model-entry-modal';
+import { applySuggestion, readSuggestion } from './model-settings-prefill';
 
 interface ModelSettingsSettings {
   models: ModelSettingsRow[];
@@ -22,6 +25,10 @@ export function ModelSettingsPanel() {
   useTitle('Settings - Model settings');
   const { form, isDirty, isSaving, fetchError, fieldErrors, setField, save, discard } =
     useSettingsSection<ModelSettingsSettings>('model-settings');
+
+  const { query } = useLocation();
+  const suggestion = readSuggestion(query);
+  const dismissed = useSignal(false);
 
   useEffect(() => {
     void fetchProviders();
@@ -57,9 +64,46 @@ export function ModelSettingsPanel() {
     );
   }
 
+  function handleApplySuggestion() {
+    if (!suggestion) return;
+    const types = Object.fromEntries(providers.value.map((p) => [p.name, p.type]));
+    const next = applySuggestion(models, types, suggestion);
+    if (next) setField('models', next);
+    dismissed.value = true;
+  }
+
   return (
     <div class="flex min-h-full flex-col">
       <div class="flex-1 space-y-6 p-6">
+        {suggestion && !dismissed.value && (
+          <div
+            data-testid="sampling-suggestion"
+            class="rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-sm"
+          >
+            <p class="font-medium">
+              Use the settings from your evaluation for {suggestion.provider} / {suggestion.model}?
+            </p>
+            <p class="mt-1 text-xs text-muted-foreground">
+              {Object.entries(suggestion.values)
+                .map(([k, v]) => `${k} ${v}`)
+                .join(', ')}
+              . Nothing changes until you press Save.
+            </p>
+            <div class="mt-2 flex gap-2">
+              <Button type="button" size="sm" onClick={handleApplySuggestion}>
+                Apply to the form
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => (dismissed.value = true)}
+              >
+                Dismiss
+              </Button>
+            </div>
+          </div>
+        )}
         {legacyCosts.length > 0 && (
           <div class="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
             <p class="font-medium">Legacy cost entries no longer used for pricing</p>

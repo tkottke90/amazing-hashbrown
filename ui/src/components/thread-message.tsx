@@ -14,6 +14,7 @@ import { WakeupFiredMarker } from './wakeup-fired-marker';
 import { WikiOrientationMessage } from './wiki-orientation-message';
 import { WorkspaceSummaryMessage } from './workspace-summary-message';
 import { ExportEvalAction } from './eval-export-dialog';
+import { AddToSkillEvalsAction } from './add-to-skill-evals-dialog';
 import type { ThreadMessage } from '../types/thread-message';
 
 interface ThreadMessageItemProps {
@@ -81,7 +82,10 @@ export function ThreadMessageItem({
           }
           exportAction={
             (exportThreadId ?? threadId) && message.seq !== undefined ? (
-              <ExportEvalAction threadId={(exportThreadId ?? threadId)!} seq={message.seq} />
+              <>
+                <ExportEvalAction threadId={(exportThreadId ?? threadId)!} seq={message.seq} />
+                <AddToSkillEvalsAction threadId={(exportThreadId ?? threadId)!} seq={message.seq} />
+              </>
             ) : undefined
           }
         />

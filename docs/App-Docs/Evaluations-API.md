@@ -95,3 +95,9 @@ lags behind what was streamed.
   and Judge Check threshold are placeholders until calibrated (spec §13).
 
 Each model in `GET /providers` also carries `sampling` (temperature, topP, topK, repeatPenalty, numCtx): what it runs with in chat, which a Candidate sends when using "this model's own settings".
+
+## Settings
+
+`GET/PATCH /settings/evaluations` reads and writes the `evaluations` config section: `confirmationThresholdUsd`,
+`defaultTrials`, `hostedTimeoutMs`, `localTimeoutMs` and `defaultJudge` (`{ provider, model }` or `null`). PATCH takes
+the whole object, as the Settings form sends it; `defaultJudge: null` removes the default Judge.

@@ -4,6 +4,7 @@ import { useEffect } from 'preact/hooks';
 import { ToastContainer } from '@/components/toast-container';
 import { MovePrompts } from '@/components/task-board/move-prompts';
 import { EvalExportDialogHost } from '@/components/eval-export-dialog';
+import { AddToSkillEvalsDialogHost } from '@/components/add-to-skill-evals-dialog';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { activeGuard } from '@/hooks/use-settings-guard';
 import { connectLiveEvents } from '@/hooks/use-live-events';
@@ -56,6 +57,7 @@ export function App() {
         <ToastContainer />
         <MovePrompts />
         <EvalExportDialogHost />
+        <AddToSkillEvalsDialogHost />
         <Router>
           <DashboardView path="/" />
           <ChatRoot path="/chat/:id" />

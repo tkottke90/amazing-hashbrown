@@ -1,6 +1,7 @@
 import { Layout } from '@/components/layout';
 import { AgentBehaviorPanel } from '@/pages/settings/agent-behavior-panel';
 import { EmbeddingsPanel } from '@/pages/settings/embeddings-panel';
+import { EvaluationsPanel } from '@/pages/settings/evaluations-panel';
 import { GeneralPanel } from '@/pages/settings/general-panel';
 import { McpServersPanel } from '@/pages/settings/mcp-servers-panel';
 import { ModelProvidersPanel } from '@/pages/settings/model-providers-panel';
@@ -43,6 +44,8 @@ function ActivePanel({ section }: { section: SettingsSlug }) {
       return <SkillsPanel />;
     case 'notifications':
       return <NotificationsPanel />;
+    case 'evaluations':
+      return <EvaluationsPanel />;
     default:
       return <GeneralPanel />;
   }

@@ -17,6 +17,8 @@ import {
   GithubTrackerSchema,
   TodoistTrackerSchema,
   WorkspacesSchema,
+  EvaluationsConfigSchema,
+  type EvaluationsConfig,
   type AnyProviderConfig,
   type AzureOpenAiProviderConfig,
   type OpenAiCompatibleProviderConfig,
@@ -86,6 +88,7 @@ export interface EnvAccessor {
   rlm: RLMConfig;
   costs: Record<string, CostEntry>;
   workspaces: z.infer<typeof WorkspacesSchema>;
+  evaluations?: EvaluationsConfig;
 }
 
 // ---- API key masking ----------------------------------------------------------
@@ -500,6 +503,33 @@ const SLUG_MAP: Record<string, SlugDef> = {
       if (data.observability !== undefined)
         updates.observability = { ...env.observability, ...data.observability };
       mergeConfigYaml(configDir, updates);
+    },
+  },
+
+  evaluations: {
+    // defaultJudge is null (not absent) so the form can show "no default judge".
+    get: (env) => {
+      const cfg = env.evaluations ?? EvaluationsConfigSchema.parse({});
+      return { ...cfg, defaultJudge: cfg.defaultJudge ?? null };
+    },
+    patchSchema: EvaluationsConfigSchema.extend({
+      defaultJudge: z
+        .object({ provider: z.string().min(1), model: z.string().min(1) })
+        .nullable()
+        .optional(),
+    }),
+    // The full object, like the form sends: a .partial() would re-apply each
+    // field's default and overwrite the user's values with them.
+    write: (v, configDir, env) => {
+      const data = v as Omit<EvaluationsConfig, 'defaultJudge'> & {
+        defaultJudge?: EvaluationsConfig['defaultJudge'] | null;
+      };
+      const merged: Record<string, unknown> = { ...data };
+      // null clears the default Judge; the schema has no null, so drop the key.
+      if (merged.defaultJudge === null || merged.defaultJudge === undefined) {
+        delete merged.defaultJudge;
+      }
+      mergeConfigYaml(configDir, { evaluations: merged });
     },
   },
 

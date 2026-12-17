@@ -10,6 +10,7 @@ import {
   formatPercent,
 } from '@/components/evaluations/labels';
 import { RecommendationPill } from '@/components/evaluations/recommendation-pill';
+import { hasSampling, suggestionLink } from '@/pages/settings/model-settings-prefill';
 import { SetupDifferences } from '@/components/evaluations/setup-differences';
 import { TrialDots, type TrialDot } from '@/components/evaluations/trial-dots';
 import { VerdictPill } from '@/components/evaluations/verdict-pill';
@@ -207,6 +208,18 @@ export function EvaluationReportView({ setupKey }: { path?: string; setupKey?: s
                     <span class="text-xs text-amber-600 dark:text-amber-400">Partial report</span>
                   )}
                 </div>
+                {hasSampling(report.candidate) && (
+                  <a
+                    href={suggestionLink(
+                      report.candidate.provider,
+                      report.candidate.model,
+                      report.candidate,
+                    )}
+                    class="text-xs text-muted-foreground underline"
+                  >
+                    Use these settings in Providers
+                  </a>
+                )}
                 <p data-testid="headline" class="text-sm">
                   {d.headline}
                 </p>

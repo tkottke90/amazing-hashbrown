@@ -1,4 +1,5 @@
 import { request } from '@/utils/fetch.utils';
+import type { EvalCase } from './skills-manage-api';
 import type {
   BatchRequest,
   BatchSnapshot,
@@ -59,3 +60,20 @@ export const compareReports = (a: string, b: string): Promise<Comparison> =>
 
 export const runJudgeCheck = (judge: JudgeIdentity, force = false): Promise<StoredJudgeCheck> =>
   request('/api/v1/evaluation-judge-checks', json({ judge, force }));
+
+// A built-in skill's own cases are read-only; a user's Custom Evaluation lives here.
+// 409 not_builtin_skill means the skill keeps its cases in its own evals.json.
+export const listCustomCases = (skill: string): Promise<EvalCase[]> =>
+  request(`/api/v1/evaluation-custom-cases/${encodeURIComponent(skill)}`);
+
+export const saveCustomCase = (skill: string, evalCase: EvalCase): Promise<EvalCase> =>
+  request(`/api/v1/evaluation-custom-cases/${encodeURIComponent(skill)}`, {
+    ...json(evalCase),
+    method: 'PUT',
+  });
+
+export const deleteCustomCase = (skill: string, caseId: string): Promise<{ deleted: true }> =>
+  request(
+    `/api/v1/evaluation-custom-cases/${encodeURIComponent(skill)}/${encodeURIComponent(caseId)}`,
+    { method: 'DELETE' },
+  );

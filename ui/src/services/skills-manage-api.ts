@@ -66,12 +66,21 @@ export interface EditSkillInput {
   enabled?: boolean;
 }
 
+// Checks scored in code, no Judge needed (mirrors @tkottke90/skills-manager).
+export type EvalCheck =
+  | { kind: 'contains'; text: string }
+  | { kind: 'not_contains'; text: string }
+  | { kind: 'calls_tool'; tool: string }
+  | { kind: 'not_calls_tool'; tool: string }
+  | { kind: 'matches'; pattern: string };
+
 export interface EvalCase {
   id: number | string;
   prompt: string;
   expected_output: string;
   files?: string[];
   assertions?: string[];
+  checks?: EvalCheck[];
 }
 
 export interface EvalSuite {

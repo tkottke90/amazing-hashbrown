@@ -13,10 +13,11 @@ const NAV_LABELS = [
   'MCP Servers',
   'Skills',
   'Notifications',
+  'Evaluations',
 ];
 
 describe('SettingsNav', () => {
-  it('renders all 11 nav labels', () => {
+  it('renders all 12 nav labels', () => {
     const onNavigate = jest.fn();
     render(<SettingsNav activeSlug="general" onNavigate={onNavigate} />);
     for (const label of NAV_LABELS) {
@@ -57,7 +58,7 @@ describe('SettingsNav', () => {
   it('has data-slot="settings-nav-item" on every button', () => {
     render(<SettingsNav activeSlug="general" onNavigate={jest.fn()} />);
     const items = screen.getAllByRole('button');
-    expect(items.length).toBe(11);
+    expect(items.length).toBe(12);
     for (const item of items) {
       expect(item).toHaveAttribute('data-slot', 'settings-nav-item');
     }

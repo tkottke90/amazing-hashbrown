@@ -53,7 +53,7 @@ const suite: TestSuite = {
       tags: ['@user-workflow'],
       action: 'Add and remove an eval case, then save',
       expectedOutcome:
-        'PUT /:name/evals body reflects the edited case list, warning banner visible',
+        'PUT /:name/evals body reflects the edited case, with a Statement and no not-implemented warning',
       test: () => {},
     },
     {
@@ -406,21 +406,27 @@ test.describe('Settings skills panel', { annotation: suiteAnnotations(suite) }, 
     await deleteRequest;
   });
 
-  test('Adds and removes an eval case, saves, and shows the not-implemented warning @user-workflow', async ({
+  test('Adds an eval case with a Statement and saves it @user-workflow', async ({
     page,
   }, testInfo) => {
     await mockSkillsApi(page, SEED());
+    // A user skill keeps its cases in its own evals.json, so the Custom Evaluation route refuses it.
+    await page.route('**/api/v1/evaluation-custom-cases/**', (route) =>
+      route.fulfill({
+        status: 409,
+        json: { error: 'not a built-in skill', code: 'not_builtin_skill' },
+      }),
+    );
     await page.goto('/settings?section=skills');
     await pauseBeforeAction(page, testInfo);
 
     await skillRow(page, 'brainstorming').getByRole('button', { name: 'Edit' }).click();
     await page.getByRole('button', { name: 'Evals' }).click();
 
-    await expect(page.getByText(/implemented yet/i)).toBeVisible();
-
     await page.getByRole('button', { name: '+ Add case' }).click();
-    await page.getByLabel('Prompt').fill('Do the thing');
-    await page.getByLabel('Expected output').fill('The thing is done');
+    await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await page.getByLabel('What the user says').fill('Do the thing');
+    await page.getByLabel(/The response should/).fill('Says the thing is done');
 
     const putRequest = page.waitForRequest(
       (req) => req.url().includes('/api/v1/skills/brainstorming/evals') && req.method() === 'PUT',
@@ -430,6 +436,9 @@ test.describe('Settings skills panel', { annotation: suiteAnnotations(suite) }, 
     const body = request.postDataJSON() as { evals: { prompt: string }[] };
     expect(body.evals).toHaveLength(1);
     expect(body.evals[0]?.prompt).toBe('Do the thing');
+    expect((body.evals[0] as { assertions?: string[] }).assertions).toEqual([
+      'Says the thing is done',
+    ]);
   });
 
   test("Gated skill's Delete button is disabled with no dialog or network call @smoke", async ({

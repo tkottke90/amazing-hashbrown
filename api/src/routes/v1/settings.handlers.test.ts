@@ -650,6 +650,68 @@ describe('routes/v1/settings.handlers', () => {
       ]);
     });
 
+    it('returns the evaluations defaults with no default Judge as null [unit]', () => {
+      const result = getSettingsSectionHandler('evaluations', makeEnv(), makeConfig(tmpDir));
+      expect(result).to.deep.include({ ok: true });
+      expect((result as { data: unknown }).data).to.deep.equal({
+        confirmationThresholdUsd: 1,
+        defaultTrials: 3,
+        hostedTimeoutMs: 120_000,
+        localTimeoutMs: 300_000,
+        defaultJudge: null,
+      });
+    });
+
+    it('PATCH evaluations persists the form and drops the key when the default Judge is cleared [unit]', async () => {
+      const fx = makeSideEffects();
+      const patch = (body: unknown) =>
+        patchSettingsSectionHandler(
+          'evaluations',
+          body,
+          makeConfig(tmpDir),
+          makeEnv(),
+          fx.loadAgentInstructions,
+          fx.invalidateChatAgent,
+          fx.seedProviderCosts,
+          fx.reloadTrackerRegistry,
+          fx.refreshProviderQueueLimits,
+        );
+      const base = {
+        confirmationThresholdUsd: 2.5,
+        defaultTrials: 5,
+        hostedTimeoutMs: 90_000,
+        localTimeoutMs: 400_000,
+      };
+
+      expect((await patch({ ...base, defaultJudge: { provider: 'p', model: 'm' } })).ok).to.equal(
+        true,
+      );
+      expect(readYaml(tmpDir).evaluations).to.deep.equal({
+        ...base,
+        defaultJudge: { provider: 'p', model: 'm' },
+      });
+
+      expect((await patch({ ...base, defaultJudge: null })).ok).to.equal(true);
+      expect(readYaml(tmpDir).evaluations).to.deep.equal(base);
+    });
+
+    it('PATCH evaluations rejects a non-positive trial count without writing [unit]', async () => {
+      const fx = makeSideEffects();
+      const result = await patchSettingsSectionHandler(
+        'evaluations',
+        { confirmationThresholdUsd: 1, defaultTrials: 0, hostedTimeoutMs: 1, localTimeoutMs: 1 },
+        makeConfig(tmpDir),
+        makeEnv(),
+        fx.loadAgentInstructions,
+        fx.invalidateChatAgent,
+        fx.seedProviderCosts,
+        fx.reloadTrackerRegistry,
+        fx.refreshProviderQueueLimits,
+      );
+      expect(result.ok).to.equal(false);
+      expect(readYaml(tmpDir).evaluations).to.equal(undefined);
+    });
+
     it('PATCH agent-behavior writes chat.codeBlockWrap while preserving showErrorMessages [unit]', async () => {
       const config = makeConfig(tmpDir);
       const {

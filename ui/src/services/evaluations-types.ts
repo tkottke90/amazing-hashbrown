@@ -254,8 +254,13 @@ export interface ModelSampling {
   numCtx: number | null;
 }
 
+/** What a Batch runs: every Built-In Evaluation, or one skill's cases. */
+export type BatchScope =
+  | { kind: 'builtin' }
+  | { kind: 'skill'; skill: string; /** a built-in skill's Custom Evaluation */ custom?: boolean };
+
 export interface BatchRequest {
-  scope: { kind: 'builtin' };
+  scope: BatchScope;
   candidate: { provider: string; model: string } & Partial<ModelSampling>;
   /** Omitted: the server's default Judge. null: no Judge. */
   judge?: JudgeIdentity | null;

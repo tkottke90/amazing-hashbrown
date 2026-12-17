@@ -11,7 +11,8 @@ export type SettingsSlug =
   | 'model-settings'
   | 'mcp-servers'
   | 'skills'
-  | 'notifications';
+  | 'notifications'
+  | 'evaluations';
 
 const NAV_ITEMS: { label: string; slug: SettingsSlug }[] = [
   { label: 'General', slug: 'general' },
@@ -25,6 +26,7 @@ const NAV_ITEMS: { label: string; slug: SettingsSlug }[] = [
   { label: 'MCP Servers', slug: 'mcp-servers' },
   { label: 'Skills', slug: 'skills' },
   { label: 'Notifications', slug: 'notifications' },
+  { label: 'Evaluations', slug: 'evaluations' },
 ];
 
 interface SettingsNavProps {

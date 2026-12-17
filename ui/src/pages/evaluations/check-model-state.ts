@@ -1,4 +1,9 @@
-import type { BatchRequest, JudgeIdentity, ModelSampling } from '@/services/evaluations-types';
+import type {
+  BatchRequest,
+  BatchScope,
+  JudgeIdentity,
+  ModelSampling,
+} from '@/services/evaluations-types';
 
 // Spec 5: the Candidate sends exactly the sampling chosen here. "Own" is what the
 // model runs with in chat, "Reproducible" is temperature 0 with the rest unset.
@@ -22,6 +27,8 @@ export interface CheckInput {
   /** The model's own settings from Providers. */
   ownSampling: ModelSampling | undefined;
   custom: Partial<ModelSampling>;
+  /** Defaults to every Built-In Evaluation. */
+  scope?: BatchScope;
 }
 
 export const DEFAULT_TRIALS = 3;
@@ -46,7 +53,7 @@ export function samplingFor(input: CheckInput): ModelSampling {
 
 export function buildBatchRequest(input: CheckInput, confirmed = false): BatchRequest {
   return {
-    scope: { kind: 'builtin' },
+    scope: input.scope ?? { kind: 'builtin' },
     candidate: { provider: input.provider, model: input.model, ...samplingFor(input) },
     ...(input.judge === 'default' ? {} : { judge: input.judge }),
     trials: clampTrials(input.trials),
