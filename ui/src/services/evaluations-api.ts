@@ -1,0 +1,61 @@
+import { request } from '@/utils/fetch.utils';
+import type {
+  BatchRequest,
+  BatchSnapshot,
+  Comparison,
+  EstimateResponse,
+  JudgeIdentity,
+  LeaderboardRow,
+  Report,
+  ReportDetail,
+  StoredJudgeCheck,
+  TrialDetailRow,
+} from './evaluations-types';
+
+const json = (body: unknown): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+export const estimateBatch = (req: BatchRequest): Promise<EstimateResponse> =>
+  request('/api/v1/evaluation-estimates', json(req));
+
+export const startBatch = (req: BatchRequest): Promise<{ batchId: string; runIds: string[] }> =>
+  request('/api/v1/evaluation-batches', json(req));
+
+export const getBatch = (id: string): Promise<BatchSnapshot> =>
+  request(`/api/v1/evaluation-batches/${encodeURIComponent(id)}`);
+
+export const stopBatch = (id: string): Promise<{ stopped: true }> =>
+  request(`/api/v1/evaluation-batches/${encodeURIComponent(id)}/stop`, { method: 'POST' });
+
+export const batchEventsUrl = (id: string): string =>
+  `/api/v1/evaluation-batches/${encodeURIComponent(id)}/events`;
+
+export const getLeaderboard = (): Promise<LeaderboardRow[]> =>
+  request('/api/v1/evaluation-leaderboard');
+
+export const listReports = (): Promise<Report[]> => request('/api/v1/evaluation-reports');
+
+export const getReport = (setupKey: string): Promise<ReportDetail> =>
+  request(`/api/v1/evaluation-reports/${encodeURIComponent(setupKey)}`);
+
+export const getTrialDetails = (setupKey: string, scenario: string): Promise<TrialDetailRow[]> =>
+  request(
+    `/api/v1/evaluation-reports/${encodeURIComponent(setupKey)}/trials?scenario=${encodeURIComponent(scenario)}`,
+  );
+
+export const deleteReport = (setupKey: string): Promise<{ deleted: number }> =>
+  request(`/api/v1/evaluation-reports/${encodeURIComponent(setupKey)}`, { method: 'DELETE' });
+
+export const deleteCandidate = (candidateKey: string): Promise<{ deleted: number }> =>
+  request(`/api/v1/evaluation-candidates/${encodeURIComponent(candidateKey)}`, {
+    method: 'DELETE',
+  });
+
+export const compareReports = (a: string, b: string): Promise<Comparison> =>
+  request(`/api/v1/evaluation-compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
+
+export const runJudgeCheck = (judge: JudgeIdentity, force = false): Promise<StoredJudgeCheck> =>
+  request('/api/v1/evaluation-judge-checks', json({ judge, force }));

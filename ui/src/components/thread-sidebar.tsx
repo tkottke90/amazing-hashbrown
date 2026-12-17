@@ -17,6 +17,7 @@ import {
   MessagesSquare,
   LayoutDashboard,
   Activity,
+  FlaskConical,
 } from 'lucide-preact';
 import { useLocation } from 'preact-iso';
 
@@ -395,6 +396,20 @@ export function ThreadSidebar() {
       >
         <Activity className="size-4 shrink-0" />
         Monitoring
+      </a>
+      <a
+        href="/evaluations"
+        aria-label="Evaluations"
+        onClick={guardAnchorClick}
+        className={cn(
+          'flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors',
+          url.startsWith('/evaluations')
+            ? 'bg-sidebar-accent font-medium text-foreground'
+            : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
+        )}
+      >
+        <FlaskConical className="size-4 shrink-0" />
+        Evaluations
       </a>
       <a
         href="/threads"

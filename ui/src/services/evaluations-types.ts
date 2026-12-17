@@ -1,0 +1,264 @@
+// Response shapes of the Evaluations API (docs/App-Docs/Evaluations-API.md).
+// Mirrored by hand from lib/evaluations because the UI does not depend on that
+// package; test/fixtures/evaluations.ts holds API-shaped samples that keep the
+// two honest.
+
+export type CapabilityId = 'calls_tools' | 'chains_tools' | 'follows_instructions' | 'writes_well';
+export type Verdict = 'works_well' | 'unreliable' | 'doesnt_work';
+export type CapabilityVerdict = Verdict | 'not_assessed';
+export type Recommendation = 'full_agent' | 'sub_agent' | 'not_recommended';
+export type TrialResult = 'passed' | 'failed' | 'errored' | 'unscored';
+export type TrialErrorKind = 'timed_out' | 'provider_error' | 'other';
+export type RunStatus = 'queued' | 'running' | 'complete' | 'stopped' | 'interrupted';
+export type NotAssessedReason =
+  'missing_run' | 'unscored' | 'no_scored_trials' | 'too_many_errored';
+
+export interface CandidateIdentity {
+  provider: string;
+  model: string;
+  temperature: number | null;
+  topP: number | null;
+  topK: number | null;
+  repeatPenalty: number | null;
+  numCtx: number | null;
+}
+
+export interface JudgeIdentity {
+  provider: string;
+  model: string;
+}
+
+export interface CapabilityAssessment {
+  verdict: CapabilityVerdict;
+  /** 0 to 1, or null with no scored Trials. */
+  passRate: number | null;
+  errored: number;
+  trials: number;
+  notAssessedReason?: NotAssessedReason;
+}
+
+export type CapabilityAssessments = Record<CapabilityId, CapabilityAssessment>;
+
+export interface EvaluationSummary {
+  evaluationId: string;
+  capability: CapabilityId | null;
+  passRate: number | null;
+  passed: number;
+  failed: number;
+  errored: number;
+  unscored: number;
+  complete: boolean;
+}
+
+export type PartialReason = 'stopped' | 'interrupted' | 'running' | 'no_judge';
+
+export interface Report {
+  setupKey: string;
+  candidateKey: string;
+  candidate: CandidateIdentity;
+  judge: JudgeIdentity | null;
+  skillContentHash: string | null;
+  catalogVersion: string;
+  trialsPerScenario: number;
+  startedAt: string;
+  endedAt: string | null;
+  evaluations: EvaluationSummary[];
+  capabilities: CapabilityAssessments | null;
+  fitScore: number | null;
+  recommendation: Recommendation | null;
+  complete: boolean;
+  partialReasons: PartialReason[];
+  totalCostUsd: number | null;
+  costIncomplete: boolean;
+}
+
+export interface LeaderboardRow {
+  candidateKey: string;
+  candidate: CandidateIdentity;
+  state: 'complete' | 'incomplete';
+  report: Report;
+  olderCatalog: boolean;
+}
+
+export type SetupField =
+  | 'provider'
+  | 'model'
+  | 'temperature'
+  | 'topP'
+  | 'topK'
+  | 'repeatPenalty'
+  | 'numCtx'
+  | 'judge'
+  | 'catalogVersion'
+  | 'skillContentHash'
+  | 'trialsPerScenario';
+
+export interface SetupDifference {
+  field: SetupField;
+  a: string | number | null;
+  b: string | number | null;
+}
+
+export interface CapabilityComparison {
+  capability: CapabilityId;
+  a: CapabilityAssessment;
+  b: CapabilityAssessment;
+  passRateDeltaPoints: number | null;
+  verdictChanged: boolean;
+}
+
+export interface Comparison {
+  recommendation: { a: Recommendation | null; b: Recommendation | null };
+  fitScore: { a: number | null; b: number | null; delta: number | null };
+  capabilities: CapabilityComparison[];
+  setupDifferences: SetupDifference[];
+  directlyComparable: boolean;
+}
+
+export type FailureMode = 'no_tool_call' | 'wrong_tool_or_args' | 'prose_question' | 'other';
+
+export interface ScenarioRow {
+  evaluationId: string;
+  scenarioId: string;
+  trials: Array<{
+    trialNumber: number;
+    result: TrialResult;
+    errorKind?: TrialErrorKind;
+    latencyMs?: number;
+  }>;
+}
+
+export interface StoredJudgeCheck {
+  provider: string;
+  model: string;
+  agreed: number;
+  total: number;
+  warn: boolean;
+  disagreed: string[];
+  checkedAt: string;
+}
+
+export interface RegressionCallout {
+  previous: Report;
+  findings: Array<{
+    capability: CapabilityId;
+    from: CapabilityAssessment;
+    to: CapabilityAssessment;
+    reasons: Array<'verdict_dropped' | 'pass_rate_fell'>;
+  }>;
+  setupChanges: SetupDifference[];
+}
+
+export interface ReportDetail {
+  report: Report;
+  headline: string;
+  levers: Array<{ capability: CapabilityId; failure: FailureMode | null; sentence: string }>;
+  scenarios: ScenarioRow[];
+  regression: RegressionCallout | null;
+  judgeCheck: StoredJudgeCheck | null;
+  skillChanged: boolean | null;
+}
+
+export interface TrialDetailRow {
+  evaluationId: string;
+  scenarioId: string;
+  trialNumber: number;
+  result: TrialResult;
+  errorKind?: TrialErrorKind;
+  details?: unknown;
+}
+
+export type RoleCost =
+  | { kind: 'free' }
+  | { kind: 'unknown' }
+  | { kind: 'priced'; lowUsd: number; highUsd: number; partialPricing: boolean };
+
+export type TotalCost =
+  { kind: 'free' } | { kind: 'unknown' } | { kind: 'priced'; lowUsd: number; highUsd: number };
+
+export interface Estimate {
+  candidate: { calls: number; cost: RoleCost };
+  judge: { calls: number; cost: RoleCost } | null;
+  total: TotalCost;
+  totalCalls: number;
+  duration: { lowMs: number; highMs: number } | null;
+  needsConfirmation: boolean;
+}
+
+export interface EstimateResponse {
+  estimate: Estimate;
+  scenarioCount: number;
+  judgeScoredCount: number;
+  evaluations: Array<{
+    evaluationId: string;
+    name: string;
+    capability: string | null;
+    scenarios: number;
+  }>;
+  selfJudging: boolean;
+  judge: JudgeIdentity | null;
+  judgeCheck: StoredJudgeCheck | null;
+  judgeCheckWarning: boolean;
+}
+
+export interface RunProgress {
+  runId: string;
+  evaluationId: string;
+  capability: CapabilityId | null;
+  setupKey: string;
+  status: RunStatus;
+  trials: { passed: number; failed: number; errored: number; unscored: number };
+}
+
+export type BatchStopReason = 'user' | 'provider_failures' | 'spend_guard' | 'interrupted';
+
+export interface BatchSnapshot {
+  batchId: string;
+  createdAt: string;
+  endedAt: string | null;
+  stopReason: BatchStopReason | null;
+  finished: boolean;
+  runs: RunProgress[];
+}
+
+export type BatchEvent =
+  | {
+      type: 'run_started';
+      batchId: string;
+      runId: string;
+      evaluationId: string;
+      position: number;
+      total: number;
+    }
+  | {
+      type: 'trial_finished';
+      batchId: string;
+      runId: string;
+      scenarioId: string;
+      trialNumber: number;
+      result: TrialResult;
+      errorKind?: TrialErrorKind;
+    }
+  | { type: 'waiting'; batchId: string; runId: string; waiting: boolean }
+  | { type: 'run_finished'; batchId: string; runId: string; status: RunStatus }
+  | { type: 'batch_finished'; batchId: string; stopReason: BatchStopReason | null };
+
+/** One message on the progress stream: the opening snapshot, then events. */
+export type BatchStreamMessage = ({ type: 'snapshot' } & BatchSnapshot) | BatchEvent;
+
+export interface ModelSampling {
+  temperature: number | null;
+  topP: number | null;
+  topK: number | null;
+  repeatPenalty: number | null;
+  numCtx: number | null;
+}
+
+export interface BatchRequest {
+  scope: { kind: 'builtin' };
+  candidate: { provider: string; model: string } & Partial<ModelSampling>;
+  /** Omitted: the server's default Judge. null: no Judge. */
+  judge?: JudgeIdentity | null;
+  trials?: number;
+  confirmed?: boolean;
+}

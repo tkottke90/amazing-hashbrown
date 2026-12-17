@@ -18,6 +18,10 @@ import { WorkspaceDetailView } from '@/pages/workspaces/[id]';
 import { CloseProjectView } from '@/pages/workspaces/close/[id]';
 import { InboxView } from '@/pages/inbox';
 import { MonitoringView } from '@/pages/monitoring';
+import { EvaluationsView } from '@/pages/evaluations';
+import { EvaluationBatchView } from '@/pages/evaluations/batch';
+import { EvaluationReportView } from '@/pages/evaluations/report';
+import { EvaluationCompareView } from '@/pages/evaluations/compare';
 
 export function App() {
   useEffect(() => {
@@ -63,6 +67,10 @@ export function App() {
           <CloseProjectView path="/workspaces/:id/close" />
           <InboxView path="/inbox" />
           <MonitoringView path="/monitoring" />
+          <EvaluationsView path="/evaluations" />
+          <EvaluationBatchView path="/evaluations/batches/:id" />
+          <EvaluationReportView path="/evaluations/reports/:setupKey" />
+          <EvaluationCompareView path="/evaluations/compare" />
         </Router>
       </TooltipProvider>
     </LocationProvider>

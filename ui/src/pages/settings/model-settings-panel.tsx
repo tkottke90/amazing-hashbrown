@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { fetchProviders, providers } from '@/hooks/use-providers';
 import { useTitle } from '@/hooks/use-title';
+import { confirmNavigateAway } from '@/hooks/use-settings-guard';
 import { useSettingsSection } from './use-settings-section';
 import { SaveDiscardBar } from './save-discard-bar';
 import { FieldError } from './field-error';
@@ -107,6 +108,15 @@ export function ModelSettingsPanel() {
                       </p>
                     </div>
                     <div class="flex items-center gap-1.5">
+                      <a
+                        href={`/evaluations?provider=${encodeURIComponent(row.provider)}&model=${encodeURIComponent(row.modelId)}`}
+                        onClick={(e) => {
+                          if (!confirmNavigateAway()) e.preventDefault();
+                        }}
+                        class="inline-flex h-8 items-center rounded-md px-3 text-sm hover:bg-accent"
+                      >
+                        Check this model
+                      </a>
                       <ModelEntryModal
                         mode="edit"
                         initial={row}

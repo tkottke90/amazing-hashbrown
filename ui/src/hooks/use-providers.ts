@@ -9,6 +9,15 @@ export interface ModelInfo {
   imageInput?: boolean;
   inputPricePerM?: number;
   outputPricePerM?: number;
+  // What the model runs with in chat (temperature, topP, topK, repeatPenalty,
+  // numCtx; null = unset). The Evaluations flow sends exactly these.
+  sampling?: {
+    temperature: number | null;
+    topP: number | null;
+    topK: number | null;
+    repeatPenalty: number | null;
+    numCtx: number | null;
+  };
 }
 
 export interface ProviderInfo {
