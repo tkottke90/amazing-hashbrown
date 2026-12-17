@@ -9,7 +9,7 @@ The app keeps a record of what it does: every conversation, every task and every
 ## What is in this area
 
 - [Threads](/docs/activity-and-reports/threads/): every stored conversation, with filters, archive and reports.
-- [Inbox](/docs/activity-and-reports/inbox/): tasks that do not belong to a workspace.
+- [Inbox](/docs/activity-and-reports/inbox/): everything waiting on you across all workspaces, plus tasks outside a workspace.
 - [Monitoring](/docs/activity-and-reports/monitoring/): the task queue and provider activity, right now.
 - [Thread reports](/docs/activity-and-reports/thread-reports/): what happened in one conversation.
 - [Task reports](/docs/activity-and-reports/task-reports/): what happened across one task's runs.

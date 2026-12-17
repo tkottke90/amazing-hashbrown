@@ -338,6 +338,20 @@ _Avoid_: Close/Reopen, Lock/Unlock, Hide/Show (see Sidebar Retention Window)
 The `chat.sidebarRetentionDays` config value: how many days since a chat thread's `updatedAt` before it's excluded from the sidebar's own thread list (see ADR-0027, ADR-0030). This is a live computation against `updatedAt`, not a persisted flag on the thread — unlike an Archived Thread, a thread this excludes carries no state of its own, stays fully usable, and reappears in the sidebar the moment it's continued and `updatedAt` moves forward again.
 _Avoid_: Stale thread, hidden thread, archived (not to be confused with Archived Thread, a real persisted state this one deliberately isn't)
 
+# Inbox
+
+The one place a user goes to see everything that is waiting on them, across every Workspace, alongside the agent-aware to-do list of tasks that belong to no Workspace.
+
+## Language
+
+**Inbox**:
+A derived, cross-workspace view of tasks — never a stored collection a task is "put into". A task is in the Inbox exactly while it matches one of two rules: it belongs to no Workspace (any status, as before), or it belongs to a Workspace and is either assigned to the user or in the board's Attention lane. It leaves the moment the rule stops matching, with no dismiss or snooze.
+_Avoid_: Queue (see Task Queue Monitor), notifications, to-do list
+
+**Needs-You Item**:
+A task that is assigned to the user or sits in the board's Attention lane and is not Done, wherever it lives — in a Workspace or in none. The Inbox's urgency signal: its sidebar count is the number of Needs-You Items, not the number of rows listed. A workspaceless task that matches is both a Needs-You Item and a row the Inbox would list anyway; it is counted once.
+_Avoid_: Inbox item (every listed row is one), notification, alert
+
 # Task Archiving & Done Lane Retention
 
 How a Done or Cancelled task leaves the Workspace board's Done lane and the Inbox's default view — permanently via Archiving, or temporarily via inactivity — without the task or its history ever being deleted. The same split this app already uses for Thread Archiving & Sidebar Visibility, applied to tasks instead of chat threads.
