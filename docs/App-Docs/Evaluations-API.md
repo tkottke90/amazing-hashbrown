@@ -34,25 +34,26 @@ A request names a **scope**, a **Candidate** and, optionally, a **Judge**:
 
 ## Routes
 
-| Method and path                                  | Purpose                                                                 | Success |
-| ------------------------------------------------ | ----------------------------------------------------------------------- | ------- |
-| `GET /evaluations`                               | Built-In Evaluations: Capability, Scenario count, how many need a Judge | 200     |
-| `POST /evaluation-estimates`                     | Cost Estimate for a request. No side effects                            | 200     |
-| `POST /evaluation-batches`                       | Start a Batch                                                           | 202     |
-| `GET /evaluation-batches/:id`                    | Batch state: each Run with its Trial tallies                            | 200     |
-| `GET /evaluation-batches/:id/events`             | SSE progress stream                                                     | 200     |
-| `POST /evaluation-batches/:id/stop`              | Stop now, keeping finished Trials                                       | 200     |
-| `GET /evaluation-leaderboard`                    | One row per Candidate                                                   | 200     |
-| `GET /evaluation-reports`                        | Every Report, newest first                                              | 200     |
-| `GET /evaluation-reports/:setupKey`              | One Report with headline, levers, Trial matrix, regression, Judge Check | 200     |
-| `DELETE /evaluation-reports/:setupKey`           | Delete a Report (all its Runs and Trials)                               | 200     |
-| `GET /evaluation-compare?a=&b=`                  | Compare two Reports by Setup Key                                        | 200     |
-| `DELETE /evaluation-candidates/:key`             | Delete every Report of a Candidate                                      | 200     |
-| `POST /evaluation-judge-checks`                  | Run (or return the cached) Judge Check. Body `{ judge, force? }`        | 200     |
-| `GET /evaluation-judge-checks?provider=&model=`  | What is already known about a Judge. `{ check: null }` if never run     | 200     |
-| `GET /evaluation-custom-cases/:skill`            | Custom cases of a built-in skill                                        | 200     |
-| `PUT /evaluation-custom-cases/:skill`            | Add or replace one case (same shape as an `evals.json` case)            | 200     |
-| `DELETE /evaluation-custom-cases/:skill/:caseId` | Delete one case                                                         | 200     |
+| Method and path                                      | Purpose                                                                 | Success |
+| ---------------------------------------------------- | ----------------------------------------------------------------------- | ------- |
+| `GET /evaluations`                                   | Built-In Evaluations: Capability, Scenario count, how many need a Judge | 200     |
+| `POST /evaluation-estimates`                         | Cost Estimate for a request. No side effects                            | 200     |
+| `POST /evaluation-batches`                           | Start a Batch                                                           | 202     |
+| `GET /evaluation-batches/:id`                        | Batch state: each Run with its Trial tallies                            | 200     |
+| `GET /evaluation-batches/:id/events`                 | SSE progress stream                                                     | 200     |
+| `POST /evaluation-batches/:id/stop`                  | Stop now, keeping finished Trials                                       | 200     |
+| `GET /evaluation-leaderboard`                        | One row per Candidate                                                   | 200     |
+| `GET /evaluation-reports`                            | Every Report, newest first                                              | 200     |
+| `GET /evaluation-reports/:setupKey`                  | One Report with headline, levers, Trial matrix, regression, Judge Check | 200     |
+| `GET /evaluation-reports/:setupKey/trials?scenario=` | Each Trial of one Scenario with its stored response and Judge reasons   | 200     |
+| `DELETE /evaluation-reports/:setupKey`               | Delete a Report (all its Runs and Trials)                               | 200     |
+| `GET /evaluation-compare?a=&b=`                      | Compare two Reports by Setup Key                                        | 200     |
+| `DELETE /evaluation-candidates/:key`                 | Delete every Report of a Candidate                                      | 200     |
+| `POST /evaluation-judge-checks`                      | Run (or return the cached) Judge Check. Body `{ judge, force? }`        | 200     |
+| `GET /evaluation-judge-checks?provider=&model=`      | What is already known about a Judge. `{ check: null }` if never run     | 200     |
+| `GET /evaluation-custom-cases/:skill`                | Custom cases of a built-in skill                                        | 200     |
+| `PUT /evaluation-custom-cases/:skill`                | Add or replace one case (same shape as an `evals.json` case)            | 200     |
+| `DELETE /evaluation-custom-cases/:skill/:caseId`     | Delete one case                                                         | 200     |
 
 A user skill's own cases are edited with the existing `GET/PUT /skills/:name/evals`, which also accepts the
 typed `checks` (`contains`, `not_contains`, `calls_tool`, `not_calls_tool`, `matches`) beside `assertions`.
@@ -92,3 +93,5 @@ lags behind what was streamed.
   Trial with the reason, not dropped and not counted against the provider.
 - **Nothing here has been run against a real provider by the author.** The estimate constants, Verdict bands
   and Judge Check threshold are placeholders until calibrated (spec §13).
+
+Each model in `GET /providers` also carries `sampling` (temperature, topP, topK, repeatPenalty, numCtx): what it runs with in chat, which a Candidate sends when using "this model's own settings".

@@ -4,6 +4,7 @@ import type { AnyProviderConfig } from '../../config/env.js';
 import {
   buildCandidateModel,
   buildJudgeModel,
+  ownSamplingFor,
   samplingOverride,
   type ModelFactory,
 } from './candidate-models.js';
@@ -98,5 +99,33 @@ describe('model builders', () => {
     buildJudgeModel({ provider: 'local', model: 'j' }, factory);
     expect(calls[0]?.config).to.include({ temperature: 0, seed: 42 });
     expect(calls[0]?.config).to.not.have.any.keys('topP', 'numCtx', 'topK');
+  });
+});
+
+describe('ownSamplingFor', () => {
+  it('lets the model entry override the provider default and nulls what is unset [unit]', () => {
+    expect(ownSamplingFor(ollama, 'm')).to.deep.equal({
+      temperature: 0.2,
+      topP: 0.9,
+      topK: 40,
+      repeatPenalty: null,
+      numCtx: 8192,
+    });
+  });
+
+  it('falls back to the provider default for a model with no entry [unit]', () => {
+    expect(ownSamplingFor(ollama, 'other').temperature).to.equal(0.7);
+  });
+
+  it('is all null when nothing is configured [unit]', () => {
+    expect(
+      ownSamplingFor({ name: 'x', type: 'anthropic' } as AnyProviderConfig, 'm'),
+    ).to.deep.equal({
+      temperature: null,
+      topP: null,
+      topK: null,
+      repeatPenalty: null,
+      numCtx: null,
+    });
   });
 });

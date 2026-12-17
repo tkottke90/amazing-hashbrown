@@ -1,3 +1,4 @@
+import { ownSamplingFor } from '../../services/evaluations/candidate-models.js';
 import { Router } from 'express';
 import { env, type AnyProviderConfig } from '../../config/env.js';
 import {
@@ -44,6 +45,9 @@ providersRouter.get('/', async (_req, res) => {
           return {
             id,
             imageInput,
+            // What this model runs with in chat; the Evaluations "check this
+            // model" flow sends exactly these (spec 5).
+            sampling: ownSamplingFor(p, id),
             ...(pricing
               ? { inputPricePerM: pricing.inputPricePerM, outputPricePerM: pricing.outputPricePerM }
               : {}),

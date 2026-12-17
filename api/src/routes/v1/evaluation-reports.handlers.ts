@@ -28,7 +28,7 @@ import {
   type UserEvaluationsStore,
 } from '@tkottke90/evaluations';
 import { failureEvidenceFrom } from '../../services/evaluations/failure-evidence.js';
-import { conflict, notFound, ok, type EvaluationResult } from './evaluations.handlers.js';
+import { conflict, invalid, notFound, ok, type EvaluationResult } from './evaluations.handlers.js';
 
 export interface ReportHandlerDeps {
   store: Pick<
@@ -181,6 +181,43 @@ export async function getReportHandler(
       : null,
     skillChanged: skill && current ? current !== report.skillContentHash : null,
   });
+}
+
+export interface TrialDetailRow {
+  evaluationId: string;
+  scenarioId: string;
+  trialNumber: number;
+  result: TrialRecord['result'];
+  errorKind?: TrialRecord['errorKind'];
+  /** What the Trial stored: the response, tool calls, Judge reasons. Shape varies by Scenario. */
+  details?: unknown;
+}
+
+// The drill-down below a Scenario: what each Trial actually said and how it was
+// judged. Kept apart from the Report so opening a Report stays light.
+export function getTrialDetailsHandler(
+  deps: Pick<ReportHandlerDeps, 'store'>,
+  setupKey: string,
+  scenarioId: string | undefined,
+): EvaluationResult<TrialDetailRow[]> {
+  if (!scenarioId) return invalid('scenario is required');
+  const runs = deps.store.findRuns({ setupKey });
+  if (runs.length === 0) return notFound(`Report "${setupKey}" was not found`);
+  const rows: TrialDetailRow[] = [];
+  for (const run of runs) {
+    for (const trial of deps.store.findTrialDetails(run.runId)) {
+      if (trial.scenarioId !== scenarioId) continue;
+      rows.push({
+        evaluationId: run.evaluationId,
+        scenarioId: trial.scenarioId,
+        trialNumber: trial.trialNumber,
+        result: trial.result,
+        ...(trial.errorKind ? { errorKind: trial.errorKind } : {}),
+        ...(trial.details !== undefined ? { details: trial.details } : {}),
+      });
+    }
+  }
+  return ok(rows);
 }
 
 export function compareHandler(

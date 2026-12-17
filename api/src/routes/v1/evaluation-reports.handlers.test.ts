@@ -17,6 +17,7 @@ import {
   deleteCandidateHandler,
   deleteReportHandler,
   getReportHandler,
+  getTrialDetailsHandler,
   leaderboardHandler,
   listReportsHandler,
   type ReportHandlerDeps,
@@ -278,5 +279,27 @@ describe('deleting Reports and Candidates', () => {
     const out = deleteCandidateHandler({ store }, candidateKey(candidate()));
     expect(out.ok && out.data.deleted).to.equal(CAPABILITY_IDS.length);
     expect(store.findRuns().every((r) => r.candidate.model === 'other')).to.equal(true);
+  });
+});
+
+describe('getTrialDetailsHandler', () => {
+  it('returns each Trial of a Scenario with what it stored [unit]', () => {
+    seedReport('a', ['failed', 'passed'], { details: { response: 'I will look' } });
+    const out = getTrialDetailsHandler({ store }, 'a', 's1');
+    expect(out.ok && out.data).to.have.length(CAPABILITY_IDS.length * 2);
+    const failed = out.ok ? out.data.find((t) => t.result === 'failed') : undefined;
+    expect(failed?.details).to.deep.equal({ response: 'I will look' });
+    const passed = out.ok ? out.data.find((t) => t.result === 'passed') : undefined;
+    expect(passed).to.not.have.property('details');
+  });
+
+  it('returns nothing for a Scenario that does not exist, and requires a Scenario id [unit]', () => {
+    seedReport('a', ['passed']);
+    expect(getTrialDetailsHandler({ store }, 'a', 'nope')).to.deep.equal({ ok: true, data: [] });
+    expect(getTrialDetailsHandler({ store }, 'a', undefined)).to.deep.include({ status: 400 });
+  });
+
+  it('answers 404 for an unknown Report [unit]', () => {
+    expect(getTrialDetailsHandler({ store }, 'nope', 's1')).to.deep.include({ status: 404 });
   });
 });

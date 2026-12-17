@@ -12,6 +12,7 @@ import {
   deleteCandidateHandler,
   deleteReportHandler,
   getReportHandler,
+  getTrialDetailsHandler,
   leaderboardHandler,
   listReportsHandler,
 } from './evaluation-reports.handlers.js';
@@ -127,6 +128,9 @@ export const evaluationReportsRouter = Router();
 evaluationReportsRouter.get('/', (_req, res) => reply(res, listReportsHandler(reportDeps())));
 evaluationReportsRouter.get('/:setupKey', async (req, res) =>
   reply(res, await getReportHandler(reportDeps(), param(req, 'setupKey'))),
+);
+evaluationReportsRouter.get('/:setupKey/trials', (req, res) =>
+  reply(res, getTrialDetailsHandler(reportDeps(), param(req, 'setupKey'), query(req, 'scenario'))),
 );
 evaluationReportsRouter.delete('/:setupKey', (req, res) =>
   reply(res, deleteReportHandler(reportDeps(), param(req, 'setupKey'))),

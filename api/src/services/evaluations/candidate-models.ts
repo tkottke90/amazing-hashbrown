@@ -1,7 +1,11 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { CandidateIdentity, JudgeIdentity } from '@tkottke90/evaluations';
 import type { AnyProviderConfig } from '../../config/env.js';
-import { createProviderFromConfig, resolveProviderConfig } from '../provider-factory.js';
+import {
+  createProviderFromConfig,
+  resolveEffectiveSampling,
+  resolveProviderConfig,
+} from '../provider-factory.js';
 
 // The five sampling values a Candidate identity carries. null means "send
 // nothing, let the server decide" (spec 5), so every default the provider or
@@ -37,6 +41,20 @@ export function samplingOverride(
   // Anthropic's API has no seed parameter.
   if (seed !== undefined && base.type !== 'anthropic') chosen.seed = seed;
   return { ...cleaned, ...(models ? { models } : {}), ...chosen } as AnyProviderConfig;
+}
+
+// The sampling a model uses in normal chat: what the Evaluations UI fills in for
+// "use this model's own settings" (spec 5). A Candidate sends exactly these, so
+// the Run measures the model as the user actually runs it.
+export function ownSamplingFor(config: AnyProviderConfig, modelId: string): Sampling {
+  const s = resolveEffectiveSampling(config, modelId);
+  return {
+    temperature: s.temperature ?? null,
+    topP: s.topP ?? null,
+    topK: s.topK ?? null,
+    repeatPenalty: s.repeatPenalty ?? null,
+    numCtx: s.numCtx ?? null,
+  };
 }
 
 export interface ModelFactory {
