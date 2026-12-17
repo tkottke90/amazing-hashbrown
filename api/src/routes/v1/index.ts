@@ -24,6 +24,17 @@ import { webhooksRouter } from './webhooks.route.js';
 import { apiKeysRouter } from './api-keys.route.js';
 import { rolesRouter } from './roles.route.js';
 import { providerActivityRouter } from './provider-activity.route.js';
+import {
+  evaluationBatchesRouter,
+  evaluationCandidatesRouter,
+  evaluationCompareRouter,
+  evaluationCustomCasesRouter,
+  evaluationEstimatesRouter,
+  evaluationJudgeChecksRouter,
+  evaluationLeaderboardRouter,
+  evaluationReportsRouter,
+  evaluationsRouter,
+} from './evaluations.route.js';
 
 export const v1Router = Router();
 
@@ -52,6 +63,15 @@ v1Router.use('/webhooks', webhooksRouter);
 v1Router.use('/api-keys', apiKeysRouter);
 v1Router.use('/roles', rolesRouter);
 v1Router.use('/provider-activity', providerActivityRouter);
+v1Router.use('/evaluations', evaluationsRouter);
+v1Router.use('/evaluation-estimates', evaluationEstimatesRouter);
+v1Router.use('/evaluation-batches', evaluationBatchesRouter);
+v1Router.use('/evaluation-leaderboard', evaluationLeaderboardRouter);
+v1Router.use('/evaluation-reports', evaluationReportsRouter);
+v1Router.use('/evaluation-compare', evaluationCompareRouter);
+v1Router.use('/evaluation-candidates', evaluationCandidatesRouter);
+v1Router.use('/evaluation-judge-checks', evaluationJudgeChecksRouter);
+v1Router.use('/evaluation-custom-cases', evaluationCustomCasesRouter);
 
 v1Router.get('/', (_req, res) => {
   res.json({

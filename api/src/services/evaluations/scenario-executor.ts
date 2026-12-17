@@ -11,12 +11,16 @@ import {
   type Suite,
 } from '@tkottke90/evaluations';
 import type { ScenarioExecutor } from './evaluation-orchestrator.js';
+import { ScenarioInvalid } from './trial-runner.js';
 
 // What a PlannedScenario's opaque `spec` holds: a Built-In Scenario with the
 // Suite it belongs to (for the harness system prompt), or one skill case.
 export type ScenarioSpec =
   | { kind: 'builtin'; scenario: Scenario; suite: Suite }
-  | { kind: 'skill'; skillName: string; scenario: SkillScenarioCase };
+  | { kind: 'skill'; skillName: string; scenario: SkillScenarioCase }
+  // A skill case that cannot run (a missing or unreadable file): it is stored as
+  // an errored Trial with this message instead of being silently dropped.
+  | { kind: 'invalid'; message: string };
 
 // The parts of RunConfig / SkillScenarioConfig that do not depend on which
 // Candidate is being run: the tool set, system prompt and skill middleware.
@@ -57,6 +61,7 @@ export function createScenarioExecutor(
 
   return async (planned, context) => {
     const spec = planned.spec as ScenarioSpec;
+    if (spec.kind === 'invalid') throw new ScenarioInvalid(spec.message);
     const candidate: BaseChatModel = context.candidate;
     // Scenarios that need no Judge never touch it; the Candidate stands in
     // because RunConfig requires a model there.

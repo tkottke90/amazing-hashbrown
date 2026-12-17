@@ -127,7 +127,7 @@ const EvalCheckSchema = z.discriminatedUnion('kind', [
     .strict(),
 ]);
 
-const EvalCaseSchema = z.object({
+export const EvalCaseSchema = z.object({
   id: z.union([z.number(), z.string()]),
   prompt: z.string(),
   expected_output: z.string(),

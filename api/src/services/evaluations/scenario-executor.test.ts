@@ -7,6 +7,7 @@ import {
   skillPassed,
   type ExecutorEnvironment,
 } from './scenario-executor.js';
+import { ScenarioInvalid } from './trial-runner.js';
 
 const candidate = { id: 'c' } as unknown as BaseChatModel;
 const judge = { id: 'j' } as unknown as BaseChatModel;
@@ -32,6 +33,27 @@ const skillResult = (o: Partial<SkillScenarioResult>): SkillScenarioResult =>
     biasRisk: false,
     ...o,
   }) as SkillScenarioResult;
+
+describe('createScenarioExecutor with an invalid skill case', () => {
+  it('throws ScenarioInvalid so the Trial is errored rather than failed [unit]', async () => {
+    const exec = createScenarioExecutor(env);
+    let caught: unknown;
+    try {
+      await exec(
+        {
+          scenarioId: '1',
+          judgeScored: false,
+          spec: { kind: 'invalid', message: 'file x is missing' },
+        },
+        ctx(false),
+      );
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).to.be.instanceOf(ScenarioInvalid);
+    expect((caught as Error).message).to.equal('file x is missing');
+  });
+});
 
 describe('skillPassed', () => {
   it('uses the result when every Check was scored [unit]', () => {
