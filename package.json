@@ -59,5 +59,21 @@
   },
   "dependencies": {
     "sharp": "0.35.3"
-  }
+  },
+  "main": "eslint.config.js",
+  "directories": {
+    "doc": "docs",
+    "lib": "lib"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tkottke90/amazing-hashbrown.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/tkottke90/amazing-hashbrown/issues"
+  },
+  "homepage": "https://github.com/tkottke90/amazing-hashbrown#readme"
 }

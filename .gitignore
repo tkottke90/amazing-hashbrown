@@ -192,3 +192,4 @@ temp.sh
 
 # Local agent scratch worktrees
 .claude/worktrees/
+.hashbrown/
