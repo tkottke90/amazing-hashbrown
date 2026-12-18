@@ -43,6 +43,10 @@ A request names a **scope**, a **Candidate** and, optionally, a **Judge**:
 | `GET /evaluation-batches/:id`                        | Batch state: each Run with its Trial tallies                            | 200     |
 | `GET /evaluation-batches/:id/events`                 | SSE progress stream                                                     | 200     |
 | `POST /evaluation-batches/:id/stop`                  | Stop now, keeping finished Trials                                       | 200     |
+| `POST /evaluation-calibrations`                      | Start a Timeout Calibration of one model (`{ provider, model }`)        | 202     |
+| `GET /evaluation-calibrations?provider=&model=`      | Stored calibration, and progress if this model is being calibrated      | 200     |
+| `POST /evaluation-calibrations/stop`                 | Cancel the calibration in flight                                        | 200     |
+| `DELETE /evaluation-calibrations?provider=&model=`   | Forget it; the model uses the Settings limit again                      | 200     |
 | `GET /evaluation-leaderboard`                        | One row per Candidate                                                   | 200     |
 | `GET /evaluation-reports`                            | Every Report, newest first                                              | 200     |
 | `GET /evaluation-reports/:setupKey`                  | One Report with headline, levers, Trial matrix, regression, Judge Check | 200     |
@@ -95,6 +99,17 @@ and each Run carries its `evaluationName` and `plannedTrials`. These are held in
 A Trial's call is cancelled at the limit (`hostedTimeoutMs` or `localTimeoutMs`), not just abandoned: the model
 request is aborted so a single-request server such as Lemonade is free for the retry. A Trial that times out twice
 is stored as errored with the reason ("No answer within 5 min ...").
+
+## Timeout Calibration
+
+A calibration measures one model with an uncounted warm-up (the cold load) and three timed calls: a tiny
+prompt, a normal one (the harness system prompt and a paragraph-length question) and a large conversation of
+about 40k tokens, capped at 80% of the model's `numCtx`. The limit is
+`max(normal x 4, large x 1.5)`, rounded up to 30 s and kept between 1 and 30 minutes (placeholders in
+`catalog-values.ts`). It is stored per provider and model, and Trials of that model use it instead of
+`hostedTimeoutMs` / `localTimeoutMs`. One runs at a time; it takes the provider's slot, so a Batch waits for
+it. A call that fails stores nothing and the status names the step. `running.step` is `warming_up`, `tiny`,
+`normal` or `large`.
 
 ## Things worth knowing
 

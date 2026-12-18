@@ -289,4 +289,39 @@ describe('UserEvaluationsStore custom cases', () => {
     assert.equal(store.deleteCustomCase('s1', '1'), true);
     assert.equal(store.deleteCustomCase('s1', '1'), false);
   });
+
+  describe('calibrations', () => {
+    const cal = {
+      provider: 'lemonade',
+      model: 'qwen',
+      tinyMs: 2000,
+      normalMs: 40_000,
+      largeMs: 130_000,
+      largeTokens: 31_000,
+      largeTokensEstimated: false,
+      coldLoadMs: 120_000,
+      timeoutMs: 195_000,
+      measuredAt: '2026-12-18T00:00:00Z',
+    };
+
+    it('returns null for a model that was never calibrated [unit]', () => {
+      assert.equal(store.getCalibration('lemonade', 'qwen'), null);
+    });
+
+    it('saves and reads back a calibration, replacing the earlier one [unit]', () => {
+      store.saveCalibration(cal);
+      assert.deepEqual(store.getCalibration('lemonade', 'qwen'), cal);
+      store.saveCalibration({ ...cal, timeoutMs: 60_000, largeTokensEstimated: true });
+      assert.equal(store.getCalibration('lemonade', 'qwen')?.timeoutMs, 60_000);
+      assert.equal(store.getCalibration('lemonade', 'qwen')?.largeTokensEstimated, true);
+    });
+
+    it('keeps models of one provider apart and deletes only the one asked for [unit]', () => {
+      store.saveCalibration(cal);
+      store.saveCalibration({ ...cal, model: 'other' });
+      assert.equal(store.deleteCalibration('lemonade', 'qwen'), true);
+      assert.equal(store.deleteCalibration('lemonade', 'qwen'), false);
+      assert.notEqual(store.getCalibration('lemonade', 'other'), null);
+    });
+  });
 });

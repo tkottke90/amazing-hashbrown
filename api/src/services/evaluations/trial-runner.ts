@@ -27,6 +27,8 @@ export interface RunTrialInput {
   /** Attempts before a Trial errors (spec 6a: one retry). */
   attempts?: number;
   now?: () => number;
+  /** Where the limit came from, so the timeout message can say how to change it. */
+  limitSource?: 'calibrated' | 'settings';
 }
 
 function formatLimit(ms: number): string {
@@ -107,7 +109,11 @@ export async function runTrial(input: RunTrialInput): Promise<TrialOutcome> {
         latencyMs: now() - started,
         errorMessage:
           err instanceof TimedOut
-            ? `No answer within ${formatLimit(input.timeoutMs)} (the time limit, set in Settings > Evaluations)`
+            ? `No answer within ${formatLimit(input.timeoutMs)} ${
+                input.limitSource === 'calibrated'
+                  ? "(this model's calibrated limit; calibrate again on the Evaluations page)"
+                  : '(the time limit, set in Settings > Evaluations; or calibrate this model on the Evaluations page)'
+              }`
             : String(err),
       };
     }

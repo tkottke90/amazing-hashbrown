@@ -183,6 +183,7 @@ export type {
 
 // User-facing evaluations: pure domain units (no I/O)
 export * from './user/catalog-values.js';
+export * from './user/calibration.js';
 export * from './user/content-hash.js';
 export * from './user/setup-key.js';
 export * from './user/verdict.js';

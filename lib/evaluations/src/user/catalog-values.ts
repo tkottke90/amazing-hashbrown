@@ -79,3 +79,18 @@ export const SPEND_GUARD_MULTIPLIER = 2;
 
 // Largest text file inlined into a skill Scenario's prompt, in bytes.
 export const MAX_INLINE_FILE_BYTES = 64 * 1024;
+
+// Timeout Calibration: the derived limit is the larger of the normal call times
+// CALIBRATION_NORMAL_FACTOR and the large call times CALIBRATION_LARGE_FACTOR,
+// rounded up to CALIBRATION_ROUND_MS and clamped. Placeholders until calibrated
+// against real machines.
+export const CALIBRATION_NORMAL_FACTOR = 4;
+export const CALIBRATION_LARGE_FACTOR = 1.5;
+export const CALIBRATION_ROUND_MS = 30_000;
+export const CALIBRATION_MIN_MS = 60_000;
+export const CALIBRATION_MAX_MS = 30 * 60_000;
+
+// The large call aims at this many prompt tokens, but never more than
+// CALIBRATION_CONTEXT_SHARE of the model's context window.
+export const CALIBRATION_LARGE_TOKENS = 40_000;
+export const CALIBRATION_CONTEXT_SHARE = 0.8;

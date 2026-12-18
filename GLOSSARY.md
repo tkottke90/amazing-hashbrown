@@ -919,6 +919,13 @@ _Avoid_: Judge model, evaluator
 A short built-in test of a Judge: it answers a few fixed statements whose correct verdicts are already known, and the result is how many it got right. Shown beside the Judge choice so a user can see whether a Judge is competent before trusting its scores. Informational: a poor result warns, never blocks.
 _Avoid_: Judge test, judge calibration
 
+**Timeout Calibration**:
+A measurement of one model's response time: a tiny prompt, a normal response and a large conversation (about 40k tokens, fewer if the model's context is smaller), each timed once after the model has loaded. The result is a Calibrated Timeout for that model. Run on request, never automatically.
+_Avoid_: Benchmark, speed test, judge calibration
+
+**Calibrated Timeout**:
+The longest a single model call in an Evaluation Run may take, derived from a model's Timeout Calibration and stored for that model. Without one, the model uses the default limit from Settings (shorter for hosted models, longer for local ones).
+
 **Rubric**:
 The list of yes/no criteria a Judge answers for one judge-scored Evaluation Scenario, each answered pass or fail with a one-line reason. The Scenario passes when every criterion passes, unless it sets a lower minimum.
 _Avoid_: Score, grade, 0-10 rating

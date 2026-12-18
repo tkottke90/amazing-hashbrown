@@ -13,6 +13,7 @@ import type {
   StoredJudgeCheck,
 } from '@/services/evaluations-types';
 import { RequestError } from '@/utils/fetch.utils';
+import { CalibrationCard } from './calibration-card';
 import {
   buildBatchRequest,
   clampTrials,
@@ -225,6 +226,8 @@ export function CheckModelCard({
             ))}
           </select>
         </div>
+
+        {picked && <CalibrationCard provider={picked.provider} model={picked.model} />}
 
         <div class="space-y-1.5">
           <label class="text-sm font-medium" htmlFor="eval-judge">

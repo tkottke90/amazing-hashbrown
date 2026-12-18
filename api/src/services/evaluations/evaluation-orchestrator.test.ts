@@ -190,6 +190,27 @@ describe('EvaluationOrchestrator', () => {
     );
   });
 
+  it('gives each model its own limit and names a calibrated one in the timeout message [orchestration]', async () => {
+    const asked: string[] = [];
+    const hang: ScenarioExecutor = () => new Promise(() => undefined);
+    const o = build(hang, {
+      timeoutFor: (provider, model) => {
+        asked.push(`${provider}/${model}`);
+        return 15;
+      },
+      isCalibrated: () => true,
+    });
+    const one = plan({ trialsPerScenario: 1 });
+    await o.startBatch({
+      ...one,
+      evaluations: [{ ...one.evaluations[0]!, scenarios: [one.evaluations[0]!.scenarios[0]!] }],
+    }).done;
+    expect(asked, 'the limit is looked up per provider and model').to.include('local/m');
+    const trial = store.findTrialDetails(store.findRuns()[0]!.runId)[0]!;
+    expect(trial.errorKind).to.equal('timed_out');
+    expect(JSON.stringify(trial.details)).to.include('calibrated limit');
+  });
+
   it('runs a second Batch only after the first finishes [orchestration]', async () => {
     const order: string[] = [];
     let release!: () => void;

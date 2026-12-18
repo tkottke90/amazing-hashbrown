@@ -6,6 +6,7 @@ import { DEFAULT_SKILLS } from '../../services/default-skills.js';
 import {
   checkJudge,
   getBuiltInCatalog,
+  getCalibrationRunner,
   getOrchestrator,
 } from '../../services/evaluations/evaluation-service.js';
 import {
@@ -14,6 +15,7 @@ import {
   type SkillPlanDeps,
 } from '../../services/evaluations/skill-plan-input.js';
 import { skillsManager } from '../../services/skills-manager.js';
+import type { CalibrationHandlerDeps } from './evaluation-calibrations.handlers.js';
 import type { CustomCaseDeps } from './evaluation-custom-cases.handlers.js';
 import type { JudgeCheckHandlerDeps } from './evaluation-judge-checks.handlers.js';
 import type { ReportHandlerDeps } from './evaluation-reports.handlers.js';
@@ -84,5 +86,13 @@ export function customCaseDeps(): CustomCaseDeps {
     skillExists: (name) => skillsManager.list().some((s) => s.name === name),
     isBuiltInSkill,
     now: () => new Date().toISOString(),
+  };
+}
+
+export function calibrationDeps(): CalibrationHandlerDeps {
+  return {
+    store: getUserEvaluationsStore(),
+    runner: getCalibrationRunner(),
+    providerConfig,
   };
 }

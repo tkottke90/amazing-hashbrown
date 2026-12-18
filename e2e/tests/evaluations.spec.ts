@@ -179,6 +179,57 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
     await expect(page.getByRole('button', { name: 'Start check' })).toBeEnabled();
   });
 
+  test('a model can be calibrated and shows its limit afterwards', async ({ page }, testInfo) => {
+    await mockBase(page);
+    await page.route('**/api/v1/evaluation-estimates', (route) => json(route, estimate(false)));
+    const calibration = {
+      provider: 'e2e-local',
+      model: 'qwen3',
+      tinyMs: 2000,
+      normalMs: 41000,
+      largeMs: 130000,
+      largeTokens: 31000,
+      largeTokensEstimated: false,
+      coldLoadMs: 120000,
+      timeoutMs: 210000,
+      measuredAt: new Date().toISOString(),
+    };
+    const status = {
+      calibration: null as unknown,
+      running: null as unknown,
+      busyWithOther: false,
+      failed: null,
+    };
+    await page.route('**/api/v1/evaluation-calibrations?**', (route) => {
+      if (route.request().method() === 'DELETE') {
+        status.calibration = null;
+        return json(route, { deleted: true });
+      }
+      return json(route, status);
+    });
+    await page.route('**/api/v1/evaluation-calibrations', (route) => {
+      status.running = { step: 'normal', stepStartedAt: new Date().toISOString() };
+      return json(route, { started: true }, 202);
+    });
+
+    await page.goto('/evaluations');
+    await pickModel(page);
+    const card = page.getByTestId('calibration');
+    await expect(card).toContainText('Using the default limit');
+    await pauseBeforeAction(page, testInfo);
+    await card.getByRole('button', { name: 'Calibrate timeout' }).click();
+    await expect(card.getByRole('status')).toContainText('Step 2 of 3: normal response');
+
+    // The run finishes; the next poll shows the stored result.
+    status.running = null;
+    status.calibration = calibration;
+    await expect(card).toContainText('3:30 min per call', { timeout: 10000 });
+    await expect(card).toContainText('large (31k tokens) 2:10 min');
+
+    await card.getByRole('button', { name: 'Clear' }).click();
+    await expect(card).toContainText('Using the default limit');
+  });
+
   test('an over-budget run asks for confirmation, then follows the run to its report', async ({
     page,
   }, testInfo) => {

@@ -3,6 +3,7 @@ import type { EvalCase } from './skills-manage-api';
 import type {
   BatchRequest,
   BatchSnapshot,
+  CalibrationStatus,
   Comparison,
   EstimateResponse,
   JudgeIdentity,
@@ -80,3 +81,20 @@ export const deleteCustomCase = (skill: string, caseId: string): Promise<{ delet
     `/api/v1/evaluation-custom-cases/${encodeURIComponent(skill)}/${encodeURIComponent(caseId)}`,
     { method: 'DELETE' },
   );
+
+const calibrationQuery = (provider: string, model: string): string =>
+  `provider=${encodeURIComponent(provider)}&model=${encodeURIComponent(model)}`;
+
+export const getCalibration = (provider: string, model: string): Promise<CalibrationStatus> =>
+  request(`/api/v1/evaluation-calibrations?${calibrationQuery(provider, model)}`);
+
+export const startCalibration = (provider: string, model: string): Promise<{ started: true }> =>
+  request('/api/v1/evaluation-calibrations', json({ provider, model }));
+
+export const stopCalibration = (): Promise<{ stopped: true }> =>
+  request('/api/v1/evaluation-calibrations/stop', { method: 'POST' });
+
+export const deleteCalibration = (provider: string, model: string): Promise<{ deleted: true }> =>
+  request(`/api/v1/evaluation-calibrations?${calibrationQuery(provider, model)}`, {
+    method: 'DELETE',
+  });

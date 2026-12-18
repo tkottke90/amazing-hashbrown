@@ -137,7 +137,8 @@ export function EvaluationsPanel() {
                   }
                 />
                 <p class="text-xs text-muted-foreground">
-                  Local models can take minutes to load on the first call, so they get longer.
+                  Local models can take minutes to load on the first call, so they get longer. A
+                  model calibrated on the Evaluations page uses its own limit instead.
                 </p>
                 <FieldError errors={fieldErrors.value['localTimeoutMs']} />
               </div>

@@ -9,7 +9,14 @@ import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { getProviderQueue } from '../provider-queue.js';
 import { resolveProviderConfig } from '../provider-factory.js';
-import { buildCandidateModel, buildJudgeModel } from './candidate-models.js';
+import {
+  buildCandidateModel,
+  buildJudgeModel,
+  JUDGE_SEED,
+  ownSamplingFor,
+} from './candidate-models.js';
+import { buildSystemPrompt } from '../../agents/system-prompt.js';
+import { CalibrationRunner } from './calibration-runner.js';
 import { EvaluationEvents } from './evaluation-events.js';
 import { EvaluationOrchestrator, type ScenarioExecutor } from './evaluation-orchestrator.js';
 import { timeoutFor } from './timeouts.js';
@@ -73,7 +80,11 @@ export function getOrchestrator(): EvaluationOrchestrator {
       return { model, usage: counter.read, reset: counter.reset };
     },
     withSlot: (provider, fn, opts) => getProviderQueue().withSlot(provider, 'async', fn, opts),
-    timeoutFor: (provider) => timeoutFor(resolveProviderConfig(provider), env.evaluations),
+    timeoutFor: (provider, model) =>
+      getUserEvaluationsStore().getCalibration(provider, model)?.timeoutMs ??
+      timeoutFor(resolveProviderConfig(provider), env.evaluations),
+    isCalibrated: (provider, model) =>
+      getUserEvaluationsStore().getCalibration(provider, model) !== null,
     newId: () => crypto.randomUUID(),
     now: () => new Date().toISOString(),
   });
@@ -94,4 +105,26 @@ export function checkJudge(
     },
     options,
   );
+}
+
+let calibrationRunner: CalibrationRunner | null = null;
+
+// One Timeout Calibration at a time, app-wide. It uses the model as chat runs it
+// (its own sampling), and the harness system prompt for the "normal" call.
+export function getCalibrationRunner(): CalibrationRunner {
+  calibrationRunner ??= new CalibrationRunner({
+    store: getUserEvaluationsStore(),
+    buildModel: (provider, model) =>
+      buildCandidateModel(
+        { provider, model, ...ownSamplingFor(resolveProviderConfig(provider), model) },
+        JUDGE_SEED,
+      ),
+    numCtx: (provider, model) =>
+      ownSamplingFor(resolveProviderConfig(provider), model).numCtx ?? null,
+    systemPrompt: () => buildSystemPrompt(),
+    withSlot: withAsyncSlot,
+    now: () => new Date().toISOString(),
+    clock: () => performance.now(),
+  });
+  return calibrationRunner;
 }

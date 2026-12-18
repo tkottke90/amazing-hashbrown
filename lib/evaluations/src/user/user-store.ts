@@ -5,12 +5,14 @@ import { candidateKey, type CandidateIdentity, type JudgeIdentity } from './setu
 import type { RunRecord, RunStatus, TrialRecord, TrialErrorKind } from './report.js';
 import type { StoredEvalCase } from './evals-json-to-scenarios.js';
 import type { JudgeCheckResult } from './judge-check.js';
+import type { Calibration } from './calibration.js';
 
 // schema_migrations is shared by every store on the one connection, so version
 // numbers are unique app-wide. 49 is the first free number (the highest in use
 // when this was written was 48, in lib/observability/src/store.ts). Re-check
 // every *.MIGRATIONS array before changing it.
 // Version 49: user-facing evaluations (batches, runs, trials, judge checks, custom cases).
+// Version 50: Timeout Calibrations. Check no other store has taken 50 before merging.
 const MIGRATIONS: DbMigration[] = [
   {
     version: 49,
@@ -82,6 +84,26 @@ const MIGRATIONS: DbMigration[] = [
         body        TEXT NOT NULL CHECK(json_valid(body)),
         updated_at  TEXT NOT NULL,
         PRIMARY KEY (skill_name, case_id)
+      );
+    `,
+  },
+  {
+    // Added after 49 shipped, so it cannot live in 49: databases that already
+    // ran 49 would never get the table.
+    version: 50,
+    sql: `
+      CREATE TABLE IF NOT EXISTS evaluation_calibrations (
+        provider       TEXT NOT NULL,
+        model          TEXT NOT NULL,
+        tiny_ms        INTEGER NOT NULL,
+        normal_ms      INTEGER NOT NULL,
+        large_ms       INTEGER NOT NULL,
+        large_tokens   INTEGER NOT NULL,
+        tokens_estimated INTEGER NOT NULL,
+        cold_load_ms   INTEGER NOT NULL,
+        timeout_ms     INTEGER NOT NULL,
+        measured_at    TEXT NOT NULL,
+        PRIMARY KEY (provider, model)
       );
     `,
   },
@@ -178,6 +200,19 @@ const JudgeCheckRowSchema = z.object({
   total: z.number(),
   disagreed: z.string(),
   checked_at: z.string(),
+});
+
+const CalibrationRowSchema = z.object({
+  provider: z.string(),
+  model: z.string(),
+  tiny_ms: z.number(),
+  normal_ms: z.number(),
+  large_ms: z.number(),
+  large_tokens: z.number(),
+  tokens_estimated: z.number(),
+  cold_load_ms: z.number(),
+  timeout_ms: z.number(),
+  measured_at: z.string(),
 });
 
 export interface StoredJudgeCheck extends JudgeCheckResult {
@@ -514,6 +549,60 @@ export class UserEvaluationsStore extends BaseStore {
       disagreed: z.array(z.string()).parse(JSON.parse(row.disagreed)),
       checkedAt: row.checked_at,
     };
+  }
+
+  saveCalibration(c: Calibration): void {
+    this.db
+      .prepare(
+        `INSERT INTO evaluation_calibrations
+           (provider, model, tiny_ms, normal_ms, large_ms, large_tokens, tokens_estimated, cold_load_ms, timeout_ms, measured_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(provider, model) DO UPDATE SET
+           tiny_ms = excluded.tiny_ms, normal_ms = excluded.normal_ms, large_ms = excluded.large_ms,
+           large_tokens = excluded.large_tokens, tokens_estimated = excluded.tokens_estimated,
+           cold_load_ms = excluded.cold_load_ms, timeout_ms = excluded.timeout_ms,
+           measured_at = excluded.measured_at`,
+      )
+      .run(
+        c.provider,
+        c.model,
+        c.tinyMs,
+        c.normalMs,
+        c.largeMs,
+        c.largeTokens,
+        c.largeTokensEstimated ? 1 : 0,
+        c.coldLoadMs,
+        c.timeoutMs,
+        c.measuredAt,
+      );
+  }
+
+  getCalibration(provider: string, model: string): Calibration | null {
+    const raw = this.db
+      .prepare('SELECT * FROM evaluation_calibrations WHERE provider = ? AND model = ?')
+      .get(provider, model);
+    if (!raw) return null;
+    const r = CalibrationRowSchema.parse(raw);
+    return {
+      provider: r.provider,
+      model: r.model,
+      tinyMs: r.tiny_ms,
+      normalMs: r.normal_ms,
+      largeMs: r.large_ms,
+      largeTokens: r.large_tokens,
+      largeTokensEstimated: r.tokens_estimated === 1,
+      coldLoadMs: r.cold_load_ms,
+      timeoutMs: r.timeout_ms,
+      measuredAt: r.measured_at,
+    };
+  }
+
+  deleteCalibration(provider: string, model: string): boolean {
+    return (
+      this.db
+        .prepare('DELETE FROM evaluation_calibrations WHERE provider = ? AND model = ?')
+        .run(provider, model).changes > 0
+    );
   }
 
   // Custom cases for a built-in skill, whose own evals.json is read-only.

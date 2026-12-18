@@ -30,6 +30,7 @@ import {
   evaluationCompareRouter,
   evaluationCustomCasesRouter,
   evaluationEstimatesRouter,
+  evaluationCalibrationsRouter,
   evaluationJudgeChecksRouter,
   evaluationLeaderboardRouter,
   evaluationReportsRouter,
@@ -70,6 +71,7 @@ v1Router.use('/evaluation-leaderboard', evaluationLeaderboardRouter);
 v1Router.use('/evaluation-reports', evaluationReportsRouter);
 v1Router.use('/evaluation-compare', evaluationCompareRouter);
 v1Router.use('/evaluation-candidates', evaluationCandidatesRouter);
+v1Router.use('/evaluation-calibrations', evaluationCalibrationsRouter);
 v1Router.use('/evaluation-judge-checks', evaluationJudgeChecksRouter);
 v1Router.use('/evaluation-custom-cases', evaluationCustomCasesRouter);
 

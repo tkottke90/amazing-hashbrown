@@ -298,3 +298,28 @@ export interface BatchRequest {
   trials?: number;
   confirmed?: boolean;
 }
+
+export type CalibrationStep = 'warming_up' | 'tiny' | 'normal' | 'large';
+
+/** One model's measured response times and the limit derived from them. */
+export interface Calibration {
+  provider: string;
+  model: string;
+  tinyMs: number;
+  normalMs: number;
+  largeMs: number;
+  largeTokens: number;
+  largeTokensEstimated: boolean;
+  coldLoadMs: number;
+  timeoutMs: number;
+  measuredAt: string;
+}
+
+export interface CalibrationStatus {
+  calibration: Calibration | null;
+  /** The call being timed now, when this model is the one being calibrated. */
+  running: { step: CalibrationStep; stepStartedAt: string } | null;
+  /** Another model is being calibrated, so this one must wait. */
+  busyWithOther: boolean;
+  failed: { step: CalibrationStep; error: string } | null;
+}

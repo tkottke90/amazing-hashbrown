@@ -88,7 +88,10 @@ export interface OrchestratorDeps {
     fn: () => Promise<T>,
     opts: { signal: AbortSignal; caller: CallerIdentity; onWaitChange: (waiting: boolean) => void },
   ) => Promise<T>;
-  timeoutFor: (provider: string) => number;
+  /** The longest one call may take: the model's calibrated limit, else the Settings default. */
+  timeoutFor: (provider: string, model: string) => number;
+  /** Whether that limit came from a Timeout Calibration (for the timeout message). */
+  isCalibrated?: (provider: string, model: string) => boolean;
   newId: () => string;
   now: () => string;
 }
@@ -237,7 +240,7 @@ export class EvaluationOrchestrator {
           return warmUp(
             this.deps.buildCandidate(plan.candidate, plan.baseSeed),
             controller.signal,
-            this.deps.timeoutFor(plan.candidate.provider),
+            this.deps.timeoutFor(plan.candidate.provider, plan.candidate.model),
           );
         });
         if (judge && plan.judge && !controller.signal.aborted) {
@@ -246,7 +249,7 @@ export class EvaluationOrchestrator {
             return warmUp(
               judge.model,
               controller.signal,
-              this.deps.timeoutFor(plan.judge!.provider),
+              this.deps.timeoutFor(plan.judge!.provider, plan.judge!.model),
             );
           });
         }
@@ -316,10 +319,16 @@ export class EvaluationOrchestrator {
           outcome = { result: 'unscored', latencyMs: 0 };
         } else {
           const needsJudge = scenario.judgeScored && judge !== null && plan.judge !== null;
-          const providers = needsJudge
-            ? [plan.candidate.provider, plan.judge!.provider]
-            : [plan.candidate.provider];
-          const timeoutMs = Math.max(...providers.map((p) => this.deps.timeoutFor(p)));
+          const models = needsJudge ? [plan.candidate, plan.judge!] : [plan.candidate];
+          const providers = models.map((m) => m.provider);
+          // The slowest model in the Trial sets the limit, and its source is named.
+          const slowest = models
+            .map((m) => ({ ms: this.deps.timeoutFor(m.provider, m.model), m }))
+            .reduce((a, b) => (b.ms > a.ms ? b : a));
+          const timeoutMs = slowest.ms;
+          const limitSource = this.deps.isCalibrated?.(slowest.m.provider, slowest.m.model)
+            ? ('calibrated' as const)
+            : ('settings' as const);
           const seed = plan.baseSeed + trial - 1;
           judge?.reset();
           // Candidate and Judge slots are taken together for the whole Trial, in
@@ -334,6 +343,7 @@ export class EvaluationOrchestrator {
                 runTrial({
                   signal: controller.signal,
                   timeoutMs,
+                  limitSource,
                   execute: (signal) => {
                     // Fires once per attempt, so a retry restarts the clock the UI shows.
                     const startedAt = this.deps.now();

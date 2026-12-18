@@ -6,6 +6,12 @@ import {
   listCustomCasesHandler,
   upsertCustomCaseHandler,
 } from './evaluation-custom-cases.handlers.js';
+import {
+  deleteCalibrationHandler,
+  getCalibrationHandler,
+  startCalibrationHandler,
+  stopCalibrationHandler,
+} from './evaluation-calibrations.handlers.js';
 import { getJudgeCheckHandler, runJudgeCheckHandler } from './evaluation-judge-checks.handlers.js';
 import {
   compareHandler,
@@ -27,7 +33,13 @@ import {
   type EvaluationFailure,
   type EvaluationResult,
 } from './evaluations.handlers.js';
-import { customCaseDeps, evaluationDeps, judgeCheckDeps, reportDeps } from './evaluations.deps.js';
+import {
+  calibrationDeps,
+  customCaseDeps,
+  evaluationDeps,
+  judgeCheckDeps,
+  reportDeps,
+} from './evaluations.deps.js';
 import { startSseKeepalive } from './sse-keepalive.js';
 
 // Thin wiring for user-facing Evaluations (spec 10): every route hands its input
@@ -161,6 +173,24 @@ evaluationJudgeChecksRouter.post('/', async (req, res) =>
 );
 evaluationJudgeChecksRouter.get('/', (req, res) =>
   reply(res, getJudgeCheckHandler(judgeCheckDeps(), query(req, 'provider'), query(req, 'model'))),
+);
+
+// /evaluation-calibrations  (Timeout Calibration of one model)
+export const evaluationCalibrationsRouter = Router();
+evaluationCalibrationsRouter.post('/', (req, res) =>
+  reply(res, startCalibrationHandler(calibrationDeps(), req.body), 202),
+);
+evaluationCalibrationsRouter.post('/stop', (_req, res) =>
+  reply(res, stopCalibrationHandler(calibrationDeps())),
+);
+evaluationCalibrationsRouter.get('/', (req, res) =>
+  reply(res, getCalibrationHandler(calibrationDeps(), query(req, 'provider'), query(req, 'model'))),
+);
+evaluationCalibrationsRouter.delete('/', (req, res) =>
+  reply(
+    res,
+    deleteCalibrationHandler(calibrationDeps(), query(req, 'provider'), query(req, 'model')),
+  ),
 );
 
 // /evaluation-custom-cases/:skill  (a built-in skill's Custom Evaluation)
