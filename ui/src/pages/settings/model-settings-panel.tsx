@@ -10,6 +10,7 @@ import { useSettingsSection } from './use-settings-section';
 import { SaveDiscardBar } from './save-discard-bar';
 import { FieldError } from './field-error';
 import { ModelEntryModal, type ModelSettingsRow } from './model-entry-modal';
+import { CalibrationModal } from '@/pages/evaluations/calibration-modal';
 import { applySuggestion, readSuggestion } from './model-settings-prefill';
 
 interface ModelSettingsSettings {
@@ -161,6 +162,15 @@ export function ModelSettingsPanel() {
                       >
                         Check this model
                       </a>
+                      <CalibrationModal
+                        provider={row.provider}
+                        model={row.modelId}
+                        trigger={
+                          <Button type="button" variant="ghost" size="sm">
+                            Timeout
+                          </Button>
+                        }
+                      />
                       <ModelEntryModal
                         mode="edit"
                         initial={row}

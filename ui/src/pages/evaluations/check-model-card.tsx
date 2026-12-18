@@ -13,7 +13,7 @@ import type {
   StoredJudgeCheck,
 } from '@/services/evaluations-types';
 import { RequestError } from '@/utils/fetch.utils';
-import { CalibrationCard } from './calibration-card';
+import { CalibrationModal } from './calibration-modal';
 import {
   buildBatchRequest,
   clampTrials,
@@ -227,7 +227,17 @@ export function CheckModelCard({
           </select>
         </div>
 
-        {picked && <CalibrationCard provider={picked.provider} model={picked.model} />}
+        {picked && (
+          <CalibrationModal
+            provider={picked.provider}
+            model={picked.model}
+            trigger={
+              <Button type="button" size="xs" variant="outline">
+                Timeout and calibration
+              </Button>
+            }
+          />
+        )}
 
         <div class="space-y-1.5">
           <label class="text-sm font-medium" htmlFor="eval-judge">

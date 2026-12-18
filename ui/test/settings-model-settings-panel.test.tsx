@@ -30,9 +30,14 @@ jest.mock('@/hooks/use-providers', () => ({
   fetchProviders: jest.fn().mockResolvedValue(undefined),
 }));
 
+jest.mock('@/services/evaluations-api');
+import * as evalApi from '@/services/evaluations-api';
 import { ModelSettingsPanel } from '@/pages/settings/model-settings-panel';
 import * as api from '@/services/settings-api';
 
+const mockGetCalibration = evalApi.getCalibration as jest.MockedFunction<
+  typeof evalApi.getCalibration
+>;
 const mockFetch = api.fetchSettingsSection as jest.MockedFunction<typeof api.fetchSettingsSection>;
 
 // jsdom has no `onpointerdown` IDL property — mirrors chat-input.test.tsx's
@@ -98,6 +103,29 @@ describe('ModelSettingsPanel', () => {
     expect(firstMatch('openai/gpt-4o-mini')).toBeInTheDocument();
     expect(screen.getByText(/In: \$5\/1M · Out: \$15\/1M/)).toBeInTheDocument();
     expect(screen.getByText(/In: \$0.15\/1M · Out: \$0.6\/1M/)).toBeInTheDocument();
+  });
+
+  it('offers a Timeout button on every model row that opens its calibration', async () => {
+    mockFetch.mockResolvedValue({
+      models: [
+        { provider: 'openai', providerType: 'openai', modelId: 'gpt-4o' },
+        { provider: 'local', providerType: 'ollama', modelId: 'llama3' },
+      ],
+      legacyCosts: [],
+    });
+    mockGetCalibration.mockResolvedValue({
+      calibration: null,
+      running: null,
+      busyWithOther: false,
+      failed: null,
+    });
+    render(<ModelSettingsPanel />);
+    const buttons = await screen.findAllByRole('button', { name: 'Timeout' });
+    expect(buttons).toHaveLength(2);
+    // Closed dialogs must not each load their status.
+    expect(mockGetCalibration).not.toHaveBeenCalled();
+    fireEvent.click(buttons[1]!);
+    await waitFor(() => expect(mockGetCalibration).toHaveBeenCalledWith('local', 'llama3'));
   });
 
   it('shows the legacy-costs banner listing keys no longer used for pricing', async () => {

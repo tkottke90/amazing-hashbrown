@@ -373,6 +373,41 @@ test.describe('Settings sections', { annotation: suiteAnnotations(suite) }, () =
     await expect(page.getByText(/In: \$5\/1M/)).toBeVisible();
   });
 
+  test('Model settings: a model row opens its timeout calibration @smoke', async ({
+    page,
+  }, testInfo) => {
+    await mockSettingsApi(page);
+    await page.route('**/api/v1/evaluation-calibrations?**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          calibration: {
+            provider: 'openai',
+            model: 'gpt-4o',
+            tinyMs: 2000,
+            normalMs: 41000,
+            largeMs: 130000,
+            largeTokens: 31000,
+            largeTokensEstimated: false,
+            coldLoadMs: 120000,
+            timeoutMs: 210000,
+            measuredAt: new Date().toISOString(),
+          },
+          running: null,
+          busyWithOther: false,
+          failed: null,
+        }),
+      }),
+    );
+    await page.goto('/settings?section=model-settings');
+    await pauseBeforeAction(page, testInfo);
+    await page.getByRole('button', { name: 'Timeout' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('calibration')).toContainText('3:30 min per call');
+    await expect(dialog.getByRole('button', { name: 'Calibrate again' })).toBeVisible();
+  });
+
   test('Model settings: legacy cost entries are surfaced in a migration banner @smoke', async ({
     page,
   }, testInfo) => {

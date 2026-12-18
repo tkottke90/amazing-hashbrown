@@ -214,6 +214,7 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
 
     await page.goto('/evaluations');
     await pickModel(page);
+    await page.getByRole('button', { name: 'Timeout and calibration' }).click();
     const card = page.getByTestId('calibration');
     await expect(card).toContainText('Using the default limit');
     await pauseBeforeAction(page, testInfo);
