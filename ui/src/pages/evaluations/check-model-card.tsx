@@ -13,6 +13,8 @@ import type {
   StoredJudgeCheck,
 } from '@/services/evaluations-types';
 import { RequestError } from '@/utils/fetch.utils';
+import { ModelPickerButton } from '@/components/model-picker-button';
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { CalibrationModal } from './calibration-modal';
 import {
   buildBatchRequest,
@@ -113,6 +115,10 @@ export function CheckModelCard({
   }, []);
 
   const picked = model.value ? unpair(model.value) : null;
+  const pickedJudge =
+    judgeChoice.value !== 'default' && judgeChoice.value !== 'none'
+      ? unpair(judgeChoice.value)
+      : null;
 
   function input(): CheckInput | null {
     if (!picked) return null;
@@ -199,7 +205,6 @@ export function CheckModelCard({
   }
 
   const response = estimate.value;
-  const modelOptions = providers.value.flatMap((p) => p.models.map((m) => ({ p, m })));
 
   return (
     <Card data-testid="check-model-card">
@@ -212,19 +217,12 @@ export function CheckModelCard({
           <label class="text-sm font-medium" htmlFor="eval-model">
             Model under test
           </label>
-          <select
+          <ModelPickerButton
             id="eval-model"
-            class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            value={model.value}
-            onChange={(e) => (model.value = (e.target as HTMLSelectElement).value)}
-          >
-            <option value="">Choose a model…</option>
-            {modelOptions.map(({ p, m }) => (
-              <option key={pair(p.name, m.id)} value={pair(p.name, m.id)}>
-                {m.id} · {p.name}
-              </option>
-            ))}
-          </select>
+            label={picked ? `${picked.model} · ${picked.provider}` : 'Choose a model…'}
+            active={picked}
+            onSelect={(provider, id) => (model.value = pair(provider, id))}
+          />
         </div>
 
         {picked && (
@@ -246,20 +244,29 @@ export function CheckModelCard({
               (scores the checks a script can't, like "does this summary read well")
             </span>
           </label>
-          <select
+          <ModelPickerButton
             id="eval-judge"
-            class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            value={judgeChoice.value}
-            onChange={(e) => (judgeChoice.value = (e.target as HTMLSelectElement).value)}
-          >
-            <option value="default">Default judge</option>
-            <option value="none">No judge: skip those checks</option>
-            {modelOptions.map(({ p, m }) => (
-              <option key={pair(p.name, m.id)} value={pair(p.name, m.id)}>
-                {m.id} · {p.name}
-              </option>
-            ))}
-          </select>
+            label={
+              judgeChoice.value === 'default'
+                ? 'Default judge'
+                : judgeChoice.value === 'none'
+                  ? 'No judge: skip those checks'
+                  : `${pickedJudge!.model} · ${pickedJudge!.provider}`
+            }
+            active={pickedJudge}
+            onSelect={(provider, id) => (judgeChoice.value = pair(provider, id))}
+            leading={
+              <>
+                <DropdownMenuItem onSelect={() => (judgeChoice.value = 'default')}>
+                  Default judge
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => (judgeChoice.value = 'none')}>
+                  No judge: skip those checks
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            }
+          />
           {response?.judge && (
             <JudgeCheckLine
               judge={response.judge}

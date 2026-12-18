@@ -134,7 +134,7 @@ const providersBody = {
     },
   ],
   defaultProvider: 'e2e-local',
-  favoriteModels: [],
+  favoriteModels: [{ provider: 'e2e-local', model: 'qwen3' }],
 };
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -152,7 +152,9 @@ async function mockBase(page: Page, opts: { leaderboard?: unknown[]; reports?: u
 }
 
 async function pickModel(page: Page) {
-  await page.getByLabel('Model under test').selectOption({ label: 'qwen3 · e2e-local' });
+  // The same menu as the chat input: a favourite is one click, no scrolling.
+  await page.getByLabel('Model under test').click();
+  await page.getByRole('menuitemcheckbox', { name: /e2e-local \/ qwen3/ }).click();
 }
 
 test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
@@ -496,7 +498,7 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
     await page.route('**/api/v1/evaluation-estimates', (route) => json(route, estimate(false)));
     await page.goto('/evaluations?provider=e2e-local&model=qwen3');
     await pauseBeforeAction(page, testInfo);
-    await expect(page.getByLabel('Model under test')).toHaveValue('e2e-local/qwen3');
+    await expect(page.getByLabel('Model under test')).toContainText('qwen3 · e2e-local');
     await expect(page.getByTestId('estimate-line')).toBeVisible();
   });
 });

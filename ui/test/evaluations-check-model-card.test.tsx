@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/preact';
+import { fireEvent, render, screen, waitFor } from '@testing-library/preact';
 
 const mockRoute = jest.fn();
 jest.mock('preact-iso', () => ({
@@ -7,7 +7,7 @@ jest.mock('preact-iso', () => ({
 jest.mock('@/services/evaluations-api');
 
 import { CheckModelCard } from '@/pages/evaluations/check-model-card';
-import { providers } from '@/hooks/use-providers';
+import { favoriteModels, providers } from '@/hooks/use-providers';
 import * as api from '@/services/evaluations-api';
 import type { EstimateResponse } from '@/services/evaluations-types';
 import { RequestError } from '@/utils/fetch.utils';
@@ -35,6 +35,7 @@ const estimate = (o: Partial<EstimateResponse> = {}): EstimateResponse => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  favoriteModels.value = [{ provider: 'local', model: 'qwen3' }];
   global.fetch = jest.fn().mockResolvedValue({ ok: false }) as unknown as typeof fetch;
   providers.value = [
     {
@@ -52,13 +53,16 @@ beforeEach(() => {
   mocked.estimateBatch.mockResolvedValue(estimate());
 });
 
+// jsdom has no onpointerdown, so Radix's pointerdown-driven menu is opened with a raw event.
+function firePointerDown(element: Element) {
+  fireEvent(element, new MouseEvent('PointerDown', { bubbles: true, cancelable: true, button: 0 }));
+}
+
+// Picks through the same menu a user sees: the Favorites section is flat, so it
+// needs no hover-driven submenu.
 async function pickModel() {
-  // fireEvent.change doesn't reach a Preact <select>'s listener; dispatch a raw event.
-  const select = screen.getByLabelText(/Model under test/) as HTMLSelectElement;
-  select.value = 'local/qwen3';
-  act(() => {
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+  firePointerDown(screen.getByLabelText(/Model under test/));
+  fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: /local \/ qwen3/ }));
   await screen.findByTestId('estimate-line');
 }
 
