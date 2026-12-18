@@ -162,7 +162,9 @@ describe('buildGraphData focus mode', () => {
   it('keeps neighbour-to-neighbour edges when both endpoints are visible [unit]', () => {
     const result = buildGraphData(fNodes, fEdges, ALL, new Set(['domain-a:n1']));
     // n2 -> n3 has no pinned endpoint but both are visible.
-    expect(result.edges.some((e) => e.source === 'domain-a:n2' && e.target === 'domain-b:n3')).toBe(true);
+    expect(result.edges.some((e) => e.source === 'domain-a:n2' && e.target === 'domain-b:n3')).toBe(
+      true,
+    );
   });
 
   it('keeps returned edges clone-safe under forceLink mutation in focus mode [unit]', () => {
@@ -199,7 +201,9 @@ describe('buildGraphData focus mode', () => {
   });
 
   it('treats an empty focus set as no focus [unit]', () => {
-    expect(buildGraphData(fNodes, fEdges, ALL, new Set())).toEqual(buildGraphData(fNodes, fEdges, ALL));
+    expect(buildGraphData(fNodes, fEdges, ALL, new Set())).toEqual(
+      buildGraphData(fNodes, fEdges, ALL),
+    );
   });
 });
 
