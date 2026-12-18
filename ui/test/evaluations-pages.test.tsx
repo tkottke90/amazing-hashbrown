@@ -293,6 +293,34 @@ describe('EvaluationReportView', () => {
     expect(mocked.deleteReport).toHaveBeenCalledWith('sk-1');
   });
 
+  it('downloads the report as YAML under the name the server gave, with a privacy note', async () => {
+    mocked.getReport.mockResolvedValue(detail());
+    mocked.exportReportYaml.mockResolvedValue({
+      filename: 'evaluation-qwen3.yaml',
+      yaml: 'a: 1\n',
+    });
+    const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    URL.createObjectURL = jest.fn(() => 'blob:x');
+    URL.revokeObjectURL = jest.fn();
+    render(<EvaluationReportView setupKey="sk-1" />);
+    expect(await screen.findByText(/Includes the model's responses/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Export YAML' }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(mocked.exportReportYaml).toHaveBeenCalledWith('sk-1');
+    click.mockRestore();
+  });
+
+  it('shows why an export failed and downloads nothing', async () => {
+    mocked.getReport.mockResolvedValue(detail());
+    mocked.exportReportYaml.mockRejectedValue(new Error('Report "sk-1" was not found'));
+    const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    render(<EvaluationReportView setupKey="sk-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Export YAML' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('was not found');
+    expect(click).not.toHaveBeenCalled();
+    click.mockRestore();
+  });
+
   it('shows the error when the report cannot be loaded', async () => {
     mocked.getReport.mockRejectedValue(new Error('Report "x" was not found'));
     render(<EvaluationReportView setupKey="x" />);

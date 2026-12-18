@@ -50,6 +50,7 @@ A request names a **scope**, a **Candidate** and, optionally, a **Judge**:
 | `GET /evaluation-leaderboard`                        | One row per Candidate                                                   | 200     |
 | `GET /evaluation-reports`                            | Every Report, newest first                                              | 200     |
 | `GET /evaluation-reports/:setupKey`                  | One Report with headline, levers, Trial matrix, regression, Judge Check | 200     |
+| `GET /evaluation-reports/:setupKey/export`           | The Report as a YAML download, including every Trial's stored details   | 200     |
 | `GET /evaluation-reports/:setupKey/trials?scenario=` | Each Trial of one Scenario with its stored response and Judge reasons   | 200     |
 | `DELETE /evaluation-reports/:setupKey`               | Delete a Report (all its Runs and Trials)                               | 200     |
 | `GET /evaluation-compare?a=&b=`                      | Compare two Reports by Setup Key                                        | 200     |
@@ -62,6 +63,17 @@ A request names a **scope**, a **Candidate** and, optionally, a **Judge**:
 
 A user skill's own cases are edited with the existing `GET/PUT /skills/:name/evals`, which also accepts the
 typed `checks` (`contains`, `not_contains`, `calls_tool`, `not_calls_tool`, `matches`) beside `assertions`.
+
+## Exporting a Report
+
+`GET /evaluation-reports/:setupKey/export` answers `application/yaml` with a
+`Content-Disposition` file name (`evaluation-<model>-<date>.yaml`). The document
+carries `format: amazing-hashbrown-evaluation-report`, `formatVersion` (1),
+`exportedAt`, `catalogVersion`, then the same `report`, `headline`, `levers`,
+`regression`, `judgeCheck` and `skillChanged` the Report page reads, and
+`scenarios[]` whose Trials each hold their stored `details`. Details are the
+model's responses, tool calls and Judge reasons as stored; their shape varies
+by Scenario type. Nothing is redacted, so the file can hold private content.
 
 ## Error codes
 

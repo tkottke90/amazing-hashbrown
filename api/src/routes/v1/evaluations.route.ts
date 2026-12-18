@@ -17,6 +17,7 @@ import {
   compareHandler,
   deleteCandidateHandler,
   deleteReportHandler,
+  exportReportHandler,
   getReportHandler,
   getTrialDetailsHandler,
   leaderboardHandler,
@@ -147,6 +148,14 @@ evaluationReportsRouter.get('/', (_req, res) => reply(res, listReportsHandler(re
 evaluationReportsRouter.get('/:setupKey', async (req, res) =>
   reply(res, await getReportHandler(reportDeps(), param(req, 'setupKey'))),
 );
+evaluationReportsRouter.get('/:setupKey/export', async (req, res) => {
+  const result = await exportReportHandler(reportDeps(), param(req, 'setupKey'));
+  if (!result.ok) return sendFailure(res, result);
+  res
+    .type('application/yaml')
+    .set('Content-Disposition', `attachment; filename="${result.data.filename}"`)
+    .send(result.data.yaml);
+});
 evaluationReportsRouter.get('/:setupKey/trials', (req, res) =>
   reply(res, getTrialDetailsHandler(reportDeps(), param(req, 'setupKey'), query(req, 'scenario'))),
 );

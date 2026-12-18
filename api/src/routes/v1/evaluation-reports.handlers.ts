@@ -27,6 +27,7 @@ import {
   type TrialRecord,
   type UserEvaluationsStore,
 } from '@tkottke90/evaluations';
+import { stringify } from 'yaml';
 import { failureEvidenceFrom } from '../../services/evaluations/failure-evidence.js';
 import { conflict, invalid, notFound, ok, type EvaluationResult } from './evaluations.handlers.js';
 
@@ -218,6 +219,76 @@ export function getTrialDetailsHandler(
     }
   }
   return ok(rows);
+}
+
+export const EXPORT_FORMAT = 'amazing-hashbrown-evaluation-report';
+export const EXPORT_FORMAT_VERSION = 1;
+
+export interface ReportExport {
+  filename: string;
+  yaml: string;
+}
+
+// Model names carry slashes and colons ("library/qwen:7b"); keep file names tame.
+function exportFilename(model: string, exportedAt: Date): string {
+  const safe = model
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^[-.]+|[-.]+$/g, '');
+  return `evaluation-${safe || 'report'}-${exportedAt.toISOString().slice(0, 10)}.yaml`;
+}
+
+/**
+ * The whole Report as one shareable YAML document: the same data the Report page
+ * shows, plus what every Trial stored (responses, tool calls, Judge reasons).
+ * Nothing is redacted, so the file can hold private content.
+ */
+export async function exportReportHandler(
+  deps: ReportHandlerDeps,
+  setupKey: string,
+  now: () => Date = () => new Date(),
+): Promise<EvaluationResult<ReportExport>> {
+  const detail = await getReportHandler(deps, setupKey);
+  if (!detail.ok) return detail;
+
+  // Key on the Evaluation too: two Evaluations can share a scenario id.
+  const stored = new Map<string, unknown>();
+  for (const run of deps.store.findRuns({ setupKey })) {
+    for (const trial of deps.store.findTrialDetails(run.runId)) {
+      if (trial.details === undefined) continue;
+      stored.set(
+        `${run.evaluationId}\u0000${trial.scenarioId}\u0000${trial.trialNumber}`,
+        trial.details,
+      );
+    }
+  }
+
+  const scenarios = detail.data.scenarios.map((row) => ({
+    ...row,
+    trials: row.trials.map((t) => {
+      const details = stored.get(
+        `${row.evaluationId}\u0000${row.scenarioId}\u0000${t.trialNumber}`,
+      );
+      return details !== undefined ? { ...t, details } : t;
+    }),
+  }));
+
+  const exportedAt = now();
+  const document = {
+    format: EXPORT_FORMAT,
+    formatVersion: EXPORT_FORMAT_VERSION,
+    exportedAt: exportedAt.toISOString(),
+    catalogVersion: detail.data.report.catalogVersion,
+    ...detail.data,
+    scenarios,
+  };
+
+  const header =
+    "# Evaluation report export. Includes the model's responses and tool calls; check it for private content before sharing.\n";
+  return ok({
+    filename: exportFilename(detail.data.report.candidate.model, exportedAt),
+    yaml: header + stringify(document),
+  });
 }
 
 export function compareHandler(

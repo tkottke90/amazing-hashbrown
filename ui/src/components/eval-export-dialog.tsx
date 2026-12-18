@@ -1,4 +1,5 @@
 import { useEffect } from 'preact/hooks';
+import { downloadYaml } from '@/lib/download-file';
 import { signal, useSignal } from '@preact/signals';
 import { Modal } from '@tkottke90/preact-dialog';
 import { FlaskConical } from 'lucide-preact';
@@ -72,16 +73,6 @@ export function toExportRequest(seq: number, d: ExportDraft): EvalExportRequest 
         ? { ...base, type: 'deterministic', match: d.match, expected: d.expected }
         : null;
   }
-}
-
-// Blob + anchor on purpose (no showSaveFilePicker): deterministic in tests.
-function downloadYaml(filename: string, yaml: string): void {
-  const url = URL.createObjectURL(new Blob([yaml], { type: 'application/yaml' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 export function EvalExportForm({

@@ -12,10 +12,14 @@ import {
   type CandidateIdentity,
   type TrialResult,
 } from '@tkottke90/evaluations';
+import { parse } from 'yaml';
 import {
+  EXPORT_FORMAT,
+  EXPORT_FORMAT_VERSION,
   compareHandler,
   deleteCandidateHandler,
   deleteReportHandler,
+  exportReportHandler,
   getReportHandler,
   getTrialDetailsHandler,
   leaderboardHandler,
@@ -279,6 +283,58 @@ describe('deleting Reports and Candidates', () => {
     const out = deleteCandidateHandler({ store }, candidateKey(candidate()));
     expect(out.ok && out.data.deleted).to.equal(CAPABILITY_IDS.length);
     expect(store.findRuns().every((r) => r.candidate.model === 'other')).to.equal(true);
+  });
+});
+
+describe('exportReportHandler', () => {
+  const at = () => new Date('2026-12-18T10:00:00Z');
+
+  it('answers 404 for an unknown Report [unit]', async () => {
+    expect(await exportReportHandler(deps(), 'nope', at)).to.deep.include({ status: 404 });
+  });
+
+  it('writes YAML that parses back with the Report and its format marker [unit]', async () => {
+    seedReport('a', ['passed', 'failed']);
+    const out = await exportReportHandler(deps(), 'a', at);
+    expect(out.ok).to.equal(true);
+    if (!out.ok) return;
+    const doc = parse(out.data.yaml);
+    expect(doc.format).to.equal(EXPORT_FORMAT);
+    expect(doc.formatVersion).to.equal(EXPORT_FORMAT_VERSION);
+    expect(doc.exportedAt).to.equal('2026-12-18T10:00:00.000Z');
+    expect(doc.report.setupKey).to.equal('a');
+    expect(doc.headline).to.be.a('string');
+  });
+
+  it('includes what each Trial stored, only on the Trials that stored something [unit]', async () => {
+    seedReport('a', ['failed', 'passed'], { details: { response: 'I will look' } });
+    const out = await exportReportHandler(deps(), 'a', at);
+    if (!out.ok) throw new Error('export failed');
+    const trials = parse(out.data.yaml).scenarios[0].trials;
+    expect(trials[0].details).to.deep.equal({ response: 'I will look' });
+    expect(trials[1]).to.not.have.property('details');
+  });
+
+  it('keeps Trials of different Evaluations with the same Scenario id apart [unit]', async () => {
+    seedReport('a', ['failed'], { details: { response: 'first' } });
+    const out = await exportReportHandler(deps(), 'a', at);
+    if (!out.ok) throw new Error('export failed');
+    const rows = parse(out.data.yaml).scenarios as Array<{ evaluationId: string }>;
+    expect(new Set(rows.map((r) => r.evaluationId)).size).to.equal(CAPABILITY_IDS.length);
+  });
+
+  it('names the file after the model and date, safe for any model name [unit]', async () => {
+    seedReport('a', ['passed'], { model: 'Library/Qwen:7B Instruct' });
+    const out = await exportReportHandler(deps(), 'a', at);
+    expect(out.ok && out.data.filename).to.equal(
+      'evaluation-library-qwen-7b-instruct-2026-12-18.yaml',
+    );
+  });
+
+  it('warns in the file itself that responses are included [unit]', async () => {
+    seedReport('a', ['passed']);
+    const out = await exportReportHandler(deps(), 'a', at);
+    expect(out.ok && out.data.yaml.startsWith('# ')).to.equal(true);
   });
 });
 

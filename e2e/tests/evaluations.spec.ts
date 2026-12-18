@@ -465,6 +465,38 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
     await expect(panel).toContainText('no tool call');
   });
 
+  test('a report can be exported as a YAML file', async ({ page }, testInfo) => {
+    await mockBase(page);
+    await page.route('**/api/v1/evaluation-reports/sk-1', (route) =>
+      json(route, {
+        report: report('sk-1', 'qwen3'),
+        headline: 'Recommended as a sub-agent for focused tasks.',
+        levers: [],
+        scenarios: [],
+        regression: null,
+        judgeCheck: null,
+        skillChanged: null,
+      }),
+    );
+    await page.route('**/api/v1/evaluation-reports/sk-1/export', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/yaml',
+        headers: {
+          'Content-Disposition': 'attachment; filename="evaluation-qwen3-2026-12-18.yaml"',
+        },
+        body: 'format: amazing-hashbrown-evaluation-report\n',
+      }),
+    );
+
+    await page.goto('/evaluations/reports/sk-1');
+    await expect(page.getByText(/Includes the model's responses/)).toBeVisible();
+    await pauseBeforeAction(page, testInfo);
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export YAML' }).click();
+    expect((await download).suggestedFilename()).toBe('evaluation-qwen3-2026-12-18.yaml');
+  });
+
   test('two reports can be compared', async ({ page }, testInfo) => {
     await mockBase(page, {
       reports: [report('a', 'qwen3'), report('b', 'llama')],

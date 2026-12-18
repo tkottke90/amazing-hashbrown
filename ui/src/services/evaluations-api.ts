@@ -1,4 +1,4 @@
-import { request } from '@/utils/fetch.utils';
+import { RequestError, request } from '@/utils/fetch.utils';
 import type { EvalCase } from './skills-manage-api';
 import type {
   BatchRequest,
@@ -98,3 +98,17 @@ export const deleteCalibration = (provider: string, model: string): Promise<{ de
   request(`/api/v1/evaluation-calibrations?${calibrationQuery(provider, model)}`, {
     method: 'DELETE',
   });
+
+// The Report as one YAML file (summary plus every Trial's stored details).
+export async function exportReportYaml(
+  setupKey: string,
+): Promise<{ filename: string; yaml: string }> {
+  const res = await fetch(`/api/v1/evaluation-reports/${encodeURIComponent(setupKey)}/export`);
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new RequestError(body.error ?? `Request failed: ${res.status}`, res.status);
+  }
+  const disposition = res.headers.get('Content-Disposition') ?? '';
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'evaluation-report.yaml';
+  return { filename, yaml: await res.text() };
+}

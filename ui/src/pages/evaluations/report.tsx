@@ -15,7 +15,13 @@ import { SetupDifferences } from '@/components/evaluations/setup-differences';
 import { TrialDots, type TrialDot } from '@/components/evaluations/trial-dots';
 import { VerdictPill } from '@/components/evaluations/verdict-pill';
 import { useTitle } from '@/hooks/use-title';
-import { deleteReport, getReport, getTrialDetails } from '@/services/evaluations-api';
+import {
+  deleteReport,
+  exportReportYaml,
+  getReport,
+  getTrialDetails,
+} from '@/services/evaluations-api';
+import { downloadYaml } from '@/lib/download-file';
 import type {
   CapabilityId,
   ReportDetail,
@@ -166,6 +172,7 @@ export function EvaluationReportView({ setupKey }: { path?: string; setupKey?: s
   const detail = useSignal<ReportDetail | null>(null);
   const error = useSignal<string | null>(null);
   const confirming = useSignal(false);
+  const exportError = useSignal<string | null>(null);
 
   useEffect(() => {
     detail.value = null;
@@ -184,6 +191,16 @@ export function EvaluationReportView({ setupKey }: { path?: string; setupKey?: s
     } catch (err) {
       confirming.value = false;
       error.value = err instanceof Error ? err.message : 'Could not delete';
+    }
+  }
+
+  async function exportYaml() {
+    exportError.value = null;
+    try {
+      const { filename, yaml } = await exportReportYaml(setupKey ?? '');
+      downloadYaml(filename, yaml);
+    } catch (err) {
+      exportError.value = err instanceof Error ? err.message : 'Could not export';
     }
   }
 
@@ -231,6 +248,20 @@ export function EvaluationReportView({ setupKey }: { path?: string; setupKey?: s
                     Use these settings in Providers
                   </a>
                 )}
+                <div class="space-y-1">
+                  <Button variant="outline" size="sm" onClick={() => void exportYaml()}>
+                    Export YAML
+                  </Button>
+                  <p class="text-xs text-muted-foreground">
+                    Includes the model's responses and tool calls. Check it for anything private
+                    before sharing.
+                  </p>
+                  {exportError.value && (
+                    <p role="alert" class="text-xs text-destructive">
+                      {exportError.value}
+                    </p>
+                  )}
+                </div>
                 <p data-testid="headline" class="text-sm">
                   {d.headline}
                 </p>
