@@ -1,7 +1,7 @@
 ---
 title: Read the graph
 order: 4
-updated: 2026-12-14
+updated: 2026-12-18
 ---
 
 The **Graph** view draws the wiki as a network. Use it to see which pages are central, which are isolated, and where domains connect.
@@ -20,8 +20,8 @@ The **Graph** view draws the wiki as a network. Use it to see which pages are ce
 - Select **Open in editor** in that card to jump to the page in the **Document** view.
 - Select **Recenter graph** to fit everything back on screen.
 
-## Filter by domain
+## Focus the graph on a page
 
-Above the graph, one button per wiki domain shows its color and name. Select a button to hide or show that domain's pages. A dimmed button means that domain is hidden.
+Hover a dot to open its card and select **Pin**. The graph collapses to the pinned pages and the pages they link to directly in the domains you have shown; everything else hides, and the remaining dots resize to the smaller view. A pinned dot gets a solid ring in the primary color — a pinned page marked `contested` loses its dashed outline while it stays pinned.
 
-For what a domain is, see [LLM Wiki as agent memory](/docs/wiki/llm-wiki/).
+Select **Unpin** in a pinned page's card to remove it from the focus. Pins survive switching between the **Graph** and **Document** views. Select **Clear focus** at the bottom right of the graph to unpin everything at once; its tooltip shows how many pages are pinned. Leaving the Wiki page clears the pins.

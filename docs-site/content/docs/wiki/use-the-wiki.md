@@ -1,7 +1,7 @@
 ---
 title: Use the wiki
 order: 2
-updated: 2026-12-14
+updated: 2026-12-18
 redirectFrom:
   - /docs/guides/use-the-wiki/
 ---
@@ -18,7 +18,7 @@ The practical ways to put knowledge in the wiki and get it back out. For the ide
 
 ## Get it back out
 
-- **Browse.** See [Browse and read pages](/docs/wiki/browse-pages/) and [Read the graph](/docs/wiki/read-the-graph/).
+- **Browse.** See [Browse and read pages](/docs/wiki/browse-pages/) and [Read the graph](/docs/wiki/read-the-graph/), including how to focus the graph on a page.
 - **Ask.** In any chat the agent can search the wiki when it decides to.
 - **Point the agent at a page.** Stage a page on your message as a wiki reference, so its content is read into that turn. See [Attachments](/docs/chats/attachments/).
 - **Point the agent at a domain.** [Orient a chat to a wiki](/docs/chats/orient-to-wiki/) to make a domain's overview part of every reply.
