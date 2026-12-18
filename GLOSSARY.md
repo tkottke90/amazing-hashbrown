@@ -234,6 +234,16 @@ A mechanical, agent-independent way for a user to orient a conversation to a Wik
 A thread's single, currently-active Wiki Domain for ambient context, persisted as `threads.active_wiki_id`. Set (or cleared) only via the chat-input "Orient to wiki" menu — never by the agent's own self-triggered `wiki_orient` tool calls, which are a separate, untouched mechanism and don't write this field. Makes the domain's full orientation content (schema, index, recent log) part of the model's system prompt fresh on every subsequent model call (`wiki-orientation-context.middleware.ts`), without a tool call or an LLM turn, and surfaces only a small confirmation card in the chat timeline — the wiki's name and short description, never a generated summary.
 _Avoid_: Active wiki, bound wiki (that's a workspace's separate write-target binding), wiki context
 
+# Wiki Graph
+
+The Graph view on the Wiki page: the wiki drawn as dots (pages) and lines (links) that the user can filter by domain, pin, and rearrange.
+
+## Language
+
+**Pin**:
+A user-set marker on a graph node that collapses the Graph view to that page and the pages it links to directly within the currently shown domains, hiding every other page and resizing the survivors. Held in memory for the session only: pins survive switching between the Graph and Document views and are cleared when the Wiki page is unmounted, wholesale via the graph's Clear focus button. Unrelated to the Pinned Provider concept and to a Git Anchor.
+_Avoid_: Select, highlight, focus (alone - "focus the graph on a page" is fine)
+
 # Skill Invocation & Runtime Access
 
 How a running skill learns which skill is currently active, and reaches its own scripts and reference docs at runtime instead of only getting its body text injected once.
