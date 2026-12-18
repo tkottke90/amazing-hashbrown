@@ -29,6 +29,10 @@ export interface RunTrialInput {
   now?: () => number;
 }
 
+function formatLimit(ms: number): string {
+  return ms % 60000 === 0 ? `${ms / 60000} min` : `${Math.round(ms / 1000)} s`;
+}
+
 class TimedOut extends Error {}
 
 // The Scenario itself cannot run (e.g. a skill case points at a missing or
@@ -102,7 +106,9 @@ export async function runTrial(input: RunTrialInput): Promise<TrialOutcome> {
         errorKind: err instanceof TimedOut ? 'timed_out' : 'provider_error',
         latencyMs: now() - started,
         errorMessage:
-          err instanceof TimedOut ? `Timed out after ${input.timeoutMs}ms` : String(err),
+          err instanceof TimedOut
+            ? `No answer within ${formatLimit(input.timeoutMs)} (the time limit, set in Settings > Evaluations)`
+            : String(err),
       };
     }
   }

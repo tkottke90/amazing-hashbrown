@@ -201,6 +201,8 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
       capability: 'calls_tools',
       setupKey: 'sk-1',
       status,
+      evaluationName: 'Calls tools (core)',
+      plannedTrials: 2,
       trials: { passed, failed: 0, errored: 0, unscored: 0 },
     });
     const frames = [
@@ -211,6 +213,10 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
         endedAt: null,
         stopReason: null,
         finished: false,
+        candidate: { provider: 'local', model: 'qwen' },
+        judge: null,
+        warming: null,
+        current: null,
         runs: [run('queued', 0)],
       },
       {
@@ -262,10 +268,66 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
     expect(starts.map((s) => !!s.confirmed)).toEqual([false, true]);
     await expect(page.getByText('The run finished.')).toBeVisible();
     await expect(page.getByLabel('Tries so far')).toContainText('2 passed');
+    await expect(page.getByText('Calls tools (core)')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open the report' })).toHaveAttribute(
       'href',
       '/evaluations/reports/sk-1',
     );
+  });
+
+  test('a running check shows which Evaluation and try is running, and a banner elsewhere', async ({
+    page,
+  }) => {
+    const running = {
+      batchId: 'b1',
+      createdAt: 'x',
+      endedAt: null,
+      stopReason: null,
+      finished: false,
+      candidate: { provider: 'local', model: 'qwen' },
+      judge: null,
+      warming: null,
+      current: {
+        runId: 'r1',
+        evaluationName: 'Calls tools (core)',
+        scenarioId: 'tc-003',
+        trialNumber: 2,
+        startedAt: new Date().toISOString(),
+        timeoutMs: 300000,
+      },
+      runs: [
+        {
+          runId: 'r1',
+          evaluationId: 'ev-tools',
+          capability: 'calls_tools',
+          setupKey: 'sk-1',
+          status: 'running',
+          evaluationName: 'Calls tools (core)',
+          plannedTrials: 4,
+          trials: { passed: 1, failed: 0, errored: 0, unscored: 0 },
+        },
+      ],
+    };
+    await page.route('**/api/v1/evaluation-batches/active', (route) =>
+      json(route, { batch: running }),
+    );
+    await page.route('**/api/v1/evaluation-batches/b1/events', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body: `data: ${JSON.stringify({ type: 'snapshot', ...running })}\n\n`,
+      }),
+    );
+
+    await page.goto('/evaluations');
+    const banner = page.getByRole('link', { name: /Run in progress/ });
+    await expect(banner).toContainText('Calls tools (core), tc-003');
+    await expect(page.getByLabel('An evaluation is running')).toBeVisible();
+
+    await banner.click();
+    await expect(page).toHaveURL(/\/evaluations\/batches\/b1$/);
+    await expect(page.getByText('Now running')).toBeVisible();
+    await expect(page.getByText(/Try 2 · waiting .* gives up after 5 min/)).toBeVisible();
   });
 
   test('a report opens down to a single try', async ({ page }, testInfo) => {

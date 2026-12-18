@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/preact';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 
 const mockRoute = jest.fn();
 let mockQuery: Record<string, string> = {};
@@ -396,6 +396,46 @@ describe('EvaluationBatchView', () => {
       '/evaluations/reports/sk-1',
     );
     expect(es.closed).toBe(true);
+  });
+
+  it('names each Run by its Evaluation and shows the call in flight with its elapsed time', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-17T10:02:05Z') });
+    try {
+      render(<EvaluationBatchView id="b1" />);
+      const es = FakeEventSource.instances[0]!;
+      es.emit({ type: 'snapshot', ...batch() });
+      act(() => {
+        es.emit({
+          type: 'trial_started',
+          batchId: 'b1',
+          runId: 'r1',
+          scenarioId: 'tc-003',
+          trialNumber: 2,
+          startedAt: '2026-12-17T10:00:00Z',
+          timeoutMs: 300000,
+        });
+      });
+      expect(await screen.findByText('Now running')).toBeInTheDocument();
+      expect(screen.getByText(/tc-003/)).toBeInTheDocument();
+      expect(screen.getByText(/Try 2 · waiting 2:05 · gives up after 5 min/)).toBeInTheDocument();
+      expect(screen.getByText('Writes well')).toBeInTheDocument();
+      act(() => {
+        jest.advanceTimersByTime(3000);
+      });
+      expect(screen.getByText(/waiting 2:08/)).toBeInTheDocument();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('says a model is warming up before the first try starts', async () => {
+    render(<EvaluationBatchView id="b1" />);
+    const es = FakeEventSource.instances[0]!;
+    es.emit({ type: 'snapshot', ...batch() });
+    act(() => {
+      es.emit({ type: 'warming_up', batchId: 'b1', model: 'qwen' });
+    });
+    expect(await screen.findByText('Warming up qwen')).toBeInTheDocument();
   });
 
   it('closes the stream when it opens on an already-finished batch', async () => {

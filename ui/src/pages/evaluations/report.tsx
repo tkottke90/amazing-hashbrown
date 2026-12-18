@@ -32,6 +32,11 @@ function TrialPanel({ row }: { row: TrialDetailRow }) {
         Try {row.trialNumber}: {row.result}
         {row.errorKind ? ` (${row.errorKind.replace('_', ' ')})` : ''}
       </div>
+      {readable.error && (
+        <p role="alert" class="text-xs text-destructive">
+          {readable.error}
+        </p>
+      )}
       {readable.response && (
         <div>
           <div class="text-xs text-muted-foreground">What the model said</div>
@@ -51,7 +56,7 @@ function TrialPanel({ row }: { row: TrialDetailRow }) {
           ))}
         </ul>
       )}
-      {!readable.response && readable.checks.length === 0 && readable.raw && (
+      {!readable.response && !readable.error && readable.checks.length === 0 && readable.raw && (
         <pre class="max-h-60 overflow-auto text-xs">{readable.raw}</pre>
       )}
       {!readable.raw && <p class="text-muted-foreground">No details were stored for this try.</p>}

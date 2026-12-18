@@ -19,4 +19,19 @@ describe('warmUp', () => {
     } as unknown as BaseChatModel;
     expect(await warmUp(model)).to.equal(false);
   });
+
+  it('cancels a warm-up call that outlasts the timeout [unit]', async () => {
+    let cancelled = false;
+    const model = {
+      invoke: (_i: unknown, o?: { signal?: AbortSignal }) =>
+        new Promise((_res, rej) =>
+          o?.signal?.addEventListener('abort', () => {
+            cancelled = true;
+            rej(new Error('aborted'));
+          }),
+        ),
+    } as unknown as BaseChatModel;
+    expect(await warmUp(model, undefined, 20)).to.equal(false);
+    expect(cancelled, 'a hung model load must be cancelled, not left running').to.equal(true);
+  });
 });

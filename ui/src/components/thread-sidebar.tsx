@@ -50,6 +50,7 @@ import {
 import { queueState, refreshQueue } from '@/hooks/use-tasks';
 import { fetchTasks } from '@/services/tasks-api';
 import { confirmNavigateAway } from '@/hooks/use-settings-guard';
+import { useActiveEvaluation } from '@/hooks/use-active-evaluation';
 import { useIsMobileViewport } from '@/hooks/use-is-mobile-viewport';
 import { formatRelativeTime } from '@/lib/format-relative-time';
 
@@ -282,6 +283,7 @@ export function ThreadSidebar() {
   const { url, route } = useLocation();
   const inboxCount = useSignal(0);
   const isMobile = useIsMobileViewport();
+  const activeEvaluation = useActiveEvaluation();
 
   const mobileThreadCount = useSignal(4);
   const threadContainer = useRef<HTMLDivElement>(null);
@@ -410,6 +412,13 @@ export function ThreadSidebar() {
       >
         <FlaskConical className="size-4 shrink-0" />
         Evaluations
+        {activeEvaluation.value && (
+          <span
+            role="status"
+            aria-label="An evaluation is running"
+            className="ml-auto size-2 animate-pulse rounded-full bg-green-500"
+          />
+        )}
       </a>
       <a
         href="/threads"

@@ -10,11 +10,12 @@ import {
   type StoredEvalCase,
 } from '@tkottke90/evaluations';
 import type { AnyProviderConfig, EvaluationsConfig } from '../../config/env.js';
-import type { BatchPlan } from '../../services/evaluations/evaluation-orchestrator.js';
+import type { BatchPlan, LiveStatus } from '../../services/evaluations/evaluation-orchestrator.js';
 import type { SkillPlanInputResult } from '../../services/evaluations/skill-plan-input.js';
 import {
   batchSnapshot,
   estimateHandler,
+  getActiveBatchHandler,
   getBatchHandler,
   listEvaluationsHandler,
   startBatchHandler,
@@ -77,6 +78,9 @@ const catalog = {
 
 const skillCase: StoredEvalCase = { id: 1, prompt: 'p', expected_output: 'e' };
 
+let live: LiveStatus | null = null;
+let activeId: string | null = null;
+
 function makeDeps(o: Partial<EvaluationHandlerDeps> = {}): EvaluationHandlerDeps {
   return {
     store,
@@ -86,6 +90,8 @@ function makeDeps(o: Partial<EvaluationHandlerDeps> = {}): EvaluationHandlerDeps
         return { batchId: 'b-new', runIds: ['r1'], done: Promise.resolve() };
       },
       stopBatch: () => stopResult,
+      liveStatus: () => live,
+      activeBatchId: () => activeId,
     },
     getCatalog: () => catalog,
     loadSkill: async (scope): Promise<SkillPlanInputResult> =>
@@ -125,6 +131,8 @@ beforeEach(() => {
   db = openDatabase(join(dir, 'test.db'));
   store = new UserEvaluationsStore(db);
   started = [];
+  live = null;
+  activeId = null;
   stopResult = true;
 });
 afterEach(() => {
@@ -289,6 +297,8 @@ describe('startBatchHandler', () => {
       orchestrator: {
         startBatch: () => ({ batchId: 'b', runIds: [], done: Promise.reject(new Error('boom')) }),
         stopBatch: () => true,
+        liveStatus: () => null,
+        activeBatchId: () => null,
       },
     });
     const out = await startBatchHandler(deps, body());
@@ -329,7 +339,7 @@ describe('batch state', () => {
 
   it('reports each Run with its Trial tallies and whether the Batch is finished [unit]', () => {
     seed();
-    const out = getBatchHandler({ store }, 'b1');
+    const out = getBatchHandler({ store, orchestrator: makeDeps().orchestrator }, 'b1');
     expect(out.ok && out.data.finished).to.equal(false);
     expect(out.ok && out.data.runs[0]).to.deep.include({ runId: 'r1', status: 'queued' });
     expect(out.ok && out.data.runs[0]!.trials).to.deep.equal({
@@ -346,8 +356,46 @@ describe('batch state', () => {
     expect(batchSnapshot(store, 'b1')).to.deep.include({ finished: true, stopReason: 'user' });
   });
 
+  it('adds what the running Batch is doing right now to its snapshot [unit]', () => {
+    seed();
+    live = {
+      batchId: 'b1',
+      candidate: { provider: 'lemonade', model: 'm' },
+      judge: null,
+      warming: null,
+      current: {
+        runId: 'r1',
+        evaluationName: 'Calls tools (core)',
+        scenarioId: 's1',
+        trialNumber: 2,
+        startedAt: '2026-12-01T00:00:05Z',
+        timeoutMs: 300000,
+      },
+      runs: { r1: { evaluationName: 'Calls tools (core)', plannedTrials: 16 } },
+    };
+    const out = getBatchHandler({ store, orchestrator: makeDeps().orchestrator }, 'b1');
+    expect(out.ok && out.data.current?.trialNumber, 'the page needs the call in flight').to.equal(
+      2,
+    );
+    expect(out.ok && out.data.runs[0]).to.deep.include({
+      evaluationName: 'Calls tools (core)',
+      plannedTrials: 16,
+    });
+  });
+
+  it('returns the running Batch, or null when nothing is running [unit]', () => {
+    seed();
+    const deps = makeDeps();
+    expect(getActiveBatchHandler(deps)).to.deep.equal({ ok: true, data: { batch: null } });
+    activeId = 'b1';
+    const out = getActiveBatchHandler(deps);
+    expect(out.ok && out.data.batch?.batchId).to.equal('b1');
+  });
+
   it('answers 404 for an unknown Batch [unit]', () => {
-    expect(getBatchHandler({ store }, 'nope')).to.deep.include({ ok: false, status: 404 });
+    expect(
+      getBatchHandler({ store, orchestrator: makeDeps().orchestrator }, 'nope'),
+    ).to.deep.include({ ok: false, status: 404 });
     expect(batchSnapshot(store, 'nope')).to.equal(null);
   });
 

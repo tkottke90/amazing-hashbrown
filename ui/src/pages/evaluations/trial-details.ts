@@ -10,6 +10,8 @@ export interface CheckVerdict {
 
 export interface ReadableTrial {
   response: string | null;
+  /** Why the try errored (a timeout, a provider error), when it did. */
+  error: string | null;
   checks: CheckVerdict[];
   raw: string;
 }
@@ -44,7 +46,7 @@ function readChecks(value: unknown): CheckVerdict[] {
 
 export function readTrialDetails(details: unknown): ReadableTrial {
   const raw = details === undefined ? '' : JSON.stringify(details, null, 2);
-  if (!isRecord(details)) return { response: null, checks: [], raw };
+  if (!isRecord(details)) return { response: null, error: null, checks: [], raw };
 
   // A Judge's per-criterion reasons can sit on the Trial itself or one level down.
   const judge = isRecord(details.responseJudge) ? details.responseJudge : details;
@@ -52,6 +54,7 @@ export function readTrialDetails(details: unknown): ReadableTrial {
 
   return {
     response: firstString(details, ['response', 'actualOutput']),
+    error: firstString(details, ['error']),
     checks,
     raw,
   };

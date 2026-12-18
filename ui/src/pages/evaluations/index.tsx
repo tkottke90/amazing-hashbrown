@@ -9,6 +9,7 @@ import {
   refreshEvaluations,
   reports,
 } from '@/hooks/use-evaluations';
+import { useActiveEvaluation } from '@/hooks/use-active-evaluation';
 import { useTitle } from '@/hooks/use-title';
 import { CheckModelCard } from './check-model-card';
 import { Leaderboard } from './leaderboard';
@@ -17,6 +18,7 @@ import { RecentReports } from './recent-reports';
 // path prop is consumed by preact-iso's Router for route matching
 export function EvaluationsView(_props: { path?: string }) {
   useTitle('Evaluations');
+  const active = useActiveEvaluation();
   const { query } = useLocation();
 
   useEffect(() => {
@@ -42,6 +44,25 @@ export function EvaluationsView(_props: { path?: string }) {
               </p>
             </div>
           </div>
+
+          {active.value && (
+            <a
+              href={`/evaluations/batches/${active.value.batchId}`}
+              class="flex items-center gap-2 rounded-lg border border-green-600/40 bg-green-600/10 px-4 py-3 text-sm"
+            >
+              <span class="size-2 animate-pulse rounded-full bg-green-500" />
+              <span class="font-medium">Run in progress</span>
+              <span class="text-muted-foreground">
+                {active.value.candidate ? `${active.value.candidate.model}: ` : ''}
+                {active.value.current
+                  ? `${active.value.current.evaluationName}, ${active.value.current.scenarioId}`
+                  : active.value.warming
+                    ? `warming up ${active.value.warming}`
+                    : 'starting'}
+              </span>
+              <span class="ml-auto text-primary">View →</span>
+            </a>
+          )}
 
           <CheckModelCard initial={initial} />
 

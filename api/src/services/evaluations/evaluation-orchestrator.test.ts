@@ -156,6 +156,40 @@ describe('EvaluationOrchestrator', () => {
     expect(seeds.slice(1)).to.deep.equal([100, 101]);
   });
 
+  it('cancels the model request when a Trial times out, before the retry starts [orchestration]', async () => {
+    const aborted: boolean[] = [];
+    // Hangs until its call is aborted, like a request to a busy local server.
+    const hanging = {
+      invoke: (input: unknown, options?: { signal?: AbortSignal }) =>
+        new Promise((resolve, reject) => {
+          if (Array.isArray(input)) return resolve('ready'); // the warm-up call
+          options?.signal?.addEventListener('abort', () => {
+            aborted.push(true);
+            reject(new Error('aborted'));
+          });
+        }),
+    } as unknown as BaseChatModel;
+    const execute: ScenarioExecutor = async (_scenario, ctx) => {
+      if (aborted.length === 0) await ctx.candidate.invoke('q');
+      return { passed: true };
+    };
+    const o = build(execute, { buildCandidate: () => hanging, timeoutFor: () => 20 });
+    const onlyOne = plan({ evaluations: [plan().evaluations[1]!], trialsPerScenario: 1 });
+    await o.startBatch({
+      ...onlyOne,
+      evaluations: [
+        { ...onlyOne.evaluations[0]!, scenarios: [onlyOne.evaluations[0]!.scenarios[0]!] },
+      ],
+    }).done;
+    expect(
+      aborted,
+      'the timed-out request should have been aborted, not left running',
+    ).to.have.length(1);
+    expect(store.findRuns()[0]!.trials[0]!.result, 'the retry should then succeed').to.equal(
+      'passed',
+    );
+  });
+
   it('runs a second Batch only after the first finishes [orchestration]', async () => {
     const order: string[] = [];
     let release!: () => void;
@@ -334,16 +368,45 @@ describe('EvaluationOrchestrator', () => {
     expect(stored).to.deep.equal([1, 2]);
   });
 
-  it('emits run_started, trial_finished, run_finished and batch_finished in order [orchestration]', async () => {
+  it('emits warming_up, run_started, then trial_started before each trial_finished [orchestration]', async () => {
     await build(pass).startBatch(
       plan({ trialsPerScenario: 1, evaluations: [plan().evaluations[1]!] }),
     ).done;
     expect(seen.map((e) => e.type)).to.deep.equal([
+      'warming_up',
       'run_started',
+      'trial_started',
       'trial_finished',
       'run_finished',
       'batch_finished',
     ]);
+  });
+
+  it('reports what a running Batch is doing right now through liveStatus [orchestration]', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const execute: ScenarioExecutor = async () => {
+      await gate;
+      return { passed: true };
+    };
+    const o = build(execute);
+    const { batchId, done } = o.startBatch(plan());
+    await new Promise((r) => setTimeout(r, 10));
+    const live = o.liveStatus(batchId);
+    expect(o.activeBatchId()).to.equal(batchId);
+    expect(live?.current, 'a Trial is in flight, so the UI can say which one').to.include({
+      evaluationName: plan().evaluations[0]!.name,
+      trialNumber: 1,
+      timeoutMs: 1000,
+    });
+    const first = Object.values(live!.runs)[0]!;
+    expect(first.plannedTrials, 'scenarios x trials, for the progress bar').to.equal(
+      plan().evaluations[0]!.scenarios.length * 2,
+    );
+    release();
+    await done;
+    expect(o.liveStatus(batchId), 'nothing is live once the Batch ended').to.equal(null);
+    expect(o.activeBatchId()).to.equal(null);
   });
 
   it('keeps running later Batches after one throws unexpectedly [orchestration]', async () => {

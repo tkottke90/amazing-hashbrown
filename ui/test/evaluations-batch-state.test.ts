@@ -1,4 +1,11 @@
-import { applyBatchMessage, batchProgress, emptyBatchView } from '@/pages/evaluations/batch-state';
+import {
+  applyBatchMessage,
+  batchProgress,
+  emptyBatchView,
+  formatElapsed,
+  formatLimit,
+  runProgress,
+} from '@/pages/evaluations/batch-state';
 import { batch } from './fixtures/evaluations';
 
 const withSnapshot = () => applyBatchMessage(emptyBatchView, { type: 'snapshot', ...batch() });
@@ -103,5 +110,68 @@ describe('batchProgress', () => {
     const b = batch();
     b.runs[0]!.status = 'complete';
     expect(batchProgress(b)).toEqual({ done: 1, total: 2 });
+  });
+});
+
+describe('live progress messages', () => {
+  it('records the call in flight on trial_started and clears it on trial_finished', () => {
+    const started = applyBatchMessage(withSnapshot(), {
+      type: 'trial_started',
+      batchId: 'b1',
+      runId: 'r1',
+      scenarioId: 'tc-001',
+      trialNumber: 1,
+      startedAt: '2026-12-17T10:00:00Z',
+      timeoutMs: 300000,
+    });
+    expect(started.batch?.current).toMatchObject({
+      evaluationName: 'Calls tools (core)',
+      scenarioId: 'tc-001',
+      timeoutMs: 300000,
+    });
+    const finished = applyBatchMessage(started, {
+      type: 'trial_finished',
+      batchId: 'b1',
+      runId: 'r1',
+      scenarioId: 'tc-001',
+      trialNumber: 1,
+      result: 'passed',
+    });
+    expect(finished.batch?.current).toBeNull();
+  });
+
+  it('shows the warming-up model until the first call starts', () => {
+    const warming = applyBatchMessage(withSnapshot(), {
+      type: 'warming_up',
+      batchId: 'b1',
+      model: 'qwen',
+    });
+    expect(warming.batch?.warming).toBe('qwen');
+    const started = applyBatchMessage(warming, {
+      type: 'trial_started',
+      batchId: 'b1',
+      runId: 'r1',
+      scenarioId: 's',
+      trialNumber: 1,
+      startedAt: '2026-12-17T10:00:00Z',
+      timeoutMs: 1000,
+    });
+    expect(started.batch?.warming).toBeNull();
+  });
+});
+
+describe('runProgress, formatLimit and formatElapsed', () => {
+  it('reports finished tries as a share of the plan, or null when the plan is unknown', () => {
+    const run = batch().runs[0]!;
+    expect(runProgress({ ...run, trials: { passed: 1, failed: 0, errored: 1, unscored: 0 } })).toBe(
+      0.5,
+    );
+    expect(runProgress({ ...run, plannedTrials: null })).toBeNull();
+  });
+
+  it('formats limits and elapsed time for people', () => {
+    expect(formatLimit(300000)).toBe('5 min');
+    expect(formatLimit(90000)).toBe('90 s');
+    expect(formatElapsed('2026-12-17T10:00:00Z', Date.parse('2026-12-17T10:01:05Z'))).toBe('1:05');
   });
 });

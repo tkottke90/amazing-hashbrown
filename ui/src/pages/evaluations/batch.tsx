@@ -1,11 +1,11 @@
 import { useSignal } from '@preact/signals';
+import { useEffect } from 'preact/hooks';
 import { Layout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
-import { CAPABILITY_LABELS } from '@/components/evaluations/labels';
 import { useTitle } from '@/hooks/use-title';
 import { stopBatch } from '@/services/evaluations-api';
-import type { BatchStopReason, RunProgress } from '@/services/evaluations-types';
-import { batchProgress } from './batch-state';
+import type { BatchSnapshot, BatchStopReason, RunProgress } from '@/services/evaluations-types';
+import { batchProgress, formatElapsed, formatLimit, runProgress } from './batch-state';
 import { useEvaluationBatch } from './use-evaluation-batch';
 
 const STOP_MESSAGES: Record<BatchStopReason, string> = {
@@ -19,10 +19,10 @@ const STOP_MESSAGES: Record<BatchStopReason, string> = {
 
 function RunRow({ run, waiting }: { run: RunProgress; waiting: boolean }) {
   const t = run.trials;
-  const name = run.capability ? CAPABILITY_LABELS[run.capability] : run.evaluationId;
+  const progress = runProgress(run);
   return (
     <li class="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3 text-sm">
-      <span class="min-w-40 flex-1 font-medium">{name}</span>
+      <span class="min-w-40 flex-1 font-medium">{run.evaluationName}</span>
       <span class="text-xs text-muted-foreground">
         {waiting
           ? 'Waiting for the model…'
@@ -36,12 +36,66 @@ function RunRow({ run, waiting }: { run: RunProgress; waiting: boolean }) {
                   ? 'Stopped'
                   : 'Interrupted'}
       </span>
+      {progress !== null && (
+        <progress
+          class="h-1.5 w-24"
+          value={progress}
+          max={1}
+          aria-label={`${run.evaluationName} progress`}
+        />
+      )}
       <span class="tabular-nums text-xs" aria-label="Tries so far">
         {t.passed} passed · {t.failed} failed
         {t.errored > 0 ? ` · ${t.errored} errored` : ''}
         {t.unscored > 0 ? ` · ${t.unscored} not scored` : ''}
       </span>
     </li>
+  );
+}
+
+// A clock that ticks once a second while mounted, so "how long has this call
+// been running" moves even when no event arrives.
+function useNow(active: boolean): number {
+  const now = useSignal(Date.now());
+  useEffect(() => {
+    if (!active) return;
+    now.value = Date.now();
+    const id = setInterval(() => (now.value = Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [active]);
+  return now.value;
+}
+
+function NowRunning({ batch }: { batch: BatchSnapshot }) {
+  const now = useNow(batch.current !== null);
+  if (batch.warming && !batch.current) {
+    return (
+      <div role="status" class="rounded-lg border border-border bg-muted/40 p-4 text-sm">
+        <p class="font-medium">Warming up {batch.warming}</p>
+        <p class="mt-1 text-muted-foreground">
+          A local model loads on its first call, which can take a few minutes. No tries are counted
+          yet.
+        </p>
+      </div>
+    );
+  }
+  const c = batch.current;
+  if (!c) return null;
+  return (
+    <div role="status" class="rounded-lg border border-green-600/40 bg-green-600/10 p-4 text-sm">
+      <p class="flex items-center gap-2 font-medium">
+        <span class="size-2 animate-pulse rounded-full bg-green-500" />
+        Now running
+      </p>
+      <p class="mt-2">
+        <span class="font-medium">{c.evaluationName}</span>
+        <span class="text-muted-foreground"> · {c.scenarioId}</span>
+      </p>
+      <p class="mt-1 text-muted-foreground">
+        Try {c.trialNumber} · waiting {formatElapsed(c.startedAt, now)} · gives up after{' '}
+        {formatLimit(c.timeoutMs)}
+      </p>
+    </div>
   );
 }
 
@@ -90,6 +144,18 @@ export function EvaluationBatchView({ id }: { path?: string; id?: string }) {
                   {batchProgress(batch).total} evaluations done.
                 </p>
               )}
+              {batch.candidate && (
+                <p class="text-sm text-muted-foreground">
+                  Model: <span class="text-foreground">{batch.candidate.model}</span>
+                  {batch.judge ? (
+                    <>
+                      {' '}
+                      · Judge: <span class="text-foreground">{batch.judge.model}</span>
+                    </>
+                  ) : null}
+                </p>
+              )}
+              {!batch.finished && <NowRunning batch={batch} />}
               {batch.finished && batch.stopReason && (
                 <p role="status" class="text-sm text-amber-600 dark:text-amber-400">
                   {STOP_MESSAGES[batch.stopReason]}

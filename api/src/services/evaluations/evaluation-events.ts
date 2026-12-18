@@ -25,6 +25,18 @@ export type EvaluationEvent =
       result: TrialResult;
       errorKind?: TrialErrorKind;
     }
+  | {
+      type: 'trial_started';
+      batchId: string;
+      runId: string;
+      scenarioId: string;
+      trialNumber: number;
+      /** ISO time the call began; the UI counts elapsed time from it. */
+      startedAt: string;
+      /** The call is cancelled this long after it starts. */
+      timeoutMs: number;
+    }
+  | { type: 'warming_up'; batchId: string; model: string }
   | { type: 'waiting'; batchId: string; runId: string; waiting: boolean }
   | { type: 'run_finished'; batchId: string; runId: string; status: RunStatus }
   | { type: 'batch_finished'; batchId: string; stopReason: BatchStopReason | null };

@@ -22,6 +22,11 @@ describe('readTrialDetails', () => {
     expect(readTrialDetails({ responseJudge: { criteria } }).checks).toHaveLength(1);
   });
 
+  it('reads the reason a try errored', () => {
+    const out = readTrialDetails({ error: 'No answer within 5 min (the time limit)' });
+    expect(out.error).toBe('No answer within 5 min (the time limit)');
+  });
+
   it('falls back to the raw JSON for a shape it does not know', () => {
     const out = readTrialDetails({ type: 'tool-call', expectedTool: 'x' });
     expect(out.response).toBeNull();

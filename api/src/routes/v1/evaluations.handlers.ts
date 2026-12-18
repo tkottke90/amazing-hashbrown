@@ -12,7 +12,11 @@ import {
 } from '@tkottke90/evaluations';
 import type { AnyProviderConfig, EvaluationsConfig } from '../../config/env.js';
 import { pricingFor, type Estimate } from '../../services/evaluations/estimate.js';
-import type { EvaluationOrchestrator } from '../../services/evaluations/evaluation-orchestrator.js';
+import type {
+  EvaluationOrchestrator,
+  LiveStatus,
+  LiveTrial,
+} from '../../services/evaluations/evaluation-orchestrator.js';
 import {
   buildBuiltInPlan,
   buildSkillPlan,
@@ -101,7 +105,10 @@ export type BatchRequest = z.infer<typeof BatchRequestSchema>;
 
 export interface EvaluationHandlerDeps {
   store: Pick<UserEvaluationsStore, 'findRuns' | 'findLatencies' | 'getBatch' | 'getJudgeCheck'>;
-  orchestrator: Pick<EvaluationOrchestrator, 'startBatch' | 'stopBatch'>;
+  orchestrator: Pick<
+    EvaluationOrchestrator,
+    'startBatch' | 'stopBatch' | 'liveStatus' | 'activeBatchId'
+  >;
   /** null when the Built-In catalog failed to load. */
   getCatalog: () => BuiltInCatalog | null;
   loadSkill: (scope: SkillPlanScope) => Promise<SkillPlanInputResult>;
@@ -281,6 +288,10 @@ export interface RunProgress {
   capability: string | null;
   setupKey: string;
   status: string;
+  /** The Evaluation's own name; falls back to its id once the Batch is over. */
+  evaluationName: string;
+  /** Trials this Run will make; only known while the Batch is live. */
+  plannedTrials: number | null;
   trials: { passed: number; failed: number; errored: number; unscored: number };
 }
 
@@ -291,6 +302,13 @@ export interface BatchSnapshot {
   stopReason: string | null;
   /** Nothing more will happen: the SSE stream ends after sending this. */
   finished: boolean;
+  /** Who is being checked and judged; only known while the Batch is live. */
+  candidate: { provider: string; model: string } | null;
+  judge: { provider: string; model: string } | null;
+  /** The model being warmed up right now. */
+  warming: string | null;
+  /** The call in flight right now. */
+  current: LiveTrial | null;
   runs: RunProgress[];
 }
 
@@ -299,6 +317,7 @@ export interface BatchSnapshot {
 export function batchSnapshot(
   store: Pick<UserEvaluationsStore, 'getBatch' | 'findRuns'>,
   batchId: string,
+  live: LiveStatus | null = null,
 ): BatchSnapshot | null {
   const batch = store.getBatch(batchId);
   if (!batch) return null;
@@ -310,6 +329,8 @@ export function batchSnapshot(
       capability: run.capability,
       setupKey: run.setupKey,
       status: run.status,
+      evaluationName: live?.runs[run.runId]?.evaluationName ?? run.evaluationId,
+      plannedTrials: live?.runs[run.runId]?.plannedTrials ?? null,
       trials: {
         passed: count('passed'),
         failed: count('failed'),
@@ -324,15 +345,29 @@ export function batchSnapshot(
     endedAt: batch.endedAt,
     stopReason: batch.stopReason,
     finished: batch.endedAt !== null,
+    candidate: live?.candidate ?? null,
+    judge: live?.judge ?? null,
+    warming: live?.warming ?? null,
+    current: live?.current ?? null,
     runs,
   };
 }
 
+// The Batch running or queued right now, or none. Lets any page (the sidebar,
+// the Evaluations page) show that something is running without knowing its id.
+export function getActiveBatchHandler(
+  deps: Pick<EvaluationHandlerDeps, 'store' | 'orchestrator'>,
+): EvaluationResult<{ batch: BatchSnapshot | null }> {
+  const batchId = deps.orchestrator.activeBatchId();
+  if (!batchId) return ok({ batch: null });
+  return ok({ batch: batchSnapshot(deps.store, batchId, deps.orchestrator.liveStatus(batchId)) });
+}
+
 export function getBatchHandler(
-  deps: Pick<EvaluationHandlerDeps, 'store'>,
+  deps: Pick<EvaluationHandlerDeps, 'store' | 'orchestrator'>,
   batchId: string,
 ): EvaluationResult<BatchSnapshot> {
-  const snapshot = batchSnapshot(deps.store, batchId);
+  const snapshot = batchSnapshot(deps.store, batchId, deps.orchestrator.liveStatus(batchId));
   return snapshot ? ok(snapshot) : notFound(`Batch "${batchId}" was not found`);
 }
 

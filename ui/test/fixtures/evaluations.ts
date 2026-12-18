@@ -52,6 +52,10 @@ export const batch = (o: Partial<BatchSnapshot> = {}): BatchSnapshot => ({
   endedAt: null,
   stopReason: null,
   finished: false,
+  candidate: { provider: 'lemonade', model: 'qwen' },
+  judge: null,
+  warming: null,
+  current: null,
   runs: [
     {
       runId: 'r1',
@@ -59,6 +63,8 @@ export const batch = (o: Partial<BatchSnapshot> = {}): BatchSnapshot => ({
       capability: 'calls_tools',
       setupKey: 'sk-1',
       status: 'queued',
+      evaluationName: 'Calls tools (core)',
+      plannedTrials: 4,
       trials: { passed: 0, failed: 0, errored: 0, unscored: 0 },
     },
     {
@@ -67,6 +73,8 @@ export const batch = (o: Partial<BatchSnapshot> = {}): BatchSnapshot => ({
       capability: 'writes_well',
       setupKey: 'sk-1',
       status: 'queued',
+      evaluationName: 'Writes well',
+      plannedTrials: 2,
       trials: { passed: 0, failed: 0, errored: 0, unscored: 0 },
     },
   ],

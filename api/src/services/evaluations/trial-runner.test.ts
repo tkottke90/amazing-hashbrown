@@ -81,6 +81,9 @@ describe('runTrial', () => {
       signal: never,
     });
     expect(out).to.include({ result: 'errored', errorKind: 'timed_out' });
+    expect(out.errorMessage, 'the message should say how long and where to change it').to.match(
+      /No answer within .*Settings > Evaluations/,
+    );
   });
 
   it('reports aborted without retrying when the Batch is stopped mid-call [unit]', async () => {

@@ -28,6 +28,9 @@ export const startBatch = (req: BatchRequest): Promise<{ batchId: string; runIds
 export const getBatch = (id: string): Promise<BatchSnapshot> =>
   request(`/api/v1/evaluation-batches/${encodeURIComponent(id)}`);
 
+export const getActiveBatch = (): Promise<{ batch: BatchSnapshot | null }> =>
+  request('/api/v1/evaluation-batches/active');
+
 export const stopBatch = (id: string): Promise<{ stopped: true }> =>
   request(`/api/v1/evaluation-batches/${encodeURIComponent(id)}/stop`, { method: 'POST' });
 

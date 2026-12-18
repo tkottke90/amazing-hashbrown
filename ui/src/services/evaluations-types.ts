@@ -207,6 +207,10 @@ export interface RunProgress {
   capability: CapabilityId | null;
   setupKey: string;
   status: RunStatus;
+  /** The Evaluation's own name (its id once the Batch is over). */
+  evaluationName: string;
+  /** Trials this Run will make; null once the Batch is over. */
+  plannedTrials: number | null;
   trials: { passed: number; failed: number; errored: number; unscored: number };
 }
 
@@ -218,7 +222,24 @@ export interface BatchSnapshot {
   endedAt: string | null;
   stopReason: BatchStopReason | null;
   finished: boolean;
+  candidate: { provider: string; model: string } | null;
+  judge: { provider: string; model: string } | null;
+  /** The model being warmed up right now. */
+  warming: string | null;
+  /** The call in flight right now. */
+  current: CurrentTrial | null;
   runs: RunProgress[];
+}
+
+export interface CurrentTrial {
+  runId: string;
+  evaluationName: string;
+  scenarioId: string;
+  trialNumber: number;
+  /** ISO time this attempt began. */
+  startedAt: string;
+  /** The attempt is cancelled this long after it starts. */
+  timeoutMs: number;
 }
 
 export type BatchEvent =
@@ -239,6 +260,16 @@ export type BatchEvent =
       result: TrialResult;
       errorKind?: TrialErrorKind;
     }
+  | {
+      type: 'trial_started';
+      batchId: string;
+      runId: string;
+      scenarioId: string;
+      trialNumber: number;
+      startedAt: string;
+      timeoutMs: number;
+    }
+  | { type: 'warming_up'; batchId: string; model: string }
   | { type: 'waiting'; batchId: string; runId: string; waiting: boolean }
   | { type: 'run_finished'; batchId: string; runId: string; status: RunStatus }
   | { type: 'batch_finished'; batchId: string; stopReason: BatchStopReason | null };

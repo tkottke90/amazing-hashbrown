@@ -39,6 +39,7 @@ A request names a **scope**, a **Candidate** and, optionally, a **Judge**:
 | `GET /evaluations`                                   | Built-In Evaluations: Capability, Scenario count, how many need a Judge | 200     |
 | `POST /evaluation-estimates`                         | Cost Estimate for a request. No side effects                            | 200     |
 | `POST /evaluation-batches`                           | Start a Batch                                                           | 202     |
+| `GET /evaluation-batches/active`                     | The Batch running or queued now (`{ batch }`, `null` when none)         | 200     |
 | `GET /evaluation-batches/:id`                        | Batch state: each Run with its Trial tallies                            | 200     |
 | `GET /evaluation-batches/:id/events`                 | SSE progress stream                                                     | 200     |
 | `POST /evaluation-batches/:id/stop`                  | Stop now, keeping finished Trials                                       | 200     |
@@ -79,10 +80,21 @@ The confirmation is enforced by the server. The threshold is `evaluations.confir
 
 `GET /evaluation-batches/:id/events` sends `data:` lines of JSON. The first message is always
 `{ "type": "snapshot", ...batch state }` read from storage, so a client that reconnects needs no replay.
-After it come live events: `run_started`, `trial_finished`, `waiting`, `run_finished`, and finally
+After it come live events: `warming_up`, `run_started`, `trial_started`, `trial_finished`, `waiting`, `run_finished`, and finally
 `batch_finished`, after which the server ends the stream. A Batch that has already ended sends the snapshot
 (`finished: true`) and closes. Events are written to storage before they are emitted, so the snapshot never
 lags behind what was streamed.
+
+While a Batch is live, the snapshot also carries `candidate`, `judge`, `warming` (the model loading on its
+first call) and `current` (the call in flight: Evaluation name, Scenario, try number, `startedAt`, `timeoutMs`),
+and each Run carries its `evaluationName` and `plannedTrials`. These are held in memory, not stored, so they are
+`null` once the Batch has ended. `trial_started` fires once per attempt, so a retry restarts the clock.
+
+## Timeouts
+
+A Trial's call is cancelled at the limit (`hostedTimeoutMs` or `localTimeoutMs`), not just abandoned: the model
+request is aborted so a single-request server such as Lemonade is free for the retry. A Trial that times out twice
+is stored as errored with the reason ("No answer within 5 min ...").
 
 ## Things worth knowing
 

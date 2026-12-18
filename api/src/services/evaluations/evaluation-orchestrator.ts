@@ -21,6 +21,7 @@ import {
 import { costOf } from './estimate.js';
 import { EvaluationEvents } from './evaluation-events.js';
 import { runTrial, type TrialExecution } from './trial-runner.js';
+import { withSignal } from './abortable-model.js';
 import { warmUp } from './warm-up.js';
 
 // One Scenario of an Evaluation, ready to run. `spec` is opaque here: the
@@ -97,6 +98,30 @@ interface QueuedBatch {
   plan: BatchPlan;
   runIds: string[];
   controller: AbortController;
+  /** The model being warmed up right now, if any. */
+  warming: string | null;
+  /** The Trial whose call is in flight, if any. */
+  current: LiveTrial | null;
+}
+
+export interface LiveTrial {
+  runId: string;
+  evaluationName: string;
+  scenarioId: string;
+  trialNumber: number;
+  startedAt: string;
+  timeoutMs: number;
+}
+
+// What a Batch is doing right now. Not persisted: it only exists while the
+// Batch is queued or running, so a finished Batch answers from the store alone.
+export interface LiveStatus {
+  batchId: string;
+  candidate: { provider: string; model: string };
+  judge: { provider: string; model: string } | null;
+  warming: string | null;
+  current: LiveTrial | null;
+  runs: Record<string, { evaluationName: string; plannedTrials: number }>;
 }
 
 export class EvaluationOrchestrator {
@@ -137,7 +162,14 @@ export class EvaluationOrchestrator {
       return runId;
     });
 
-    const batch: QueuedBatch = { batchId, plan, runIds, controller: new AbortController() };
+    const batch: QueuedBatch = {
+      batchId,
+      plan,
+      runIds,
+      controller: new AbortController(),
+      warming: null,
+      current: null,
+    };
     this.batches.set(batchId, batch);
     const done = this.chain
       .then(() => this.runBatch(batch))
@@ -145,6 +177,33 @@ export class EvaluationOrchestrator {
     // The chain must survive one Batch failing, or every later Batch would hang.
     this.chain = done.catch(() => undefined);
     return { batchId, runIds, done };
+  }
+
+  // The Batch that is running or queued first, for "is anything running?".
+  activeBatchId(): string | null {
+    return this.batches.keys().next().value ?? null;
+  }
+
+  liveStatus(batchId: string): LiveStatus | null {
+    const batch = this.batches.get(batchId);
+    if (!batch) return null;
+    const { plan } = batch;
+    return {
+      batchId,
+      candidate: { provider: plan.candidate.provider, model: plan.candidate.model },
+      judge: plan.judge ? { provider: plan.judge.provider, model: plan.judge.model } : null,
+      warming: batch.warming,
+      current: batch.current,
+      runs: Object.fromEntries(
+        plan.evaluations.map((evaluation, index) => [
+          batch.runIds[index]!,
+          {
+            evaluationName: evaluation.name,
+            plannedTrials: evaluation.scenarios.length * plan.trialsPerScenario,
+          },
+        ]),
+      ),
+    };
   }
 
   // Immediate: aborts the call in flight, keeps every finished Trial, and
@@ -173,14 +232,25 @@ export class EvaluationOrchestrator {
       } else {
         const judge = plan.judge ? this.deps.buildJudge(plan.judge) : null;
         const warmCaller = this.caller(batch.runIds[0] ?? batchId, 'Warming up');
-        await this.slotted(batch, warmCaller, [plan.candidate.provider], () =>
-          warmUp(this.deps.buildCandidate(plan.candidate, plan.baseSeed), controller.signal),
-        );
-        if (judge && plan.judge && !controller.signal.aborted) {
-          await this.slotted(batch, warmCaller, [plan.judge.provider], () =>
-            warmUp(judge.model, controller.signal),
+        await this.slotted(batch, warmCaller, [plan.candidate.provider], () => {
+          this.setWarming(batch, plan.candidate.model);
+          return warmUp(
+            this.deps.buildCandidate(plan.candidate, plan.baseSeed),
+            controller.signal,
+            this.deps.timeoutFor(plan.candidate.provider),
           );
+        });
+        if (judge && plan.judge && !controller.signal.aborted) {
+          await this.slotted(batch, warmCaller, [plan.judge.provider], () => {
+            this.setWarming(batch, plan.judge!.model);
+            return warmUp(
+              judge.model,
+              controller.signal,
+              this.deps.timeoutFor(plan.judge!.provider),
+            );
+          });
         }
+        batch.warming = null;
 
         let guard: GuardState = initialGuardState;
         for (const [index, evaluation] of plan.evaluations.entries()) {
@@ -264,13 +334,33 @@ export class EvaluationOrchestrator {
                 runTrial({
                   signal: controller.signal,
                   timeoutMs,
-                  execute: (signal) =>
-                    this.deps.execute(scenario, {
-                      candidate: this.deps.buildCandidate(plan.candidate, seed),
-                      judge: needsJudge ? judge!.model : null,
+                  execute: (signal) => {
+                    // Fires once per attempt, so a retry restarts the clock the UI shows.
+                    const startedAt = this.deps.now();
+                    batch.current = {
+                      runId,
+                      evaluationName: evaluation.name,
+                      scenarioId: scenario.scenarioId,
+                      trialNumber: trial,
+                      startedAt,
+                      timeoutMs,
+                    };
+                    events.emit({
+                      type: 'trial_started',
+                      batchId,
+                      runId,
+                      scenarioId: scenario.scenarioId,
+                      trialNumber: trial,
+                      startedAt,
+                      timeoutMs,
+                    });
+                    return this.deps.execute(scenario, {
+                      candidate: withSignal(this.deps.buildCandidate(plan.candidate, seed), signal),
+                      judge: needsJudge ? withSignal(judge!.model, signal) : null,
                       signal,
                       judgeUsage: () => judge?.usage(),
-                    }),
+                    });
+                  },
                 }),
               (waiting) => events.emit({ type: 'waiting', batchId, runId, waiting }),
             );
@@ -278,6 +368,8 @@ export class EvaluationOrchestrator {
             // Stopped while waiting for a slot: nothing ran, nothing to store.
             if (controller.signal.aborted) return { guard, stopReason: 'user' };
             throw err;
+          } finally {
+            batch.current = null;
           }
           if (outcome.aborted) return { guard, stopReason: 'user' };
           costUsd = this.trialCost(plan, outcome.usage, needsJudge ? judge?.usage() : undefined);
@@ -316,6 +408,11 @@ export class EvaluationOrchestrator {
       }
     }
     return { guard, stopReason: null };
+  }
+
+  private setWarming(batch: QueuedBatch, model: string): void {
+    batch.warming = model;
+    this.deps.events.emit({ type: 'warming_up', batchId: batch.batchId, model });
   }
 
   private trialCost(

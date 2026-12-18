@@ -19,6 +19,7 @@ import {
 import {
   batchSnapshot,
   estimateHandler,
+  getActiveBatchHandler,
   getBatchHandler,
   listEvaluationsHandler,
   startBatchHandler,
@@ -70,6 +71,11 @@ evaluationBatchesRouter.post('/', async (req, res) =>
   reply(res, await startBatchHandler(evaluationDeps(), req.body), 202),
 );
 
+// Registered before /:id so "active" is not read as a Batch id.
+evaluationBatchesRouter.get('/active', (_req, res) =>
+  reply(res, getActiveBatchHandler(evaluationDeps())),
+);
+
 evaluationBatchesRouter.get('/:id', (req, res) =>
   reply(res, getBatchHandler(evaluationDeps(), param(req, 'id'))),
 );
@@ -84,7 +90,7 @@ evaluationBatchesRouter.post('/:id/stop', (req, res) =>
 evaluationBatchesRouter.get('/:id/events', (req: Request, res: Response) => {
   const batchId = param(req, 'id');
   const { store } = evaluationDeps();
-  const snapshot = batchSnapshot(store, batchId);
+  const snapshot = batchSnapshot(store, batchId, evaluationDeps().orchestrator.liveStatus(batchId));
   if (!snapshot) {
     res.status(404).json({ error: `Batch "${batchId}" was not found` });
     return;
