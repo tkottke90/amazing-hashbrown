@@ -14,6 +14,7 @@ import {
   refreshDomains,
   refreshGraph,
   refreshPages,
+  clearPins,
 } from '@/pages/wiki/use-wiki';
 import { hydrateWikiThread, wikiThreadId } from '@/pages/wiki/use-wiki-ingestion';
 import {
@@ -75,6 +76,16 @@ export function WikiView(_props: { path?: string }) {
       setPageTitle('Wiki - Graph');
     }
   }, [canvasView, urlDomain, urlPage]);
+
+  // Clear graph pin state when the wiki view unmounts entirely (navigating
+  // away from /wiki, or a refresh). Graph↔Document switches keep WikiView
+  // mounted, so pins deliberately survive those (issue #170).
+  useEffect(
+    () => () => {
+      clearPins();
+    },
+    [],
+  );
 
   function handleOpenInEditor(domainId: string, filename: string) {
     route(
