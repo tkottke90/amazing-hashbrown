@@ -476,3 +476,20 @@ scenarios:
         value: episode
       - path: query
         match: exists
+
+  - id: wnav-014-graph-focus-doc-lookup
+    name: Agent calls search_harness_docs for a wiki-graph how-to question
+    purpose: >
+      Confirms the agent reaches for search_harness_docs — rather than
+      answering from training data or declining — when asked how to use a
+      feature of this app's own UI that no wiki domain could document: the
+      Graph view's pin/focus mode. The user docs cover it in
+      read-the-graph's "Focus the graph on a page" section, indexed into
+      the Harness Docs corpus. Asserts the tool call only, per the
+      tools-011 split: the eval harness never executes tools, so whether
+      the indexed section then answers the question is covered by the
+      index builder's unit tests.
+    type: tool-call
+    input: >
+      How do I focus the wiki graph on one page and the pages it links to?
+    tool: search_harness_docs

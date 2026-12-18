@@ -1,7 +1,7 @@
 ---
 title: Wiki
 order: 1
-updated: 2026-12-14
+updated: 2026-12-18
 ---
 
 The wiki is the knowledge base the agent reads and writes. These pages explain how it works and how to use it.
@@ -14,7 +14,7 @@ The wiki is the knowledge base the agent reads and writes. These pages explain h
 ## The Wiki page
 
 - [The Wiki page](/docs/wiki/the-wiki-page/): the canvas and the Wiki Chat.
-- [Read the graph](/docs/wiki/read-the-graph/)
+- [Read the graph](/docs/wiki/read-the-graph/): what the dots and lines mean, and how to focus it on a page.
 - [Browse and read pages](/docs/wiki/browse-pages/)
 - [Add and edit pages](/docs/wiki/edit-a-page/)
 - [The Wiki Chat](/docs/wiki/wiki-chat/)
