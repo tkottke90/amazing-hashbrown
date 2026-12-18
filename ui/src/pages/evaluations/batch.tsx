@@ -1,11 +1,17 @@
 import { useSignal } from '@preact/signals';
-import { useEffect } from 'preact/hooks';
 import { Layout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
 import { useTitle } from '@/hooks/use-title';
 import { stopBatch } from '@/services/evaluations-api';
 import type { BatchSnapshot, BatchStopReason, RunProgress } from '@/services/evaluations-types';
-import { batchProgress, formatElapsed, formatLimit, runProgress } from './batch-state';
+import {
+  batchProgress,
+  formatElapsed,
+  formatLimit,
+  runProgress,
+  workTimeText,
+} from './batch-state';
+import { useTick } from './use-tick';
 import { useEvaluationBatch } from './use-evaluation-batch';
 
 const STOP_MESSAGES: Record<BatchStopReason, string> = {
@@ -17,7 +23,8 @@ const STOP_MESSAGES: Record<BatchStopReason, string> = {
     'The app restarted during this run, so it was interrupted. The tries that finished are kept.',
 };
 
-function RunRow({ run, waiting }: { run: RunProgress; waiting: boolean }) {
+function RunRow({ run, waiting, nowMs }: { run: RunProgress; waiting: boolean; nowMs: number }) {
+  const time = workTimeText(run, nowMs);
   const t = run.trials;
   const progress = runProgress(run);
   return (
@@ -44,6 +51,11 @@ function RunRow({ run, waiting }: { run: RunProgress; waiting: boolean }) {
           aria-label={`${run.evaluationName} progress`}
         />
       )}
+      {time && (
+        <span class="tabular-nums text-xs text-muted-foreground" data-testid="run-time">
+          {time}
+        </span>
+      )}
       <span class="tabular-nums text-xs" aria-label="Tries so far">
         {t.passed} passed · {t.failed} failed
         {t.errored > 0 ? ` · ${t.errored} errored` : ''}
@@ -53,21 +65,8 @@ function RunRow({ run, waiting }: { run: RunProgress; waiting: boolean }) {
   );
 }
 
-// A clock that ticks once a second while mounted, so "how long has this call
-// been running" moves even when no event arrives.
-function useNow(active: boolean): number {
-  const now = useSignal(Date.now());
-  useEffect(() => {
-    if (!active) return;
-    now.value = Date.now();
-    const id = setInterval(() => (now.value = Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [active]);
-  return now.value;
-}
-
 function NowRunning({ batch }: { batch: BatchSnapshot }) {
-  const now = useNow(batch.current !== null);
+  const now = useTick(batch.current !== null);
   if (batch.warming && !batch.current) {
     return (
       <div role="status" class="rounded-lg border border-border bg-muted/40 p-4 text-sm">
@@ -99,6 +98,18 @@ function NowRunning({ batch }: { batch: BatchSnapshot }) {
   );
 }
 
+function batchTimeText(batch: BatchSnapshot, nowMs: number): string {
+  if (!batch.finished && !batch.runningAt) return 'Waiting for another run to finish';
+  const status = !batch.finished
+    ? 'running'
+    : batch.stopReason === 'interrupted'
+      ? 'interrupted'
+      : batch.stopReason
+        ? 'stopped'
+        : 'complete';
+  return workTimeText({ ...batch, status }, nowMs) ?? 'Duration unknown';
+}
+
 // path prop is consumed by preact-iso's Router; `id` comes from /evaluations/batches/:id
 export function EvaluationBatchView({ id }: { path?: string; id?: string }) {
   useTitle('Evaluation run');
@@ -106,6 +117,7 @@ export function EvaluationBatchView({ id }: { path?: string; id?: string }) {
   const { view, error } = useEvaluationBatch(batchId);
   const stopping = useSignal(false);
   const batch = view.value.batch;
+  const nowMs = useTick(batch !== null && !batch.finished);
 
   async function stop() {
     stopping.value = true;
@@ -155,6 +167,9 @@ export function EvaluationBatchView({ id }: { path?: string; id?: string }) {
                   ) : null}
                 </p>
               )}
+              <p data-testid="batch-time" class="text-sm text-muted-foreground">
+                {batchTimeText(batch, nowMs)}
+              </p>
               {!batch.finished && <NowRunning batch={batch} />}
               {batch.finished && batch.stopReason && (
                 <p role="status" class="text-sm text-amber-600 dark:text-amber-400">
@@ -173,6 +188,7 @@ export function EvaluationBatchView({ id }: { path?: string; id?: string }) {
                     key={run.runId}
                     run={run}
                     waiting={view.value.waiting[run.runId] === true}
+                    nowMs={nowMs}
                   />
                 ))}
               </ul>

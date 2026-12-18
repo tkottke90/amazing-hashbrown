@@ -15,7 +15,10 @@ export type EvaluationEvent =
       evaluationId: string;
       position: number;
       total: number;
+      /** ISO time this Run began work. */
+      startedAt: string;
     }
+  | { type: 'batch_started'; batchId: string; startedAt: string }
   | {
       type: 'trial_finished';
       batchId: string;
@@ -38,8 +41,13 @@ export type EvaluationEvent =
     }
   | { type: 'warming_up'; batchId: string; model: string }
   | { type: 'waiting'; batchId: string; runId: string; waiting: boolean }
-  | { type: 'run_finished'; batchId: string; runId: string; status: RunStatus }
-  | { type: 'batch_finished'; batchId: string; stopReason: BatchStopReason | null };
+  | { type: 'run_finished'; batchId: string; runId: string; status: RunStatus; endedAt: string }
+  | {
+      type: 'batch_finished';
+      batchId: string;
+      stopReason: BatchStopReason | null;
+      endedAt: string;
+    };
 
 export type EvaluationListener = (event: EvaluationEvent) => void;
 

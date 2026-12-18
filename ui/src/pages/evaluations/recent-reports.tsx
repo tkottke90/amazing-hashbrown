@@ -1,6 +1,7 @@
 import { useSignal } from '@preact/signals';
 import { useLocation } from 'preact-iso';
 import { Button } from '@/components/ui/button';
+import { runTimeLabel } from './batch-state';
 import { RecommendationPill } from '@/components/evaluations/recommendation-pill';
 import type { PartialReason, Report } from '@/services/evaluations-types';
 
@@ -55,6 +56,11 @@ export function RecentReports({ reports }: { reports: Report[] }) {
             </span>
           </a>
           <RecommendationPill recommendation={r.recommendation} />
+          {runTimeLabel(r) && (
+            <span class="text-xs text-muted-foreground" data-testid="report-time">
+              {runTimeLabel(r)}
+            </span>
+          )}
           {r.partialReasons.map((reason) => (
             <span key={reason} class="text-xs text-amber-600 dark:text-amber-400">
               Partial · {PARTIAL_LABELS[reason]}

@@ -392,6 +392,29 @@ describe('batch state', () => {
     expect(out.ok && out.data.batch?.batchId).to.equal('b1');
   });
 
+  it('reports work time from when the Batch began, not from when it was queued [unit]', () => {
+    seed();
+    store.markBatchRunning('b1', '2026-12-01T00:10:00Z');
+    store.markRunRunning('r1', '2026-12-01T00:10:00Z');
+    expect(batchSnapshot(store, 'b1')).to.include({
+      durationMs: null,
+      runningAt: '2026-12-01T00:10:00Z',
+    });
+    store.setRunStatus('r1', 'complete', '2026-12-01T00:13:00Z');
+    store.finishBatch('b1', '2026-12-01T00:13:00Z', null);
+    const done = batchSnapshot(store, 'b1')!;
+    expect(done.durationMs, 'the 10 minutes spent queued are excluded').to.equal(180_000);
+    expect(done.durationApproximate).to.equal(false);
+    expect(done.runs[0]).to.include({ durationMs: 180_000, runningAt: '2026-12-01T00:10:00Z' });
+  });
+
+  it('has no duration for an interrupted Batch, whose end is the restart [unit]', () => {
+    seed();
+    store.markBatchRunning('b1', '2026-12-01T00:10:00Z');
+    store.finishBatch('b1', '2026-12-02T08:00:00Z', 'interrupted');
+    expect(batchSnapshot(store, 'b1')!.durationMs).to.equal(null);
+  });
+
   it('answers 404 for an unknown Batch [unit]', () => {
     expect(
       getBatchHandler({ store, orchestrator: makeDeps().orchestrator }, 'nope'),

@@ -22,6 +22,7 @@ import type {
   ScenarioRow,
   TrialDetailRow,
 } from '@/services/evaluations-types';
+import { runTimeLabel } from './batch-state';
 import { readTrialDetails } from './trial-details';
 
 function TrialPanel({ row }: { row: TrialDetailRow }) {
@@ -209,6 +210,11 @@ export function EvaluationReportView({ setupKey }: { path?: string; setupKey?: s
                 <h1 class="text-xl font-semibold">{report.candidate.model}</h1>
                 <div class="flex flex-wrap items-center gap-2">
                   <RecommendationPill recommendation={report.recommendation} />
+                  {runTimeLabel(report) && (
+                    <span class="text-xs text-muted-foreground" data-testid="report-time">
+                      {runTimeLabel(report)}
+                    </span>
+                  )}
                   {report.partialReasons.length > 0 && (
                     <span class="text-xs text-amber-600 dark:text-amber-400">Partial report</span>
                   )}

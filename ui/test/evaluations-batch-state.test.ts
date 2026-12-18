@@ -4,6 +4,8 @@ import {
   emptyBatchView,
   formatElapsed,
   formatLimit,
+  formatSpan,
+  runTimeLabel,
   runProgress,
 } from '@/pages/evaluations/batch-state';
 import { batch } from './fixtures/evaluations';
@@ -173,5 +175,22 @@ describe('runProgress, formatLimit and formatElapsed', () => {
     expect(formatLimit(300000)).toBe('5 min');
     expect(formatLimit(90000)).toBe('90 s');
     expect(formatElapsed('2026-12-17T10:00:00Z', Date.parse('2026-12-17T10:01:05Z'))).toBe('1:05');
+  });
+});
+
+describe('formatSpan and runTimeLabel', () => {
+  it('formats spans for a person, dropping seconds once they are noise', () => {
+    expect(formatSpan(35_000)).toBe('35 s');
+    expect(formatSpan(252_000)).toBe('4 min 12 s');
+    expect(formatSpan(42 * 60_000 + 30_000)).toBe('42 min');
+    expect(formatSpan(3_720_000)).toBe('1 h 02 min');
+  });
+
+  it('qualifies a report time that is only approximately or minimally known', () => {
+    const base = { durationMs: 600_000, durationApproximate: false, durationIncomplete: false };
+    expect(runTimeLabel(base)).toBe('10 min of run time');
+    expect(runTimeLabel({ ...base, durationApproximate: true })).toBe('About 10 min of run time');
+    expect(runTimeLabel({ ...base, durationIncomplete: true })).toBe('At least 10 min of run time');
+    expect(runTimeLabel({ ...base, durationMs: null })).toBeNull();
   });
 });

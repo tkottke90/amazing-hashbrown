@@ -211,6 +211,23 @@ describe('EvaluationOrchestrator', () => {
     expect(JSON.stringify(trial.details)).to.include('calibrated limit');
   });
 
+  it('records when a Batch and its Runs began work, after any queue wait [orchestration]', async () => {
+    let tick = 0;
+    const o = build(pass, { now: () => `2026-12-18T10:00:${String(++tick).padStart(2, '0')}Z` });
+    const { batchId, done } = o.startBatch(plan());
+    const queuedAt = store.getBatch(batchId)!.createdAt;
+    await done;
+    const batch = store.getBatch(batchId)!;
+    expect(batch.runningAt, 'it began after it was queued').to.be.a('string');
+    expect(batch.runningAt! > queuedAt).to.equal(true);
+    const runs = store.findRuns({ batchId });
+    expect(runs.every((r) => r.runningAt !== null && r.runningAt >= batch.runningAt!)).to.equal(
+      true,
+    );
+    const started = seen.find((e) => e.type === 'batch_started');
+    expect(started && 'startedAt' in started && started.startedAt).to.equal(batch.runningAt);
+  });
+
   it('runs a second Batch only after the first finishes [orchestration]', async () => {
     const order: string[] = [];
     let release!: () => void;
@@ -389,11 +406,12 @@ describe('EvaluationOrchestrator', () => {
     expect(stored).to.deep.equal([1, 2]);
   });
 
-  it('emits warming_up, run_started, then trial_started before each trial_finished [orchestration]', async () => {
+  it('emits batch_started, warming_up, run_started, then trial_started before each trial_finished [orchestration]', async () => {
     await build(pass).startBatch(
       plan({ trialsPerScenario: 1, evaluations: [plan().evaluations[1]!] }),
     ).done;
     expect(seen.map((e) => e.type)).to.deep.equal([
+      'batch_started',
       'warming_up',
       'run_started',
       'trial_started',

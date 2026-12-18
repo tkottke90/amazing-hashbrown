@@ -12,6 +12,7 @@ import type { Calibration } from './calibration.js';
 // when this was written was 48, in lib/observability/src/store.ts). Re-check
 // every *.MIGRATIONS array before changing it.
 // Version 49: user-facing evaluations (batches, runs, trials, judge checks, custom cases).
+// Version 51: running_at on batches and runs.
 // Version 50: Timeout Calibrations. Check no other store has taken 50 before merging.
 const MIGRATIONS: DbMigration[] = [
   {
@@ -107,6 +108,14 @@ const MIGRATIONS: DbMigration[] = [
       );
     `,
   },
+  {
+    // When work actually began, so queue wait is not counted as run time.
+    version: 51,
+    sql: `
+      ALTER TABLE evaluation_batches ADD COLUMN running_at TEXT;
+      ALTER TABLE evaluation_runs ADD COLUMN running_at TEXT;
+    `,
+  },
 ];
 
 export type BatchStopReason = 'user' | 'provider_failures' | 'spend_guard' | 'interrupted';
@@ -181,6 +190,7 @@ const RunRowSchema = z.object({
   status: z.enum(['queued', 'running', 'complete', 'stopped', 'interrupted']),
   started_at: z.string(),
   ended_at: z.string().nullable(),
+  running_at: z.string().nullable().optional(),
 });
 
 const TrialRowSchema = z.object({
@@ -233,6 +243,15 @@ export class UserEvaluationsStore extends BaseStore {
       .run(batch.batchId, batch.createdAt);
   }
 
+  // The Batch left the queue and began work.
+  markBatchRunning(batchId: string, at: string): void {
+    this.db
+      .prepare(
+        'UPDATE evaluation_batches SET running_at = COALESCE(running_at, ?) WHERE batch_id = ?',
+      )
+      .run(at, batchId);
+  }
+
   finishBatch(batchId: string, endedAt: string, stopReason: BatchStopReason | null): void {
     this.db
       .prepare('UPDATE evaluation_batches SET ended_at = ?, stop_reason = ? WHERE batch_id = ?')
@@ -243,6 +262,7 @@ export class UserEvaluationsStore extends BaseStore {
     batchId: string;
     createdAt: string;
     endedAt: string | null;
+    runningAt: string | null;
     stopReason: BatchStopReason | null;
   } | null {
     const row = this.db
@@ -252,6 +272,7 @@ export class UserEvaluationsStore extends BaseStore {
           batch_id: string;
           created_at: string;
           ended_at: string | null;
+          running_at: string | null;
           stop_reason: BatchStopReason | null;
         }
       | undefined;
@@ -260,6 +281,7 @@ export class UserEvaluationsStore extends BaseStore {
           batchId: row.batch_id,
           createdAt: row.created_at,
           endedAt: row.ended_at,
+          runningAt: row.running_at ?? null,
           stopReason: row.stop_reason,
         }
       : null;
@@ -299,6 +321,15 @@ export class UserEvaluationsStore extends BaseStore {
         run.trialsPerScenario,
         run.startedAt,
       );
+  }
+
+  // The Run began work; running_at is kept from the first time only.
+  markRunRunning(runId: string, at: string): void {
+    this.db
+      .prepare(
+        "UPDATE evaluation_runs SET status = 'running', running_at = COALESCE(running_at, ?) WHERE run_id = ?",
+      )
+      .run(at, runId);
   }
 
   setRunStatus(runId: string, status: RunStatus, endedAt?: string): void {
@@ -424,6 +455,7 @@ export class UserEvaluationsStore extends BaseStore {
       trialsPerScenario: r.trials_per_scenario,
       status: r.status,
       startedAt: r.started_at,
+      runningAt: r.running_at ?? null,
       endedAt: r.ended_at,
       trials: trialsByRun.get(r.run_id) ?? [],
     }));

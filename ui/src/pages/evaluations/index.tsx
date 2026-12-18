@@ -11,6 +11,8 @@ import {
 } from '@/hooks/use-evaluations';
 import { useActiveEvaluation } from '@/hooks/use-active-evaluation';
 import { useTitle } from '@/hooks/use-title';
+import { formatSpan } from './batch-state';
+import { useTick } from './use-tick';
 import { CheckModelCard } from './check-model-card';
 import { Leaderboard } from './leaderboard';
 import { RecentReports } from './recent-reports';
@@ -19,6 +21,7 @@ import { RecentReports } from './recent-reports';
 export function EvaluationsView(_props: { path?: string }) {
   useTitle('Evaluations');
   const active = useActiveEvaluation();
+  const now = useTick(active.value !== null);
   const { query } = useLocation();
 
   useEffect(() => {
@@ -60,6 +63,11 @@ export function EvaluationsView(_props: { path?: string }) {
                     ? `warming up ${active.value.warming}`
                     : 'starting'}
               </span>
+              {active.value.runningAt && (
+                <span class="text-xs text-muted-foreground" data-testid="banner-time">
+                  running {formatSpan(now - Date.parse(active.value.runningAt))}
+                </span>
+              )}
               <span class="ml-auto text-primary">View →</span>
             </a>
           )}

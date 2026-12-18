@@ -100,6 +100,16 @@ A Trial's call is cancelled at the limit (`hostedTimeoutMs` or `localTimeoutMs`)
 request is aborted so a single-request server such as Lemonade is free for the retry. A Trial that times out twice
 is stored as errored with the reason ("No answer within 5 min ...").
 
+## Durations
+
+`runningAt` is when a Batch or Run began work, after any wait in the queue, so a Batch queued behind another
+does not count the wait as run time. `durationMs` is `endedAt - runningAt`: `null` while queued or running, and
+`null` for an interrupted one (its end is the restart, not the work). `durationApproximate` is true for rows from
+before `runningAt` was recorded, which fall back to the queued time and may include waiting. Each Report carries
+`durationMs` (the sum of its Runs' work time, not the calendar span between checks), `durationApproximate`, and
+`durationIncomplete` (some Run's time is unknown, so the total is a minimum). The stream sends `batch_started`
+and `run_started` with `startedAt`.
+
 ## Timeout Calibration
 
 A calibration measures one model with an uncounted warm-up (the cold load) and three timed calls: a tiny

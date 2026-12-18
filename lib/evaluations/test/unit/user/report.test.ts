@@ -313,3 +313,52 @@ describe('compareReports', () => {
     );
   });
 });
+
+describe('Report duration', () => {
+  const at = (
+    runningAt: string | null,
+    endedAt: string | null,
+    status: RunRecord['status'] = 'complete',
+  ) => ({
+    startedAt: '2026-12-18T09:00:00Z',
+    runningAt,
+    endedAt,
+    status,
+  });
+
+  it('sums active run time and leaves out time spent queued [unit]', () => {
+    const report = deriveReport(
+      [
+        run('calls_tools', [], at('2026-12-18T10:00:00Z', '2026-12-18T10:10:00Z')),
+        run('calls_tools', [], at('2026-12-18T10:30:00Z', '2026-12-18T10:35:00Z')),
+      ],
+      catalog,
+    );
+    assert.equal(report.durationMs, 15 * 60_000);
+    assert.equal(report.durationApproximate, false);
+    assert.equal(report.durationIncomplete, false);
+  });
+
+  it('is a minimum when a Run was interrupted, so its time is unknown [unit]', () => {
+    const report = deriveReport(
+      [
+        run('calls_tools', [], at('2026-12-18T10:00:00Z', '2026-12-18T10:10:00Z')),
+        run('calls_tools', [], at('2026-12-18T10:30:00Z', '2026-12-19T08:00:00Z', 'interrupted')),
+      ],
+      catalog,
+    );
+    assert.equal(report.durationMs, 10 * 60_000);
+    assert.equal(report.durationIncomplete, true);
+  });
+
+  it('is approximate for Runs recorded before work start was tracked [unit]', () => {
+    const oldRun = run(
+      'calls_tools',
+      [{ scenarioId: 's', trialNumber: 1, result: 'passed' }],
+      at(null, '2026-12-18T09:20:00Z'),
+    );
+    const report = deriveReport([oldRun], catalog);
+    assert.equal(report.durationMs, 20 * 60_000);
+    assert.equal(report.durationApproximate, true);
+  });
+});

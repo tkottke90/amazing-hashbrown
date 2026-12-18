@@ -1,3 +1,4 @@
+import { runDuration } from './duration.js';
 import {
   CAPABILITY_IDS,
   REGRESSION_POINTS,
@@ -43,6 +44,8 @@ export interface RunRecord {
   trialsPerScenario: number;
   status: RunStatus;
   startedAt: string;
+  /** When work began, after queue wait. Absent on rows from before it was recorded. */
+  runningAt?: string | null;
   endedAt: string | null;
   trials: TrialRecord[];
 }
@@ -75,6 +78,12 @@ export interface Report {
   trialsPerScenario: number;
   startedAt: string;
   endedAt: string | null;
+  /** Active run time summed over this Report's Runs (not the calendar span between checks). */
+  durationMs: number | null;
+  /** Some Run fell back to its queued time, so the total may include waiting. */
+  durationApproximate: boolean;
+  /** Some Run's time is unknown (interrupted), so the total is a minimum. */
+  durationIncomplete: boolean;
   evaluations: EvaluationSummary[];
   /** Empty for a Custom Evaluation's Report: Verdicts live only on Capabilities. */
   capabilities: CapabilityAssessments | null;
@@ -115,6 +124,7 @@ export function deriveReport(runs: readonly RunRecord[], catalog: CapabilityCata
     trialsPerScenario: first.trialsPerScenario,
     startedAt: runs.map((r) => r.startedAt).sort()[0] ?? first.startedAt,
     endedAt: latestEnd(runs),
+    ...reportDuration(runs),
     evaluations,
     capabilities,
     fitScore: capabilities ? fitScore(capabilities) : null,
@@ -188,6 +198,18 @@ function partialReasons(
   if (runs[0]?.judge === null && trials.some((t) => t.result === 'unscored'))
     reasons.add('no_judge');
   return [...reasons];
+}
+
+function reportDuration(
+  runs: readonly RunRecord[],
+): Pick<Report, 'durationMs' | 'durationApproximate' | 'durationIncomplete'> {
+  const each = runs.map((r) => runDuration({ ...r, trialCount: r.trials.length }));
+  const known = each.filter((d) => d.ms !== null);
+  return {
+    durationMs: known.length > 0 ? known.reduce((t, d) => t + (d.ms ?? 0), 0) : null,
+    durationApproximate: known.some((d) => d.approximate),
+    durationIncomplete: known.length < each.length,
+  };
 }
 
 function latestEnd(runs: readonly RunRecord[]): string | null {

@@ -12,6 +12,7 @@ import {
 } from '@tkottke90/evaluations';
 import type { AnyProviderConfig, EvaluationsConfig } from '../../config/env.js';
 import { pricingFor, type Estimate } from '../../services/evaluations/estimate.js';
+import { runDuration } from '@tkottke90/evaluations';
 import type {
   EvaluationOrchestrator,
   LiveStatus,
@@ -282,12 +283,23 @@ export async function startBatchHandler(
   return ok({ batchId: started.batchId, runIds: started.runIds });
 }
 
+function durationFields(input: Parameters<typeof runDuration>[0]) {
+  const d = runDuration(input);
+  return { durationMs: d.ms, durationApproximate: d.approximate };
+}
+
 export interface RunProgress {
   runId: string;
   evaluationId: string;
   capability: string | null;
   setupKey: string;
   status: string;
+  /** When this Run began work (null while queued). */
+  runningAt: string | null;
+  /** How long it worked; null while running, queued or interrupted. */
+  durationMs: number | null;
+  /** True for a Run from before start times were recorded: may include queue wait. */
+  durationApproximate: boolean;
   /** The Evaluation's own name; falls back to its id once the Batch is over. */
   evaluationName: string;
   /** Trials this Run will make; only known while the Batch is live. */
@@ -300,6 +312,11 @@ export interface BatchSnapshot {
   createdAt: string;
   endedAt: string | null;
   stopReason: string | null;
+  /** When the Batch left the queue (null while queued). */
+  runningAt: string | null;
+  /** Whole-Batch work time; null while running, queued or interrupted. */
+  durationMs: number | null;
+  durationApproximate: boolean;
   /** Nothing more will happen: the SSE stream ends after sending this. */
   finished: boolean;
   /** Who is being checked and judged; only known while the Batch is live. */
@@ -329,6 +346,8 @@ export function batchSnapshot(
       capability: run.capability,
       setupKey: run.setupKey,
       status: run.status,
+      runningAt: run.runningAt ?? null,
+      ...durationFields({ ...run, trialCount: run.trials.length }),
       evaluationName: live?.runs[run.runId]?.evaluationName ?? run.evaluationId,
       plannedTrials: live?.runs[run.runId]?.plannedTrials ?? null,
       trials: {
@@ -344,6 +363,14 @@ export function batchSnapshot(
     createdAt: batch.createdAt,
     endedAt: batch.endedAt,
     stopReason: batch.stopReason,
+    runningAt: batch.runningAt,
+    ...durationFields({
+      runningAt: batch.runningAt,
+      startedAt: batch.createdAt,
+      endedAt: batch.endedAt,
+      // A Batch that was interrupted has no stop reason other than this.
+      status: batch.stopReason === 'interrupted' ? 'interrupted' : 'complete',
+    }),
     finished: batch.endedAt !== null,
     candidate: live?.candidate ?? null,
     judge: live?.judge ?? null,

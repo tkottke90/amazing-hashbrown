@@ -77,6 +77,9 @@ const report = (setupKey: string, model: string, extra: Record<string, unknown> 
   trialsPerScenario: 3,
   startedAt: '2026-12-17T10:00:00Z',
   endedAt: '2026-12-17T10:20:00Z',
+  durationMs: 42 * 60_000,
+  durationApproximate: false,
+  durationIncomplete: false,
   evaluations: [
     {
       evaluationId: 'ev-tools',
@@ -255,6 +258,9 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
       capability: 'calls_tools',
       setupKey: 'sk-1',
       status,
+      runningAt: null,
+      durationMs: null,
+      durationApproximate: false,
       evaluationName: 'Calls tools (core)',
       plannedTrials: 2,
       trials: { passed, failed: 0, errored: 0, unscored: 0 },
@@ -266,6 +272,9 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
         createdAt: 'x',
         endedAt: null,
         stopReason: null,
+        runningAt: null,
+        durationMs: null,
+        durationApproximate: false,
         finished: false,
         candidate: { provider: 'local', model: 'qwen' },
         judge: null,
@@ -273,6 +282,7 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
         current: null,
         runs: [run('queued', 0)],
       },
+      { type: 'batch_started', batchId: 'b1', startedAt: '2026-12-17T10:00:00Z' },
       {
         type: 'run_started',
         batchId: 'b1',
@@ -280,6 +290,7 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
         evaluationId: 'ev-tools',
         position: 0,
         total: 1,
+        startedAt: '2026-12-17T10:00:00Z',
       },
       {
         type: 'trial_finished',
@@ -297,7 +308,19 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
         trialNumber: 2,
         result: 'passed',
       },
-      { type: 'batch_finished', batchId: 'b1', stopReason: null },
+      {
+        type: 'run_finished',
+        batchId: 'b1',
+        runId: 'r1',
+        status: 'complete',
+        endedAt: '2026-12-17T10:03:10Z',
+      },
+      {
+        type: 'batch_finished',
+        batchId: 'b1',
+        stopReason: null,
+        endedAt: '2026-12-17T10:42:00Z',
+      },
     ];
     await page.route('**/api/v1/evaluation-batches/b1/events', (route) =>
       route.fulfill({
@@ -321,6 +344,8 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
     await expect(page).toHaveURL(/\/evaluations\/batches\/b1$/);
     expect(starts.map((s) => !!s.confirmed)).toEqual([false, true]);
     await expect(page.getByText('The run finished.')).toBeVisible();
+    await expect(page.getByTestId('batch-time')).toHaveText('Took 42 min');
+    await expect(page.getByTestId('run-time')).toHaveText('Took 3 min 10 s');
     await expect(page.getByLabel('Tries so far')).toContainText('2 passed');
     await expect(page.getByText('Calls tools (core)')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open the report' })).toHaveAttribute(
@@ -337,6 +362,9 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
       createdAt: 'x',
       endedAt: null,
       stopReason: null,
+      runningAt: new Date(Date.now() - 4 * 60_000).toISOString(),
+      durationMs: null,
+      durationApproximate: false,
       finished: false,
       candidate: { provider: 'local', model: 'qwen' },
       judge: null,
@@ -356,6 +384,9 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
           capability: 'calls_tools',
           setupKey: 'sk-1',
           status: 'running',
+          runningAt: new Date(Date.now() - 4 * 60_000).toISOString(),
+          durationMs: null,
+          durationApproximate: false,
           evaluationName: 'Calls tools (core)',
           plannedTrials: 4,
           trials: { passed: 1, failed: 0, errored: 0, unscored: 0 },
@@ -376,11 +407,13 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
     await page.goto('/evaluations');
     const banner = page.getByRole('link', { name: /Run in progress/ });
     await expect(banner).toContainText('Calls tools (core), tc-003');
+    await expect(page.getByTestId('banner-time')).toContainText('running 4 min');
     await expect(page.getByLabel('An evaluation is running')).toBeVisible();
 
     await banner.click();
     await expect(page).toHaveURL(/\/evaluations\/batches\/b1$/);
     await expect(page.getByText('Now running')).toBeVisible();
+    await expect(page.getByTestId('batch-time')).toContainText('Running for 4 min');
     await expect(page.getByText(/Try 2 · waiting .* gives up after 5 min/)).toBeVisible();
   });
 
@@ -454,6 +487,7 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
       }),
     );
     await page.goto('/evaluations');
+    await expect(page.getByTestId('report-time').first()).toHaveText('42 min of run time');
     const compare = page.getByRole('button', { name: 'Compare selected' });
     await expect(compare).toBeDisabled();
     await page.getByRole('checkbox').nth(0).check();

@@ -127,6 +127,20 @@ describe('RecentReports', () => {
     expect(screen.getByText('Partial · Stopped')).toBeInTheDocument();
   });
 
+  it('shows how long a report took, as a minimum when some time is unknown', () => {
+    render(
+      <RecentReports
+        reports={[
+          report({ setupKey: 'a', durationMs: 42 * 60_000 }),
+          report({ setupKey: 'b', durationMs: 90_000, durationIncomplete: true }),
+          report({ setupKey: 'c' }),
+        ]}
+      />,
+    );
+    const times = screen.getAllByTestId('report-time').map((e) => e.textContent);
+    expect(times).toEqual(['42 min of run time', 'At least 1 min 30 s of run time']);
+  });
+
   it('compares only once exactly two are selected', () => {
     render(<RecentReports reports={two} />);
     const compare = screen.getByRole('button', { name: 'Compare selected' });
@@ -426,6 +440,84 @@ describe('EvaluationBatchView', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('says the check is waiting while queued, then counts up from when it began [unit]', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-17T10:05:00Z') });
+    try {
+      render(<EvaluationBatchView id="b1" />);
+      const es = FakeEventSource.instances[0]!;
+      es.emit({ type: 'snapshot', ...batch() });
+      expect(await screen.findByTestId('batch-time')).toHaveTextContent(
+        'Waiting for another run to finish',
+      );
+      act(() => {
+        es.emit({ type: 'batch_started', batchId: 'b1', startedAt: '2026-12-17T10:01:00Z' });
+      });
+      expect(screen.getByTestId('batch-time')).toHaveTextContent('Running for 4 min 0 s');
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId('batch-time')).toHaveTextContent('Running for 4 min 5 s');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('shows how long the finished check and each evaluation took [unit]', async () => {
+    render(<EvaluationBatchView id="b1" />);
+    const es = FakeEventSource.instances[0]!;
+    es.emit({ type: 'snapshot', ...batch() });
+    act(() => {
+      es.emit({ type: 'batch_started', batchId: 'b1', startedAt: '2026-12-17T10:00:00Z' });
+      es.emit({
+        type: 'run_started',
+        batchId: 'b1',
+        runId: 'r1',
+        evaluationId: 'ev-a',
+        position: 0,
+        total: 2,
+        startedAt: '2026-12-17T10:00:00Z',
+      });
+      es.emit({
+        type: 'run_finished',
+        batchId: 'b1',
+        runId: 'r1',
+        status: 'complete',
+        endedAt: '2026-12-17T10:03:10Z',
+      });
+      es.emit({
+        type: 'batch_finished',
+        batchId: 'b1',
+        stopReason: null,
+        endedAt: '2026-12-17T10:42:00Z',
+      });
+    });
+    expect(await screen.findByTestId('batch-time')).toHaveTextContent('Took 42 min');
+    expect(screen.getByTestId('run-time')).toHaveTextContent('Took 3 min 10 s');
+  });
+
+  it('says a stopped check ran for a while, and an interrupted one has no time [unit]', async () => {
+    const view = render(<EvaluationBatchView id="b1" />);
+    const es = FakeEventSource.instances[0]!;
+    es.emit({
+      type: 'snapshot',
+      ...batch({
+        finished: true,
+        stopReason: 'user',
+        runningAt: '2026-12-17T10:00:00Z',
+        durationMs: 95_000,
+      }),
+    });
+    expect(await screen.findByTestId('batch-time')).toHaveTextContent('Ran for 1 min 35 s');
+    view.unmount();
+    FakeEventSource.instances = [];
+    render(<EvaluationBatchView id="b2" />);
+    FakeEventSource.instances[0]!.emit({
+      type: 'snapshot',
+      ...batch({ finished: true, stopReason: 'interrupted', runningAt: '2026-12-17T10:00:00Z' }),
+    });
+    expect(await screen.findByTestId('batch-time')).toHaveTextContent('Duration unknown');
   });
 
   it('says a model is warming up before the first try starts', async () => {

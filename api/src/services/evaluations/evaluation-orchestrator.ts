@@ -225,12 +225,15 @@ export class EvaluationOrchestrator {
     let finishedRuns = 0;
 
     try {
+      // Out of the queue: from here the clock runs. Queue wait is not run time.
+      const batchStartedAt = this.deps.now();
+      store.markBatchRunning(batchId, batchStartedAt);
+      events.emit({ type: 'batch_started', batchId, startedAt: batchStartedAt });
       if (controller.signal.aborted) {
         // Stopped while still waiting in the queue: nothing ran.
         stopReason = 'user';
         for (const runId of batch.runIds) {
-          store.setRunStatus(runId, 'stopped', this.deps.now());
-          events.emit({ type: 'run_finished', batchId, runId, status: 'stopped' });
+          this.endRun(batchId, runId, 'stopped');
         }
       } else {
         const judge = plan.judge ? this.deps.buildJudge(plan.judge) : null;
@@ -260,13 +263,14 @@ export class EvaluationOrchestrator {
           const runId = batch.runIds[index]!;
           if (stopReason || controller.signal.aborted) {
             stopReason ??= 'user';
-            store.setRunStatus(runId, 'stopped', this.deps.now());
-            events.emit({ type: 'run_finished', batchId, runId, status: 'stopped' });
+            this.endRun(batchId, runId, 'stopped');
             continue;
           }
-          store.setRunStatus(runId, 'running');
+          const runStartedAt = this.deps.now();
+          store.markRunRunning(runId, runStartedAt);
           events.emit({
             type: 'run_started',
+            startedAt: runStartedAt,
             batchId,
             runId,
             evaluationId: evaluation.evaluationId,
@@ -277,8 +281,7 @@ export class EvaluationOrchestrator {
           guard = outcome.guard;
           if (outcome.stopReason) stopReason = outcome.stopReason;
           const status = outcome.stopReason ? 'stopped' : 'complete';
-          store.setRunStatus(runId, status, this.deps.now());
-          events.emit({ type: 'run_finished', batchId, runId, status });
+          this.endRun(batchId, runId, status);
           finishedRuns++;
         }
       }
@@ -286,13 +289,13 @@ export class EvaluationOrchestrator {
       // Neither a Stop nor an unexpected failure may leave Runs queued forever.
       stopReason = controller.signal.aborted ? 'user' : 'provider_failures';
       for (const runId of batch.runIds.slice(finishedRuns)) {
-        store.setRunStatus(runId, 'stopped', this.deps.now());
-        events.emit({ type: 'run_finished', batchId, runId, status: 'stopped' });
+        this.endRun(batchId, runId, 'stopped');
       }
       if (!controller.signal.aborted) throw err;
     } finally {
-      store.finishBatch(batchId, this.deps.now(), stopReason);
-      events.emit({ type: 'batch_finished', batchId, stopReason });
+      const endedAt = this.deps.now();
+      store.finishBatch(batchId, endedAt, stopReason);
+      events.emit({ type: 'batch_finished', batchId, stopReason, endedAt });
     }
   }
 
@@ -418,6 +421,14 @@ export class EvaluationOrchestrator {
       }
     }
     return { guard, stopReason: null };
+  }
+
+  // Stored before it is announced, with one timestamp for both, so the page's
+  // duration matches what a later reload reads from the store.
+  private endRun(batchId: string, runId: string, status: 'complete' | 'stopped'): void {
+    const endedAt = this.deps.now();
+    this.deps.store.setRunStatus(runId, status, endedAt);
+    this.deps.events.emit({ type: 'run_finished', batchId, runId, status, endedAt });
   }
 
   private setWarming(batch: QueuedBatch, model: string): void {

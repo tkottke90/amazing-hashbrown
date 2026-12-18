@@ -34,6 +34,19 @@ describe('running indicator', () => {
     expect(screen.queryByLabelText('An evaluation is running')).not.toBeInTheDocument();
   });
 
+  it('shows how long the running check has been going in the banner [unit]', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-17T10:05:00Z') });
+    try {
+      mocked.getActiveBatch.mockResolvedValue({
+        batch: batch({ runningAt: '2026-12-17T10:01:00Z' }),
+      });
+      render(<EvaluationsView />);
+      expect(await screen.findByTestId('banner-time')).toHaveTextContent('running 4 min 0 s');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('shows a Run in progress banner on the Evaluations page that links to the run [unit]', async () => {
     mocked.getActiveBatch.mockResolvedValue({
       batch: batch({

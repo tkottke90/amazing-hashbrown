@@ -62,6 +62,11 @@ export interface Report {
   trialsPerScenario: number;
   startedAt: string;
   endedAt: string | null;
+  /** Work time summed over this Report's Runs. */
+  durationMs: number | null;
+  durationApproximate: boolean;
+  /** Some Run's time is unknown, so durationMs is a minimum. */
+  durationIncomplete: boolean;
   evaluations: EvaluationSummary[];
   capabilities: CapabilityAssessments | null;
   fitScore: number | null;
@@ -207,6 +212,12 @@ export interface RunProgress {
   capability: CapabilityId | null;
   setupKey: string;
   status: RunStatus;
+  /** When this Run began work (null while queued). */
+  runningAt: string | null;
+  /** How long it worked; null while queued, running or interrupted. */
+  durationMs: number | null;
+  /** From before start times were recorded: may include time spent queued. */
+  durationApproximate: boolean;
   /** The Evaluation's own name (its id once the Batch is over). */
   evaluationName: string;
   /** Trials this Run will make; null once the Batch is over. */
@@ -221,6 +232,10 @@ export interface BatchSnapshot {
   createdAt: string;
   endedAt: string | null;
   stopReason: BatchStopReason | null;
+  /** When the Batch left the queue (null while queued). */
+  runningAt: string | null;
+  durationMs: number | null;
+  durationApproximate: boolean;
   finished: boolean;
   candidate: { provider: string; model: string } | null;
   judge: { provider: string; model: string } | null;
@@ -250,7 +265,9 @@ export type BatchEvent =
       evaluationId: string;
       position: number;
       total: number;
+      startedAt: string;
     }
+  | { type: 'batch_started'; batchId: string; startedAt: string }
   | {
       type: 'trial_finished';
       batchId: string;
@@ -271,8 +288,13 @@ export type BatchEvent =
     }
   | { type: 'warming_up'; batchId: string; model: string }
   | { type: 'waiting'; batchId: string; runId: string; waiting: boolean }
-  | { type: 'run_finished'; batchId: string; runId: string; status: RunStatus }
-  | { type: 'batch_finished'; batchId: string; stopReason: BatchStopReason | null };
+  | { type: 'run_finished'; batchId: string; runId: string; status: RunStatus; endedAt: string }
+  | {
+      type: 'batch_finished';
+      batchId: string;
+      stopReason: BatchStopReason | null;
+      endedAt: string;
+    };
 
 /** One message on the progress stream: the opening snapshot, then events. */
 export type BatchStreamMessage = ({ type: 'snapshot' } & BatchSnapshot) | BatchEvent;

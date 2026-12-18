@@ -324,4 +324,26 @@ describe('UserEvaluationsStore custom cases', () => {
       assert.notEqual(store.getCalibration('lemonade', 'other'), null);
     });
   });
+
+  describe('running_at', () => {
+    it('stores when a Batch and a Run began work, separate from when they were queued [unit]', () => {
+      assert.equal(store.getBatch('b1')?.runningAt, null);
+      store.markBatchRunning('b1', '2026-12-18T10:05:00Z');
+      store.markBatchRunning('b1', '2026-12-18T10:09:00Z');
+      assert.equal(store.getBatch('b1')?.runningAt, '2026-12-18T10:05:00Z');
+      assert.notEqual(store.getBatch('b1')?.createdAt, store.getBatch('b1')?.runningAt);
+    });
+
+    it('records a Run starting once and keeps it through completion [unit]', () => {
+      const r = run({ batchId: 'b1', startedAt: '2026-12-18T10:00:00Z' });
+      store.createRun(r);
+      assert.equal(store.findRuns()[0]?.runningAt, null);
+      store.markRunRunning(r.runId, '2026-12-18T10:05:00Z');
+      store.setRunStatus(r.runId, 'complete', '2026-12-18T10:08:00Z');
+      const [got] = store.findRuns();
+      assert.equal(got?.status, 'complete');
+      assert.equal(got?.runningAt, '2026-12-18T10:05:00Z');
+      assert.equal(got?.startedAt, '2026-12-18T10:00:00Z');
+    });
+  });
 });
