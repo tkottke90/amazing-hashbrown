@@ -50,6 +50,13 @@ function isCrossWikiEdge(d: D3Edge): boolean {
   return endpointWikiId(d.source) !== endpointWikiId(d.target);
 }
 
+// Position cache for rebuild softening (issue #170): node positions from
+// the last effect teardown, keyed by node id. Module-level so it outlives
+// GraphView unmount — returning from the Document view re-mounts the graph
+// in place instead of re-scattering. Never cleared wholesale; stale ids
+// are pruned at seed time.
+const positionCache = new Map<string, { x: number; y: number }>();
+
 export function GraphView({ onOpenInEditor }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const hoveredNode = useSignal<HoveredNode | null>(null);
@@ -92,6 +99,43 @@ export function GraphView({ onOpenInEditor }: Props) {
       pinned,
     );
     const maxEdges = Math.max(1, ...nodes.map((n) => n.edgeCount ?? 0));
+
+    // Seed node positions from the cache so rebuilds don't re-scatter the
+    // layout (issue #170).
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    let knownPositions = 0;
+    for (const n of nodes) {
+      const cached = positionCache.get(n.id);
+      if (cached) {
+        n.x = cached.x;
+        n.y = cached.y;
+        knownPositions++;
+      }
+    }
+    // Newly-visible neighbours seed at their first pinned parent's position +
+    // 2× the new node's radius at a fixed angle — deterministic, no scatter.
+    const SEED_ANGLE = Math.PI / 4;
+    for (const e of visibleEdges) {
+      const pairs: Array<[string, string]> = [
+        [e.source as string, e.target as string],
+        [e.target as string, e.source as string],
+      ];
+      for (const [parentId, childId] of pairs) {
+        const parent = byId.get(parentId);
+        const child = byId.get(childId);
+        if (!pinned.has(parentId) || !parent || parent.x == null || parent.y == null) continue;
+        if (!child || child.x != null) continue;
+        const r = nodeRadius(child.edgeCount ?? 0, maxEdges);
+        child.x = parent.x + 2 * r * Math.cos(SEED_ANGLE);
+        child.y = parent.y + 2 * r * Math.sin(SEED_ANGLE);
+        knownPositions++;
+      }
+    }
+    // Prune ids no longer in the graph (deleted doc / re-ingest).
+    const currentIds = new Set(nodes.map((n) => n.id));
+    for (const id of [...positionCache.keys()]) {
+      if (!currentIds.has(id)) positionCache.delete(id);
+    }
 
     // Clear previous render
     const sel = d3Selection.select(svg);
@@ -255,6 +299,12 @@ export function GraphView({ onOpenInEditor }: Props) {
     // manual way back after resizing, panning or zooming away. Going through
     // zoom.transform keeps d3-zoom's internal state in sync, so the next
     // wheel/drag continues from the fitted view.
+    // Gentle restart when every node starts from a known position: the layout
+    // is already correct and only needs to settle (issue #170).
+    if (nodes.length > 0 && knownPositions === nodes.length) {
+      simulation.alpha(0.3);
+    }
+
     hasNodes.value = nodes.length > 0;
     const fitToNodes = () => {
       const bounds = circleBounds(
@@ -286,6 +336,9 @@ export function GraphView({ onOpenInEditor }: Props) {
     focusActive.value = nowFocusActive;
 
     return () => {
+      for (const n of nodes) {
+        if (n.x != null && n.y != null) positionCache.set(n.id, { x: n.x, y: n.y });
+      }
       simulation.stop();
       cancelClose();
       recenterRef.current = null;
