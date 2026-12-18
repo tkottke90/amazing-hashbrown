@@ -17,16 +17,16 @@ and their immediate connections.
 
 ## 2. Decisions (settled during brainstorming)
 
-| Question | Decision |
-| --- | --- |
-| Camera on entering focus mode | Pan/zoom to fit the focused subset (same fit as Recenter) |
-| Activation | Pinning the first document enters focus mode automatically — no separate toggle |
-| Pin persistence | Pins are remembered only between the Graph and Document views of the Wiki page. Navigating to any other route, or a full page refresh, clears them. Returning to Graph resumes in focus mode |
-| Edge semantics in focus mode | An edge renders whenever **both** of its endpoints are visible — so two one-hop neighbors that link each other render even though neither is pinned |
-| Hover card | Card stays as-is (the #111 close-delay pattern); a Pin/Unpin button is added alongside "Open in editor" |
-| Exit path | A "Clear focus" button next to the Recenter button, rendered only while focus mode is active; clears all pins and refits the full graph |
-| Pin scope | Global across all wikis/domains — one shared pin set, not per-wiki |
-| Architecture | Approach A: filter inside `buildGraphData`, with position-seeding to soften re-simulation |
+| Question                      | Decision                                                                                                                                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Camera on entering focus mode | Pan/zoom to fit the focused subset (same fit as Recenter)                                                                                                                                    |
+| Activation                    | Pinning the first document enters focus mode automatically — no separate toggle                                                                                                              |
+| Pin persistence               | Pins are remembered only between the Graph and Document views of the Wiki page. Navigating to any other route, or a full page refresh, clears them. Returning to Graph resumes in focus mode |
+| Edge semantics in focus mode  | An edge renders whenever **both** of its endpoints are visible — so two one-hop neighbors that link each other render even though neither is pinned                                          |
+| Hover card                    | Card stays as-is (the #111 close-delay pattern); a Pin/Unpin button is added alongside "Open in editor"                                                                                      |
+| Exit path                     | A "Clear focus" button next to the Recenter button, rendered only while focus mode is active; clears all pins and refits the full graph                                                      |
+| Pin scope                     | Global across all wikis/domains — one shared pin set, not per-wiki                                                                                                                           |
+| Architecture                  | Approach A: filter inside `buildGraphData`, with position-seeding to soften re-simulation                                                                                                    |
 
 ## 3. State model & focus semantics
 
@@ -36,8 +36,8 @@ Pin state lives beside the other graph signals:
 
 ```ts
 export const pinnedNodeIds = signal<Set<string>>(new Set());
-export function togglePin(id: string): void;   // add/remove, immutable set update
-export function clearPins(): void;             // empty the set
+export function togglePin(id: string): void; // add/remove, immutable set update
+export function clearPins(): void; // empty the set
 ```
 
 Module-level signals survive the `GraphView`/`DocumentView` unmount — which is
@@ -185,17 +185,17 @@ Per repo convention (pure helpers unit-tested in `ui/test/*.test.ts`):
 
 ## 7. Acceptance criteria mapping
 
-| Issue criterion | How this design satisfies it |
-| --- | --- |
-| Hover card with document info + action buttons | Existing card + new Pin/Unpin button |
-| Pin/unpin via UI controls | Hover card buttons |
-| Multiple documents pinned simultaneously | `pinnedNodeIds` is a set |
-| Graph renders pinned + one-hop connections | `buildGraphData` focus filter |
-| Visual distinction for pinned nodes and focus mode | Primary-color ring; Clear-focus button (only while focused) |
-| Return to full graph | Clear-focus button |
-| Pin state persists appropriately | Signal lifetime: survives Graph↔Document, cleared on route change/refresh |
-| No significant performance degradation | Filter is O(V+E); the simulation runs on the (smaller) focused set |
-| Smooth animations/transitions | Position seeding; force layout settling; no explicit d3 transitions |
+| Issue criterion                                    | How this design satisfies it                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------- |
+| Hover card with document info + action buttons     | Existing card + new Pin/Unpin button                                      |
+| Pin/unpin via UI controls                          | Hover card buttons                                                        |
+| Multiple documents pinned simultaneously           | `pinnedNodeIds` is a set                                                  |
+| Graph renders pinned + one-hop connections         | `buildGraphData` focus filter                                             |
+| Visual distinction for pinned nodes and focus mode | Primary-color ring; Clear-focus button (only while focused)               |
+| Return to full graph                               | Clear-focus button                                                        |
+| Pin state persists appropriately                   | Signal lifetime: survives Graph↔Document, cleared on route change/refresh |
+| No significant performance degradation             | Filter is O(V+E); the simulation runs on the (smaller) focused set        |
+| Smooth animations/transitions                      | Position seeding; force layout settling; no explicit d3 transitions       |
 
 ## 8. Out of scope
 
