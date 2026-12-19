@@ -195,10 +195,11 @@ Also settled:
 
 10. **Jobs replace Capabilities.** The jobs in §4 are the units that group Evaluations, produce Verdicts, carry weights and Role Floors, and appear in the Report. A Report shows one Verdict per job. The glossary uses "Job" (and "Job Weight") in place of "Capability" and "Capability Weight". Reason: a Verdict then answers "how well does this model work with this part of the harness", which a user can read and which the tests behind it can explain. The code still says `Capability` until the rename lands (§9).
 
+11. **Shape of the negative check.** Negation is a modifier on every match kind, and `regex` is added as a match kind. Concretely, the shared field check (`FieldCheckSchema` in `lib/evaluations/src/schemas.ts`, used by `structured`, `tool-call` and `tool-sequence` Scenarios) gains `regex` in its `match` list and an optional `negate: true` that inverts any check's result. So "the command does not force-push" is `path: command, match: regex, value: '--force', negate: true`. A negated check on a path that is absent passes (the thing it forbids is not there); the Scenario's expected-tool check still fails when the call itself is missing. The modifier is one boolean on the check, not a new check kind per negation, which keeps to the composition principle.
+
 Still open:
 
-1. **Shape of the negative check.** Whether negation is a modifier on every match kind or a separate kind, and whether regex is added too. To be decided in the schema change, following the composition principle in `AGENTS.md` (no option bag).
-2. **Calibration of the starting values (§5).** The weights, floors and bands are placeholders until the user has run the jobs on models they know (§6).
+1. **Calibration of the starting values (§5).** The weights, floors and bands are placeholders until the user has run the jobs on models they know (§6).
 
 ## 9. Rename scope
 
