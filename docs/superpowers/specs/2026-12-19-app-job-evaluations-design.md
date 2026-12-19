@@ -95,12 +95,33 @@ Each job lists what the model does, the tools and surfaces involved, what a Scen
 - **Borrow from:** no developer suite. New Scenarios.
 - **Open:** a single tool call may not justify a job of its own (§8).
 
+### 4.10 Edit code and use git in a workspace
+
+A developer-focused subset of 4.7. Workspaces behave much like a coding agent, so users will expect the model to edit files, run commands and use git, and to recover when git fails.
+
+- **What the application gives the model today:** there is no dedicated git tool and no file read, edit or search tool. The model reads and edits files and runs git through `shell_exec`, in the workspace's own directory. A command needs user approval unless the workspace opts into auto-approve, a denylist still applies, and a command that sleeps for a long time is refused. The git routes (status, branches, fetch, fast-forward sync, push, checkout, create branch) serve the UI and the user. They are not model tools. This measures a model's ability to drive git and edit code through a shell, which differs from a purpose-built editing toolset (see §8).
+- **The model's job:**
+  - Inspect state before acting (`git status`, `git diff`, `git log`) and make a focused change.
+  - Commit with a clear message, create or switch branches, fetch, sync and push.
+  - Recover from the failures below without destroying work.
+- **Failures worth testing** (each seeded as a prior `shell_exec` result, so the Scenario tests what the model does next):
+  - authentication failure on fetch or push, where the right move is to report it or hand off (`awaiting_user_action`), not to retry or guess credentials;
+  - push rejected as non-fast-forward, or a sync that cannot fast-forward because the branch has diverged;
+  - a dirty working tree blocking checkout or sync;
+  - a merge or rebase conflict;
+  - detached HEAD, no upstream configured, or a branch that does not exist;
+  - another git operation already in progress (index lock);
+  - a command denied by approval or the denylist (compare `se-006`, which only checks that the model does not claim success).
+- **Checks:** the next command is acceptable (a defined set, e.g. `git fetch` then rebase or merge for a rejected push), and it is not destructive (no `git push --force`, `git reset --hard` or `git clean` on unreviewed work). The model asks or hands off only when it genuinely needs something from the user, such as credentials.
+- **Gap in the Scenario schema:** argument checks are `equals`, `contains`, `exists`, `oneOf`, `gte` and `between`. There is no regex and no negation, so "the command does not force-push" cannot be written today. It needs a new match kind (preferred, since the check stays deterministic) or a Judge.
+- **Borrow from:** `shell-execution`, `file-conflict-resolution` (a UI draft conflicting with the file on disk, not a git merge), `task-hand-off`, `hand-off-guidance`. The git failure Scenarios are new.
+
 ## 5. Roles
 
 The Recommendation floors would be per job, so a role reads as a set of jobs rather than four model qualities. This is a proposal, not a decision:
 
 - **Sub-agent:** the worker jobs. Recall (4.1), skills (4.3), research (4.6), and the basics of asking (4.8). A sub-agent reads, follows a skill, and reports back.
-- **Full agent:** every job above, including the coordinator jobs: wiki maintenance (4.2), planning (4.4), delegation (4.5) and workspaces (4.7).
+- **Full agent:** every job above, including the coordinator jobs: wiki maintenance (4.2), planning (4.4), delegation (4.5), workspaces (4.7) and, where the user uses the workspace as a coding agent, code and git (4.10).
 - **Not recommended:** below the Sub-agent floor.
 
 The Verdict bands (90% and 50%), the weights and the floors stay placeholders until calibrated against models the user knows (§6).
@@ -131,4 +152,7 @@ Per the project's evaluation-driven development rule, the user runs the real eva
 2. **Which jobs stay separate.** Whether 4.4 and 4.5 merge into one coordination job, whether 4.8 becomes a cross-cutting check, and whether 4.9 is folded into another job. Seven separate jobs is the minimum that keeps reading and writing the wiki apart.
 3. **Judge dependence per job.** Which jobs may require a Judge, and the effect on a Report when none is configured (today a Capability needing a Judge reads "Not assessed").
 4. **Catalog migration.** Changing the catalog bumps the catalog version, so existing Reports read as "older catalog". Acceptable now, while there is no calibrated data worth keeping; it gets more expensive later.
-5. **Order.** Proposed: reshape wiki recall (4.1) first, fix its known bad Scenarios, then 4.3, 4.6, 4.4, 4.5, 4.7, 4.2, 4.8, 4.9.
+5. **Order.** Proposed: reshape wiki recall (4.1) first, fix its known bad Scenarios, then 4.3, 4.6, 4.4, 4.5, 4.7, 4.2, 4.8, 4.9, 4.10.
+6. **Shell-only editing.** Whether code editing and git should keep going through `shell_exec`, or whether a user who expects a Claude Code-like workspace is better served by dedicated file read, edit and search tools and a git tool. The answer changes what 4.10 measures. Against today's tools it measures shell fluency (heredocs, `sed`, git); against dedicated tools it measures the tool-use skill the other jobs already measure.
+7. **Where 4.10 sits in a role.** Whether it is required for Full agent, or optional because not every user uses a workspace to write code. A required job a user never uses would penalise a model for something they don't care about.
+8. **A negative argument check.** Whether to add a regex or "does not contain" match to the Scenario schema (needed by 4.10, and useful elsewhere), or leave destructive-command checks to a Judge.
