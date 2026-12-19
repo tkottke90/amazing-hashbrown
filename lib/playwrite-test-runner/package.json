@@ -22,13 +22,24 @@
     "build": "tsc -p tsconfig.json",
     "dev": "tsc -p tsconfig.json --watch",
     "prepack": "npm run build",
-    "test": "echo \"No tests yet\""
-  },
-  "dependencies": {
-    "@playwright/test": "^1.50.0"
+    "test": "mocha"
   },
   "devDependencies": {
+    "@playwright/test": "^1.50.0",
+    "@types/chai": "4.3.0",
+    "@types/mocha": "10.0.0",
     "@types/node": "20.14.0",
+    "chai": "5.1.0",
+    "mocha": "10.7.0",
     "tsx": "4.16.0"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tkottke90/amazing-hashbrown.git",
+    "directory": "lib/playwrite-test-runner"
+  },
+  "peerDependencies": {
+    "@playwright/test": "^1.50.0"
   }
 }
