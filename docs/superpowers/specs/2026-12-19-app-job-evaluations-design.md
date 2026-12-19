@@ -160,13 +160,14 @@ Settled:
 
 Also settled:
 
-8. **Jobs replace Capabilities.** The jobs in §4 are the units that group Evaluations, produce Verdicts, carry weights and Role Floors, and appear in the Report. A Report shows one Verdict per job. The glossary uses "Job" (and "Job Weight") in place of "Capability" and "Capability Weight". Reason: a Verdict then answers "how well does this model work with this part of the harness", which a user can read and which the tests behind it can explain. The code still says `Capability` until the rename lands (§9).
+9. **A missing Judge skips, it does not fail.** When no Judge is configured, an Evaluation that needs one is skipped and marked Not assessed. The job's Verdict comes from the Evaluations that did run, and the Report lowers its confidence in the score because part of it was not judged. A job is Not assessed only when no Evaluation under it could run. (Since a Recommendation needed every job to have a Verdict, check that the partial case still gives one, with the lowered confidence shown beside it.)
+
+10. **Jobs replace Capabilities.** The jobs in §4 are the units that group Evaluations, produce Verdicts, carry weights and Role Floors, and appear in the Report. A Report shows one Verdict per job. The glossary uses "Job" (and "Job Weight") in place of "Capability" and "Capability Weight". Reason: a Verdict then answers "how well does this model work with this part of the harness", which a user can read and which the tests behind it can explain. The code still says `Capability` until the rename lands (§9).
 
 Still open:
 
-1. **Effect of a missing Judge.** The Report's wording for a job whose only checks need a Judge, when none is configured.
-2. **Shape of the negative check.** Whether negation is a modifier on every match kind or a separate kind, and whether regex is added too. To be decided in the schema change, following the composition principle in `AGENTS.md` (no option bag).
-3. **Weights and floors per job.** Nine jobs need nine weights and Role Floors, all placeholders until calibrated (§6). The current four-Capability values do not carry over.
+1. **Shape of the negative check.** Whether negation is a modifier on every match kind or a separate kind, and whether regex is added too. To be decided in the schema change, following the composition principle in `AGENTS.md` (no option bag).
+2. **Weights and floors per job.** Nine jobs need nine weights and Role Floors, all placeholders until calibrated (§6). The current four-Capability values do not carry over.
 
 ## 9. Rename scope
 
