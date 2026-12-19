@@ -135,7 +135,7 @@ Order of work, for each job:
 1. Write and review the Scenarios against §2.1.
 2. The user runs the suite on at least three known models, plus a fourth near a role boundary.
 3. Compare each Report to the user's own verdict. Fix Scenarios before moving any band.
-4. Re-run any Capability within one or two Trials of a band, since a pass rate that close moves between runs.
+4. Re-run any job within one or two Trials of a band, since a pass rate that close moves between runs.
 
 Per the project's evaluation-driven development rule, the user runs the real evals, and nothing is called calibrated until their results have been seen.
 
@@ -158,8 +158,16 @@ Settled:
 6. **Code and git is required for Full agent.** The application's audience is developers, so a Full agent is expected to edit code and use git.
 7. **Negative argument checks.** The Scenario schema gains negative argument checks (for example "the command does not contain `--force`"), so destructive-command checks stay deterministic instead of needing a Judge.
 
+Also settled:
+
+8. **Jobs replace Capabilities.** The jobs in §4 are the units that group Evaluations, produce Verdicts, carry weights and Role Floors, and appear in the Report. A Report shows one Verdict per job. The glossary uses "Job" (and "Job Weight") in place of "Capability" and "Capability Weight". Reason: a Verdict then answers "how well does this model work with this part of the harness", which a user can read and which the tests behind it can explain. The code still says `Capability` until the rename lands (§9).
+
 Still open:
 
-1. **Jobs or Capabilities.** Whether jobs replace the four Capabilities (a larger change to `CAPABILITY_IDS`, the stored `capability` column, the UI labels and the glossary) or become a grouping layer above them. The glossary's "Capability" is not changed until this is decided.
-2. **Effect of a missing Judge.** The Report's wording for a job whose only checks need a Judge, when none is configured.
-3. **Shape of the negative check.** Whether negation is a modifier on every match kind or a separate kind, and whether regex is added too. To be decided in the schema change, following the composition principle in `AGENTS.md` (no option bag).
+1. **Effect of a missing Judge.** The Report's wording for a job whose only checks need a Judge, when none is configured.
+2. **Shape of the negative check.** Whether negation is a modifier on every match kind or a separate kind, and whether regex is added too. To be decided in the schema change, following the composition principle in `AGENTS.md` (no option bag).
+3. **Weights and floors per job.** Nine jobs need nine weights and Role Floors, all placeholders until calibrated (§6). The current four-Capability values do not carry over.
+
+## 9. Rename scope
+
+Replacing Capabilities changes, at least: `CAPABILITY_IDS` and `CapabilityId` (about 17 source files), the stored `capability` column on Runs, the `capability:` field in each Built-In Evaluation YAML, the labels and not-assessed reasons in the UI, the weights and Role Floors in `catalog-values.ts`, the Report's Verdict and lever text, and the API docs. Because the catalog is not versioned yet (§8.3), existing Runs and Reports are not migrated. The user's stored Runs can be cleared or left to read as unknown jobs.
