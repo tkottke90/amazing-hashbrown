@@ -168,6 +168,8 @@ Order of work, for each job:
 3. Compare each Report to the user's own verdict. Fix Scenarios before moving any band.
 4. Re-run any job within one or two Trials of a band, since a pass rate that close moves between runs.
 
+The step-by-step procedure, with the tables to fill in, is `docs/App-Docs/Calibrating-Evaluations.md`.
+
 Per the project's evaluation-driven development rule, the user runs the real evals, and nothing is called calibrated until their results have been seen.
 
 ## 7. Out of scope
