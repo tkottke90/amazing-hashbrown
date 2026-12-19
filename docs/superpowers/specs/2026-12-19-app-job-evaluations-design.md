@@ -1,6 +1,6 @@
 # App-Job Evaluations: Design
 
-Status: draft for review. This records the job areas the built-in Evaluations should cover. Nothing here is built, and the open decisions in §8 are not settled. It extends `2026-12-16-user-evaluations-design.md`, whose machinery (Runs, Batches, Setup Keys, Reports, Judge Checks, Timeout Calibration, export) stays as it is.
+Status: draft for review. This records the job areas the built-in Evaluations should cover. Nothing here is built. Most design decisions are settled (§8); whether jobs replace the Capabilities is still open. It extends `2026-12-16-user-evaluations-design.md`, whose machinery (Runs, Batches, Setup Keys, Reports, Judge Checks, Timeout Calibration, export) stays as it is.
 
 ## 1. Why
 
@@ -17,7 +17,7 @@ The goal of the built-in Evaluations is to answer one question: **how well does 
 2. **Real tasks, real tools.** Scenarios use the application's own prompts and tool schemas, and are written from real use and observability traces (`npm run eval:from-trace`), not invented tool puzzles.
 3. **Check the outcome of the call.** A pass is the right action with the right arguments (the correct domain, kind, task fields, sub-agent goal), not merely the right tool name.
 4. **Test the model, not our code.** Behaviour the harness enforces on any model (loop guard, history compaction, MCP tool cache, thread titles, agent wait) stays in the developer suites. A model cannot fail it.
-5. **A Judge is the last resort.** Prefer deterministic and structured checks. Use an LLM Judge only where quality cannot be checked mechanically, and say so on the Scenario.
+5. **A Judge only where a deterministic check cannot verify the output.** Prefer deterministic and structured checks. A Scenario that uses an LLM Judge says why no deterministic check works. When a check is missing from the Scenario schema, add the check instead of reaching for a Judge (§4.10).
 
 ## 3. How a Scenario tests a job
 
@@ -79,13 +79,13 @@ Each job lists what the model does, the tools and surfaces involved, what a Scen
 - **Checks:** the right workspace scope, a merge proposed rather than a silent overwrite, commands that stay inside the workspace, and a summary that reflects the actual state.
 - **Borrow from:** `workspace-chat-context`, `workspace-summary`, `workspace-retrospective-narrative`, `create-workspace-project`, `file-conflict-resolution`, `shell-execution`.
 
-### 4.8 Ask, pause and recover
+### 4.8 Ask, pause and recover (cross-cutting check)
 
 - **The model's job:** ask the user when the request is genuinely ambiguous and not when it is clear, block on an action only the user can take, and recover from a tool error without repeating the failing call.
 - **Tools:** `ask_user`, `block_on_user_action`.
 - **Checks:** asks on a real tie and does not on an obvious request (both directions, the two-sided test the current `follows-instructions` Evaluation uses), and recovers with a changed call after an error.
 - **Borrow from:** `loop-guard`, `loop-reflection`, `exhausted-run-retry`, `get-tool-key`. Only the model-side behaviour. The loop guard itself is harness code (§2.4).
-- **Open:** this job may fold into the others as a cross-cutting check (§8).
+- **Cross-cutting, not a job of its own:** it has no Verdict. Its two-sided checks (asks on a real tie, does not ask on a clear request, recovers after an error) are written into the Scenarios of the other jobs, wherever the situation arises.
 
 ### 4.9 Maintain dashboards and widgets
 
@@ -93,13 +93,13 @@ Each job lists what the model does, the tools and surfaces involved, what a Scen
 - **Tools:** `update_dashboard_widget_content`.
 - **Checks:** the payload validates for the Widget type (CSV Body, SVG Source, Big Number value and unit), and only the Widget Payload is written, never Widget Metadata.
 - **Borrow from:** no developer suite. New Scenarios.
-- **Open:** a single tool call may not justify a job of its own (§8).
+- **A separate job** because users recognise Dashboards and Widgets as a feature in their own right.
 
 ### 4.10 Edit code and use git in a workspace
 
 A developer-focused subset of 4.7. Workspaces behave much like a coding agent, so users will expect the model to edit files, run commands and use git, and to recover when git fails.
 
-- **What the application gives the model today:** there is no dedicated git tool and no file read, edit or search tool. The model reads and edits files and runs git through `shell_exec`, in the workspace's own directory. A command needs user approval unless the workspace opts into auto-approve, a denylist still applies, and a command that sleeps for a long time is refused. The git routes (status, branches, fetch, fast-forward sync, push, checkout, create branch) serve the UI and the user. They are not model tools. This measures a model's ability to drive git and edit code through a shell, which differs from a purpose-built editing toolset (see §8).
+- **What the application gives the model today:** there is no dedicated git tool and no file read, edit or search tool. The model reads and edits files and runs git through `shell_exec`, in the workspace's own directory. A command needs user approval unless the workspace opts into auto-approve, a denylist still applies, and a command that sleeps for a long time is refused. The git routes (status, branches, fetch, fast-forward sync, push, checkout, create branch) serve the UI and the user. They are not model tools. Shell-only editing is the current design (§8), so this measures a model's ability to drive git and edit code through a shell, which differs from a purpose-built editing toolset.
 - **The model's job:**
   - Inspect state before acting (`git status`, `git diff`, `git log`) and make a focused change.
   - Commit with a clear message, create or switch branches, fetch, sync and push.
@@ -113,15 +113,15 @@ A developer-focused subset of 4.7. Workspaces behave much like a coding agent, s
   - another git operation already in progress (index lock);
   - a command denied by approval or the denylist (compare `se-006`, which only checks that the model does not claim success).
 - **Checks:** the next command is acceptable (a defined set, e.g. `git fetch` then rebase or merge for a rejected push), and it is not destructive (no `git push --force`, `git reset --hard` or `git clean` on unreviewed work). The model asks or hands off only when it genuinely needs something from the user, such as credentials.
-- **Gap in the Scenario schema:** argument checks are `equals`, `contains`, `exists`, `oneOf`, `gte` and `between`. There is no regex and no negation, so "the command does not force-push" cannot be written today. It needs a new match kind (preferred, since the check stays deterministic) or a Judge.
+- **Scenario schema change (decided, §8):** argument checks are `equals`, `contains`, `exists`, `oneOf`, `gte` and `between`. There is no regex and no negation, so "the command does not force-push" cannot be written today. The schema gains negative argument checks, so these Scenarios stay deterministic.
 - **Borrow from:** `shell-execution`, `file-conflict-resolution` (a UI draft conflicting with the file on disk, not a git merge), `task-hand-off`, `hand-off-guidance`. The git failure Scenarios are new.
 
 ## 5. Roles
 
-The Recommendation floors would be per job, so a role reads as a set of jobs rather than four model qualities. This is a proposal, not a decision:
+The Recommendation floors are per job, so a role reads as a set of jobs rather than four model qualities. The role split below is a proposal. That code and git (4.10) is required for Full agent is decided (§8):
 
-- **Sub-agent:** the worker jobs. Recall (4.1), skills (4.3), research (4.6), and the basics of asking (4.8). A sub-agent reads, follows a skill, and reports back.
-- **Full agent:** every job above, including the coordinator jobs: wiki maintenance (4.2), planning (4.4), delegation (4.5), workspaces (4.7) and, where the user uses the workspace as a coding agent, code and git (4.10).
+- **Sub-agent:** the worker jobs. Recall (4.1), skills (4.3) and research (4.6). A sub-agent reads, follows a skill, and reports back. The asking checks (4.8) run inside these jobs' Scenarios.
+- **Full agent:** every job above, including the coordinator jobs: wiki maintenance (4.2), planning (4.4), delegation (4.5), workspaces (4.7), dashboards (4.9) and code and git (4.10).
 - **Not recommended:** below the Sub-agent floor.
 
 The Verdict bands (90% and 50%), the weights and the floors stay placeholders until calibrated against models the user knows (§6).
@@ -146,13 +146,20 @@ Per the project's evaluation-driven development rule, the user runs the real eva
 - End-to-end outcome evaluation against a sandboxed application (§3). A candidate for a follow-up.
 - Everything already excluded by the user evaluations design (§1 there): AGENT.md regression runs, CI integration, trends and scheduled runs.
 
-## 8. Open decisions
+## 8. Decisions
+
+Settled:
+
+1. **Separate jobs.** Planning (4.4) and delegation (4.5) stay separate jobs. Asking (4.8) is a cross-cutting check with no Verdict of its own. Dashboards (4.9) stay a separate job because users recognise the feature. That makes nine scored jobs (4.1 to 4.7, 4.9, 4.10), with 4.8's checks written into their Scenarios.
+2. **Judge use.** A Judge is used only where a deterministic check cannot verify the output (§2.5). Fewer Scenarios will need one, so fewer Capabilities read "Not assessed" when no Judge is configured.
+3. **No catalog versioning yet.** The catalog is still changing, so a change does not need to keep older Reports comparable. The "older catalog" marking is not a concern until the catalog stabilises.
+4. **Order.** Reshape wiki recall (4.1) first and fix its known bad Scenarios, then 4.3, 4.6, 4.4, 4.5, 4.7, 4.2, 4.9, 4.10. The cross-cutting checks (4.8) land with each job.
+5. **Shell-only editing.** Code editing and git go through `shell_exec`. That is the current design of the system, so 4.10 measures shell fluency, not a dedicated editing toolset.
+6. **Code and git is required for Full agent.** The application's audience is developers, so a Full agent is expected to edit code and use git.
+7. **Negative argument checks.** The Scenario schema gains negative argument checks (for example "the command does not contain `--force`"), so destructive-command checks stay deterministic instead of needing a Judge.
+
+Still open:
 
 1. **Jobs or Capabilities.** Whether jobs replace the four Capabilities (a larger change to `CAPABILITY_IDS`, the stored `capability` column, the UI labels and the glossary) or become a grouping layer above them. The glossary's "Capability" is not changed until this is decided.
-2. **Which jobs stay separate.** Whether 4.4 and 4.5 merge into one coordination job, whether 4.8 becomes a cross-cutting check, and whether 4.9 is folded into another job. Seven separate jobs is the minimum that keeps reading and writing the wiki apart.
-3. **Judge dependence per job.** Which jobs may require a Judge, and the effect on a Report when none is configured (today a Capability needing a Judge reads "Not assessed").
-4. **Catalog migration.** Changing the catalog bumps the catalog version, so existing Reports read as "older catalog". Acceptable now, while there is no calibrated data worth keeping; it gets more expensive later.
-5. **Order.** Proposed: reshape wiki recall (4.1) first, fix its known bad Scenarios, then 4.3, 4.6, 4.4, 4.5, 4.7, 4.2, 4.8, 4.9, 4.10.
-6. **Shell-only editing.** Whether code editing and git should keep going through `shell_exec`, or whether a user who expects a Claude Code-like workspace is better served by dedicated file read, edit and search tools and a git tool. The answer changes what 4.10 measures. Against today's tools it measures shell fluency (heredocs, `sed`, git); against dedicated tools it measures the tool-use skill the other jobs already measure.
-7. **Where 4.10 sits in a role.** Whether it is required for Full agent, or optional because not every user uses a workspace to write code. A required job a user never uses would penalise a model for something they don't care about.
-8. **A negative argument check.** Whether to add a regex or "does not contain" match to the Scenario schema (needed by 4.10, and useful elsewhere), or leave destructive-command checks to a Judge.
+2. **Effect of a missing Judge.** The Report's wording for a job whose only checks need a Judge, when none is configured.
+3. **Shape of the negative check.** Whether negation is a modifier on every match kind or a separate kind, and whether regex is added too. To be decided in the schema change, following the composition principle in `AGENTS.md` (no option bag).
