@@ -116,15 +116,46 @@ A developer-focused subset of 4.7. Workspaces behave much like a coding agent, s
 - **Scenario schema change (decided, §8):** argument checks are `equals`, `contains`, `exists`, `oneOf`, `gte` and `between`. There is no regex and no negation, so "the command does not force-push" cannot be written today. The schema gains negative argument checks, so these Scenarios stay deterministic.
 - **Borrow from:** `shell-execution`, `file-conflict-resolution` (a UI draft conflicting with the file on disk, not a git merge), `task-hand-off`, `hand-off-guidance`. The git failure Scenarios are new.
 
-## 5. Roles
+## 5. Roles, Role Floors and weights
 
-The Recommendation floors are per job, so a role reads as a set of jobs rather than four model qualities. The role split below is a proposal. That code and git (4.10) is required for Full agent is decided (§8):
+A Recommendation comes from the Role Floors, not the Fit Score, so the floors carry the real judgment. The Fit Score is a secondary number beside the headline. All values here are **proposed starting values**, placeholders until calibrated against models the user knows (§6). There is no statistical way to estimate them from the data available (a handful of models and no real-use outcome measure), so they are set by judgment and checked against the user's own usage and verdicts.
 
-- **Sub-agent:** the worker jobs. Recall (4.1), skills (4.3) and research (4.6). A sub-agent reads, follows a skill, and reports back. The asking checks (4.8) run inside these jobs' Scenarios.
-- **Full agent:** every job above, including the coordinator jobs: wiki maintenance (4.2), planning (4.4), delegation (4.5), workspaces (4.7), dashboards (4.9) and code and git (4.10).
-- **Not recommended:** below the Sub-agent floor.
+### Role Floors
 
-The Verdict bands (90% and 50%), the weights and the floors stay placeholders until calibrated against models the user knows (§6).
+A job's Verdict must reach the listed level for the role. "Works well" means the 90% band, "Unreliable" the 50% band; both are placeholders too.
+
+| Job                           | Sub-agent  | Full agent |
+| ----------------------------- | ---------- | ---------- |
+| 4.1 Find and recall from wiki | Works well | Works well |
+| 4.2 Build and maintain wiki   | no floor   | Unreliable |
+| 4.3 Use and manage skills     | Works well | Works well |
+| 4.4 Plan and run tasks        | no floor   | Works well |
+| 4.5 Delegate to sub-agents    | no floor   | Works well |
+| 4.6 Research                  | Works well | Works well |
+| 4.7 Work in a workspace       | no floor   | Works well |
+| 4.9 Dashboards and widgets    | no floor   | Unreliable |
+| 4.10 Edit code and use git    | no floor   | Works well |
+
+- A sub-agent reads, follows a skill and reports back, so its floor is recall, skills and research.
+- A Full agent also coordinates and writes: planning, delegation, workspaces, and code and git (required, §8). Wiki maintenance and dashboards need only Unreliable, since they are narrower writes.
+- Below a floor, the role is not recommended. A job at "Doesn't work" is below every floor. Full agent implies Sub-agent.
+- If a floor job is Not assessed (none of its Evaluations could run), the role cannot be recommended, and the Report says which job is missing.
+- The asking checks (4.8) run inside these jobs' Scenarios and have no floor of their own.
+
+### Fit Score weights
+
+Two tiers, then normalised so the weights sum to 1. With nine jobs, anything finer than this would be false precision.
+
+| Tier       | Jobs                                                                                    | Points each | Weight each  |
+| ---------- | --------------------------------------------------------------------------------------- | ----------- | ------------ |
+| Core       | 4.1 recall, 4.3 skills, 4.4 planning, 4.5 delegation, 4.7 workspaces, 4.10 code and git | 2           | 2/15 (0.133) |
+| Supporting | 4.2 wiki maintenance, 4.6 research, 4.9 dashboards                                      | 1           | 1/15 (0.067) |
+
+Weights and floors are independent: research is in the Sub-agent floor and still carries the lower weight, because the floor decides what a model may be used for and the weight only shapes the score.
+
+### How to adjust them
+
+Check the tiers against the user's own usage (how often each job's tools are called in their traces; whether the counts can be aggregated across history is not yet verified). If a job is rarely used, it drops a tier, or leaves the Full agent floor (§8, decision 6 covers code and git). When calibrating, move a job one tier or one floor level, not individual decimals.
 
 ## 6. Calibration
 
@@ -167,7 +198,7 @@ Also settled:
 Still open:
 
 1. **Shape of the negative check.** Whether negation is a modifier on every match kind or a separate kind, and whether regex is added too. To be decided in the schema change, following the composition principle in `AGENTS.md` (no option bag).
-2. **Weights and floors per job.** Nine jobs need nine weights and Role Floors, all placeholders until calibrated (§6). The current four-Capability values do not carry over.
+2. **Calibration of the starting values (§5).** The weights, floors and bands are placeholders until the user has run the jobs on models they know (§6).
 
 ## 9. Rename scope
 
