@@ -1,6 +1,6 @@
 # App-Job Evaluations: Design
 
-Status: draft for review. This records the job areas the built-in Evaluations should cover. Nothing here is built. Most design decisions are settled (§8); whether jobs replace the Capabilities is still open. It extends `2026-12-16-user-evaluations-design.md`, whose machinery (Runs, Batches, Setup Keys, Reports, Judge Checks, Timeout Calibration, export) stays as it is.
+Status: draft for review. This records the job areas the built-in Evaluations should cover. Nothing here is built. The design decisions are settled (§8); the values still need calibration (§6), and §10 lists gaps found in a final review that must be closed before Scenarios are authored. It extends `2026-12-16-user-evaluations-design.md`, whose machinery (Runs, Batches, Setup Keys, Reports, Judge Checks, Timeout Calibration, export) stays as it is.
 
 ## 1. Why
 
@@ -184,7 +184,7 @@ Per the project's evaluation-driven development rule, the user runs the real eva
 Settled:
 
 1. **Separate jobs.** Planning (4.4) and delegation (4.5) stay separate jobs. Asking (4.8) is a cross-cutting check with no Verdict of its own. Dashboards (4.9) stay a separate job because users recognise the feature. That makes nine scored jobs (4.1 to 4.7, 4.9, 4.10), with 4.8's checks written into their Scenarios.
-2. **Judge use.** A Judge is used only where a deterministic check cannot verify the output (§2.5). Fewer Scenarios will need one, so fewer Capabilities read "Not assessed" when no Judge is configured.
+2. **Judge use.** A Judge is used only where a deterministic check cannot verify the output (§2.5). Fewer Scenarios will need one, so fewer jobs read "Not assessed" when no Judge is configured.
 3. **No catalog versioning yet.** The catalog is still changing, so a change does not need to keep older Reports comparable. The "older catalog" marking is not a concern until the catalog stabilises.
 4. **Order.** Reshape wiki recall (4.1) first and fix its known bad Scenarios, then 4.3, 4.6, 4.4, 4.5, 4.7, 4.2, 4.9, 4.10. The cross-cutting checks (4.8) land with each job.
 5. **Shell-only editing.** Code editing and git go through `shell_exec`. That is the current design of the system, so 4.10 measures shell fluency, not a dedicated editing toolset.
@@ -193,11 +193,11 @@ Settled:
 
 Also settled:
 
-9. **A missing Judge skips, it does not fail.** When no Judge is configured, an Evaluation that needs one is skipped and marked Not assessed. The job's Verdict comes from the Evaluations that did run, and the Report lowers its confidence in the score because part of it was not judged. A job is Not assessed only when no Evaluation under it could run. (Since a Recommendation needed every job to have a Verdict, check that the partial case still gives one, with the lowered confidence shown beside it.)
+8. **A missing Judge skips, it does not fail.** When no Judge is configured, an Evaluation that needs one is skipped and marked Not assessed. The job's Verdict comes from the Evaluations that did run, and the Report lowers its confidence in the score because part of it was not judged. A job is Not assessed only when no Evaluation under it could run. (Since a Recommendation needed every job to have a Verdict, check that the partial case still gives one, with the lowered confidence shown beside it.)
 
-10. **Jobs replace Capabilities.** The jobs in §4 are the units that group Evaluations, produce Verdicts, carry weights and Role Floors, and appear in the Report. A Report shows one Verdict per job. The glossary uses "Job" (and "Job Weight") in place of "Capability" and "Capability Weight". Reason: a Verdict then answers "how well does this model work with this part of the harness", which a user can read and which the tests behind it can explain. The code still says `Capability` until the rename lands (§9).
+9. **Jobs replace Capabilities.** The jobs in §4 are the units that group Evaluations, produce Verdicts, carry weights and Role Floors, and appear in the Report. A Report shows one Verdict per job. The glossary uses "Job" (and "Job Weight") in place of "Capability" and "Capability Weight". Reason: a Verdict then answers "how well does this model work with this part of the harness", which a user can read and which the tests behind it can explain. The code still says `Capability` until the rename lands (§9).
 
-11. **Shape of the negative check.** Negation is a modifier on every match kind, and `regex` is added as a match kind. Concretely, the shared field check (`FieldCheckSchema` in `lib/evaluations/src/schemas.ts`, used by `structured`, `tool-call` and `tool-sequence` Scenarios) gains `regex` in its `match` list and an optional `negate: true` that inverts any check's result. So "the command does not force-push" is `path: command, match: regex, value: '--force', negate: true`. A negated check on a path that is absent passes (the thing it forbids is not there); the Scenario's expected-tool check still fails when the call itself is missing. The modifier is one boolean on the check, not a new check kind per negation, which keeps to the composition principle.
+10. **Shape of the negative check.** Negation is a modifier on every match kind, and `regex` is added as a match kind. Concretely, the shared field check (`FieldCheckSchema` in `lib/evaluations/src/schemas.ts`, used by `structured`, `tool-call` and `tool-sequence` Scenarios) gains `regex` in its `match` list and an optional `negate: true` that inverts any check's result. So "the command does not force-push" is `path: command, match: regex, value: '--force', negate: true`. A negated check on a path that is absent passes (the thing it forbids is not there); the Scenario's expected-tool check still fails when the call itself is missing. The modifier is one boolean on the check, not a new check kind per negation, which keeps to the composition principle.
 
 Still open:
 
@@ -206,3 +206,27 @@ Still open:
 ## 9. Rename scope
 
 Replacing Capabilities changes, at least: `CAPABILITY_IDS` and `CapabilityId` (about 17 source files), the stored `capability` column on Runs, the `capability:` field in each Built-In Evaluation YAML, the labels and not-assessed reasons in the UI, the weights and Role Floors in `catalog-values.ts`, the Report's Verdict and lever text, and the API docs. Because the catalog is not versioned yet (§8.3), existing Runs and Reports are not migrated. The user's stored Runs can be cleared or left to read as unknown jobs.
+
+## 10. Gaps found in the final review
+
+Ordered by how much they block. "Blocks" means the gap must be closed before Scenarios for that job are authored, otherwise they will be written against the wrong assumption.
+
+### Blocks authoring
+
+1. **Which agent configuration each job runs under.** The eval harness offers one combined tool list (`evalTools` in `api/src/agents/eval-harness.ts`; its own comment says it has no separate workspace-scoped list), and a parity test keeps it in step with plain chat. Production agents differ: `create_tasks` is absent from plain chat, `spawn_sub_agent` and `ask_user` are excluded inside sub-agents, and `shell_exec` is built per agent with a working directory. A Scenario for planning, delegation, workspaces or git passes or fails partly on which tools were offered. Decide the agent flavour (main chat, workspace chat, task run, sub-agent) per job, and whether the harness needs a tool list and system prompt per flavour.
+2. **No deterministic check on the reply text.** `tool-call` and `tool-sequence` Scenarios can check the call deterministically, but the only check on the reply is `responseRubric`, which is a Judge. Principle 2.5 says to prefer deterministic checks, yet 4.1 ("date present, caveat relayed"), 4.6 (a summary reflects what was fetched) and 4.9 (a payload that validates for its Widget type) all need one. Add deterministic response checks (contains and regex, with the same negation) and a payload-validity check for widgets, or accept a Judge for those and say so.
+3. **The missing-Judge rule conflicts with the existing Not-assessed rule.** The current rule makes a Capability Not assessed unless every Evaluation serving it has a Run, and the new rule (§8.8) skips Evaluations that need a Judge. Settle three things: the new rule replaces the old one; what "lowers the confidence" means in the Report (a label, a count of judged against skipped Trials, or both); and a minimum share of a job's Trials that must have run for it to get a Verdict at all. Jobs 4.1 and 4.6 sit on Role Floors and partly need a Judge, so the Recommendation's confidence depends on this.
+4. **No way to check that a Scenario is passable.** Principle 2.1 says a perfect agent reaches 100%, but nothing tests it. Proposed practice: run every new or rewritten Scenario on a strong reference model before it counts. A Scenario the reference model fails is treated as suspect (a Scenario fault) until proven otherwise. Add this to §6 and to step 5 of the calibration guide.
+5. **Size and cost per job.** One failed Trial moves a job by 3 to 7 points at three tries, so a job with five Scenarios flips between Works well and Unreliable on a single Trial. Set a minimum Scenario count per job (proposed: 10, giving 30 Trials, so one Trial is 3.3 points) and show the Trial count beside every Verdict. Also set a time and cost budget: the Qwen4 run of about 150 Trials took 13 minutes with a 26.6k-token system prompt per call, so nine jobs of 10 or more Scenarios will take several times longer, which matters for local models with the Timeout Calibration limits.
+
+### Decide before building
+
+6. **Which job owns a Scenario.** Today an Evaluation declares exactly one Capability. State the same for jobs: one Evaluation serves one job, and a Scenario that touches two jobs (a wiki write that comes from a skill, a shell command inside a workspace) is filed under its primary one. 4.7 and 4.10 overlap on `shell_exec`; proposed boundary: 4.10 owns anything that edits files or runs `git`, 4.7 owns workspace and project setup, context, merges and summaries.
+7. **Fixtures.** The Scenarios need seeded state: a wiki index, a task list, a workspace, and the output of a failed git command. Say where these are authored (a shared fixture library next to `api/src/agents/eval-fixtures.ts`) and require that seeded git output is captured from real git, not written by hand, so the model sees what it would see in use.
+8. **Build sequence.** Proposed: the schema change (`regex`, `negate`, and the reply-text checks from gap 2); then the Capability to Job rename (§9); then catalog authoring job by job (§8.4). The rename must precede authoring, or every new Scenario is filed under a name about to disappear. The rename also touches the catalog parity test, `eval-baselines.yaml`, the end-to-end tests, and the Custom Evaluations and skill evals, which declare no Capability today.
+9. **User interface for nine Verdicts.** The Leaderboard, Report and Compare screens were designed for four columns. Nine need a layout (and a mobile layout), plus the thing that motivated this change: each job shows a plain-language description and the list of tests that ran under it. The rule-generated lever sentences are written per Capability and need to be written per job.
+10. **Two kinds of negation.** `tool-sequence` already has `!tool`, which asserts a tool was not called (and ignores `argChecks`). The new `negate` inverts an argument check. They answer different questions, so keep both and document the difference, or fold one into the other.
+
+### Fixed in this review
+
+The status line still called the Capability decision open. The decision list skipped number 8. One sentence still said "Capabilities". All three are corrected above.
