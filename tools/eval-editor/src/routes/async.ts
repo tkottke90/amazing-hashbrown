@@ -16,6 +16,9 @@ const FLASH: Record<string, (n: string) => string> = {
   synced: (n) => `Synced. ${n} thread(s) fetched or refreshed.`,
   dismissed: () => 'Thread dismissed. Undo is available below.',
   undone: () => 'Undone.',
+  labeled: () => 'Label saved.',
+  'blind-on': () => 'Blind mode on: models and flag reasons are hidden.',
+  'blind-off': () => 'Blind mode off.',
   'nothing-to-undo': () => 'Nothing to undo.',
   accepted: (n) => `Assigned ${n} eval(s) from suggestions.`,
 };

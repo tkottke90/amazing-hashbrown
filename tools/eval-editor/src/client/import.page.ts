@@ -10,6 +10,36 @@ interface Batch {
   error?: string;
 }
 
+// Label timing and keyboard shortcuts: 1/2/3 pick a verdict, j/k move through the list.
+const openedAt = Date.now();
+const labelForm = document.getElementById('label-form');
+labelForm?.addEventListener('submit', () => {
+  const seconds = document.getElementById('label-seconds');
+  if (seconds instanceof HTMLInputElement)
+    seconds.value = String(Math.round((Date.now() - openedAt) / 1000));
+});
+document.addEventListener('keydown', (event) => {
+  const target = event.target;
+  if (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement
+  )
+    return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const verdicts: Record<string, string> = { '1': 'good', '2': 'bad', '3': 'unsure' };
+  const verdict = verdicts[event.key];
+  if (verdict) {
+    document.querySelector<HTMLInputElement>(`input[name="verdict"][value="${verdict}"]`)?.click();
+    return;
+  }
+  if (event.key === 'j' || event.key === 'k') {
+    const items = Array.from(document.querySelectorAll<HTMLAnchorElement>('a.item'));
+    const at = items.findIndex((item) => item.getAttribute('aria-current') === 'true');
+    items[at + (event.key === 'j' ? 1 : -1)]?.click();
+  }
+});
+
 const form = byId<HTMLFormElement>('sync-form');
 const progress = byId('sync-progress');
 const button = byId<HTMLButtonElement>('sync-button');

@@ -45,6 +45,13 @@ const suite: TestSuite = {
     },
     {
       tags: ['@user-workflow'],
+      action: 'Filter by why a thread was flagged, label it, and toggle blind mode',
+      expectedOutcome:
+        'Only matching threads show, the verdict is kept, and blind mode hides the model',
+      test: () => {},
+    },
+    {
+      tags: ['@user-workflow'],
       action: 'Dismiss another thread, then undo',
       expectedOutcome: 'It leaves Pending and comes back',
       test: () => {},
@@ -108,7 +115,26 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
     await page.goto('/import?status=accepted');
     await expect(page.getByRole('link', { name: /Deploy with a token/ })).toBeVisible();
 
-    // 7. Dismiss another thread, then undo.
+    // 7. Filter by why it was flagged, then label the retried thread.
+    await page.goto('/import');
+    await page.getByLabel('Why flagged').selectOption('retried-reply');
+    await page.getByRole('button', { name: 'Apply filters' }).click();
+    await expect(page.getByRole('link', { name: /Favorite color/ })).toHaveCount(0);
+    await page.getByRole('link', { name: /Save standup notes/ }).click();
+    await page.getByRole('radio', { name: /Bad/ }).check({ force: true });
+    await page.getByLabel('Note').fill('First reply errored, retry worked.');
+    await page.getByRole('button', { name: 'Save label' }).click();
+    await expect(page.getByRole('status').first()).toHaveText('Label saved.');
+    await expect(page.getByText('Verdict: bad')).toBeVisible();
+
+    // 8. Blind mode hides the model, then turn it off again.
+    await page.getByRole('button', { name: 'Blind mode: off' }).click();
+    await expect(page.getByRole('button', { name: 'Blind mode: on' })).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('gpt-oss:20b');
+    await page.getByRole('button', { name: 'Blind mode: on' }).click();
+    await expect(page.getByRole('button', { name: 'Blind mode: off' })).toBeVisible();
+
+    // 9. Dismiss another thread, then undo.
     await page.goto('/import');
     await page.getByRole('link', { name: /Favorite color/ }).click();
     await page.getByLabel('Reason').selectOption('Duplicate');

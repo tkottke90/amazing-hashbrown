@@ -10,6 +10,8 @@
     <span class="chip chip-plain">Pending <b>{{ view.counts.pending }}</b></span>
     <span class="chip chip-plain">Accepted <b>{{ view.counts.accepted }}</b></span>
     <span class="chip chip-plain">Dismissed <b>{{ view.counts.dismissed }}</b></span>
+    <span class="chip chip-plain">Avg / label <b>{{ (view.stats.avgSeconds ~ 's') if view.stats.avgSeconds !== null else '—' }}</b></span>
+    <form method="post" action="/import/blind" class="inline"><input type="hidden" name="on" value="{{ '0' if view.blind else '1' }}"><button class="btn" type="submit" aria-pressed="{{ 'true' if view.blind else 'false' }}">Blind mode: {{ 'on' if view.blind else 'off' }}</button></form>
   </div>
 
   <section class="border-b border-white/10 px-4 py-3" aria-labelledby="h-sync">
@@ -42,12 +44,19 @@
           <select class="input" name="model" aria-label="Model"><option value="">All models</option>{% for m in view.models %}<option {% if f.model == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
           <select class="input" name="provider" aria-label="Provider"><option value="">All providers</option>{% for p in view.providers %}<option {% if f.provider == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select>
         </div>
+        {% if not view.blind %}
+        <select class="input" name="detector" aria-label="Why flagged"><option value="">Any reason</option>
+          {% for d in [['retried-reply','Retried reply'],['model-error','Model error'],['loop-guard','Loop guard'],['random-sample','Random sample']] %}<option value="{{ d[0] }}" {% if f.detector == d[0] %}selected{% endif %}>{{ d[1] }}</option>{% endfor %}
+        </select>
+        {% endif %}
         <button class="btn" type="submit">Apply filters</button>
       </form>
       {% for r in view.rows %}
-      <a class="item" href="/import?{{ {status: f.status, q: f.q, model: f.model, provider: f.provider, selected: r.key} | urlencode }}" {% if view.selected and view.selected.key == r.key %}aria-current="true"{% endif %}>
+      <a class="item" href="/import?{{ {status: f.status, q: f.q, model: f.model, provider: f.provider, detector: f.detector, selected: r.key} | urlencode }}" {% if view.selected and view.selected.key == r.key %}aria-current="true"{% endif %}>
         <div class="flex justify-between gap-2 text-[13px] font-semibold"><span>{{ r.title or r.id }}</span></div>
-        <div class="hint">{{ r.model or 'model unknown' }} · {{ r.updatedAt }}</div>
+        <div class="hint">{% if not view.blind %}{{ r.model or 'model unknown' }} · {% endif %}{{ r.updatedAt }}</div>
+        {% if r.why.length %}<div class="hint why">{{ r.why[0] }}{% if r.why.length > 1 %} +{{ r.why.length - 1 }}{% endif %}</div>{% endif %}
+        {% if r.review.verdict %}<div class="hint">Verdict: {{ r.review.verdict }}</div>{% endif %}
       </a>
       {% else %}
       <p class="p-6 text-center text-ink-2">Nothing here. Change the filters, or sync again.</p>
@@ -90,9 +99,26 @@
         <dl class="text-[13px]">
           <dt class="hint">Source</dt><dd class="mono">{{ view.selected.source }}</dd>
           <dt class="hint mt-2">Id</dt><dd class="mono break-all">{{ view.selected.id }}</dd>
-          <dt class="hint mt-2">Model</dt><dd>{{ view.selected.model or 'unknown' }}</dd>
+          {% if not view.blind %}<dt class="hint mt-2">Model</dt><dd>{{ view.selected.model or 'unknown' }}</dd>{% endif %}
           <dt class="hint mt-2">Status</dt><dd>{{ view.selected.review.status }}{% if view.selected.review.acceptedEvalId %} → <a href="/evals/{{ view.selected.review.acceptedEvalId }}">{{ view.selected.review.acceptedEvalId }}</a>{% endif %}{% if view.selected.review.dismissReason %} ({{ view.selected.review.dismissReason }}){% endif %}</dd>
         </dl>
+        {% if view.selected.why.length %}
+        <h3 class="side-title mt-4">Why it was flagged</h3>
+        <ul class="text-[13px]">{% for w in view.selected.why %}<li>{{ w }}</li>{% endfor %}</ul>
+        {% endif %}
+        <h3 class="side-title mt-4">Your label</h3>
+        <form method="post" action="/import/thread/{{ view.selected.key | urlencode }}/label" class="grid gap-2" id="label-form">
+          <input type="hidden" name="seconds" id="label-seconds" value="">
+          <input type="hidden" name="status" value="{{ f.status }}">
+          <div class="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Verdict">
+            {% for v in [['good','Good','1'],['bad','Bad','2'],['unsure','Unsure','3']] %}
+            <label class="btn text-center"><input class="sr-only" type="radio" name="verdict" value="{{ v[0] }}" {% if view.selected.review.verdict == v[0] %}checked{% endif %}>{{ v[1] }} <kbd class="mono">{{ v[2] }}</kbd></label>
+            {% endfor %}
+          </div>
+          <label class="label" for="note">Note</label>
+          <textarea class="input" id="note" name="note" rows="3">{{ view.selected.review.note }}</textarea>
+          <button class="btn btn-primary" type="submit">Save label</button>
+        </form>
         {% if view.selected.review.status == 'pending' %}
         <h3 class="side-title mt-4">Dismiss</h3>
         <form method="post" action="/import/thread/{{ view.selected.key | urlencode }}/dismiss" class="grid gap-2">

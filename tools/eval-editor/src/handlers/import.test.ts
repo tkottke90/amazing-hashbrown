@@ -62,10 +62,29 @@ async function runSync(service: ReturnType<typeof setup>['service']): Promise<Sy
   return out;
 }
 
+const retriedDetail = (id: string) => ({
+  id,
+  title: `Thread ${id}`,
+  messages: [
+    { id: 'u1', kind: 'user', seq: 1, content: 'Go' },
+    { id: 'a1', kind: 'assistant', seq: 2, status: 'error', superseded: true, model: 'glm-5' },
+    {
+      id: 'a2',
+      kind: 'assistant',
+      seq: 3,
+      status: 'done',
+      retryOf: 'a1',
+      model: 'glm-5',
+      content: 'ok',
+    },
+  ],
+});
+
 const q = (over: Partial<ImportQuery> = {}): ImportQuery => ({
   status: '',
   model: '',
   provider: '',
+  detector: '',
   q: '',
   selected: '',
   ...over,
@@ -260,5 +279,111 @@ describe('import service: accept', () => {
     await service.markAcceptedFromOrigin('', 'x');
     await service.markAcceptedFromOrigin('other/zzz#1', 'x');
     expect((await service.view(q({ status: 'accepted' }))).rows).to.have.length(0);
+  });
+});
+
+describe('import service: detectors and sampling', () => {
+  it(`stores detector flags from each fetched thread ${TestTypes.ORCHESTRATION}`, async () => {
+    const { service, details } = setup();
+    details['bbbbbbbb-2'] = retriedDetail('bbbbbbbb-2');
+    await runSync(service);
+    const row = (await service.view(q({ detector: 'retried-reply' }))).rows[0];
+    expect(row?.id).to.equal('bbbbbbbb-2');
+    expect(row?.flags).to.include('model-error');
+  });
+
+  it(`explains each flag in plain words ${TestTypes.ORCHESTRATION}`, async () => {
+    const { service, details } = setup();
+    details['bbbbbbbb-2'] = retriedDetail('bbbbbbbb-2');
+    await runSync(service);
+    const row = (await service.view(q({ detector: 'retried-reply' }))).rows[0];
+    expect(row?.why.join(' ')).to.match(/retried/);
+  });
+
+  it(`marks a random sample per model after each sync ${TestTypes.ORCHESTRATION}`, async () => {
+    const { service } = setup();
+    await runSync(service);
+    const view = await service.view(q({ detector: 'random-sample' }));
+    expect(view.rows).to.have.length(2);
+  });
+
+  it(`filters out threads without the chosen flag ${TestTypes.UNIT}`, async () => {
+    const { service } = setup();
+    await runSync(service);
+    expect((await service.view(q({ detector: 'loop-guard' }))).rows).to.have.length(0);
+  });
+});
+
+describe('import service: labeling, blind mode and stats', () => {
+  it(`saves a verdict and note on the thread ${TestTypes.UNIT}`, async () => {
+    const { service } = setup();
+    await runSync(service);
+    await service.label('aaaaaaaa-1', { verdict: 'bad', note: 'Wrong wiki.', seconds: 12 });
+    const row = (await service.view(q())).rows.find((r) => r.id === 'aaaaaaaa-1');
+    expect(row?.review).to.deep.include({
+      verdict: 'bad',
+      note: 'Wrong wiki.',
+      seconds: 12,
+      status: 'pending',
+    });
+  });
+
+  it(`ignores a verdict that is not good, bad or unsure ${TestTypes.UNIT}`, async () => {
+    const { service } = setup();
+    await runSync(service);
+    await service.label('aaaaaaaa-1', { verdict: 'meh', note: '', seconds: 1 });
+    const row = (await service.view(q())).rows.find((r) => r.id === 'aaaaaaaa-1');
+    expect(row?.review.verdict).to.equal(undefined);
+  });
+
+  it(`undo reverts a label ${TestTypes.UNIT}`, async () => {
+    const { service } = setup();
+    await runSync(service);
+    await service.label('aaaaaaaa-1', { verdict: 'good', note: '', seconds: 3 });
+    await service.undo();
+    const row = (await service.view(q())).rows.find((r) => r.id === 'aaaaaaaa-1');
+    expect(row?.review.verdict).to.equal(undefined);
+  });
+
+  it(`averages seconds per label across labeled threads ${TestTypes.UNIT}`, async () => {
+    const { service } = setup();
+    await runSync(service);
+    await service.label('aaaaaaaa-1', { verdict: 'good', note: '', seconds: 10 });
+    await service.label('bbbbbbbb-2', { verdict: 'bad', note: '', seconds: 20 });
+    expect((await service.view(q())).stats.avgSeconds).to.equal(15);
+  });
+
+  it(`reports no average before anything is labeled with a time ${TestTypes.UNIT}`, async () => {
+    const { service } = setup();
+    await runSync(service);
+    expect((await service.view(q())).stats.avgSeconds).to.equal(null);
+  });
+
+  it(`blind mode hides model, flags and why from the list and the filters ${TestTypes.UNIT}`, async () => {
+    const { service } = setup();
+    await runSync(service);
+    await service.blind(true);
+    const view = await service.view(q());
+    expect(view.blind).to.equal(true);
+    expect(
+      view.rows.every((r) => r.model === null && r.flags.length === 0 && r.why.length === 0),
+    ).to.equal(true);
+    expect(view.models).to.deep.equal([]);
+  });
+
+  it(`blind mode hides the model in the reader ${TestTypes.UNIT}`, async () => {
+    const { service } = setup();
+    await runSync(service);
+    await service.blind(true);
+    const reader = await service.reader('aaaaaaaa-1');
+    expect(reader.ok && reader.messages.every((m) => m.model === undefined)).to.equal(true);
+  });
+
+  it(`remembers blind mode between page loads ${TestTypes.ORCHESTRATION}`, async () => {
+    const { service } = setup();
+    await service.blind(true);
+    expect((await service.view(q())).blind).to.equal(true);
+    await service.blind(false);
+    expect((await service.view(q())).blind).to.equal(false);
   });
 });

@@ -4,6 +4,7 @@ import {
   type ThreadDetail,
   type ThreadSummary,
 } from '../domain/thread-types.js';
+import { detectFlags } from '../domain/detectors.js';
 import type { IndexEntry } from '../domain/threads.js';
 
 export class SyncError extends Error {}
@@ -157,6 +158,6 @@ function buildEntry(summary: ThreadSummary, detail: ThreadDetail, source: string
     provider: summary.provider ?? null,
     model: summary.model ?? lastModel ?? null,
     review: { status: 'pending' },
-    flags: [],
+    flags: detectFlags(detail),
   };
 }

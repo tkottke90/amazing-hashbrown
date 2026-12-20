@@ -10,6 +10,7 @@ const queryOf = (req: Request): ImportQuery => {
     status: firstOf(q['status']),
     model: firstOf(q['model']),
     provider: firstOf(q['provider']),
+    detector: firstOf(q['detector']),
     q: firstOf(q['q']),
     selected: firstOf(q['selected']),
   };
@@ -102,6 +103,30 @@ export function importRoutes(service: ImportService): Router {
       const reason = firstOf((req.body as RawBody)?.['reason']);
       await service.dismiss(String(req.params['key']), reason);
       res.redirect(back({}, 'dismissed'));
+    }),
+  );
+
+  // Saved with the selected thread kept open, so the next label follows without re-finding it.
+  router.post(
+    '/import/thread/:key/label',
+    wrap(async (req, res) => {
+      const body = req.body as RawBody;
+      const key = String(req.params['key']);
+      await service.label(key, {
+        verdict: firstOf(body?.['verdict']),
+        note: firstOf(body?.['note']),
+        seconds: Number(firstOf(body?.['seconds'])),
+      });
+      res.redirect(back({ selected: key, status: firstOf(body?.['status']) }, 'labeled'));
+    }),
+  );
+
+  router.post(
+    '/import/blind',
+    wrap(async (req, res) => {
+      const on = firstOf((req.body as RawBody)?.['on']) === '1';
+      await service.blind(on);
+      res.redirect(back({}, on ? 'blind-on' : 'blind-off'));
     }),
   );
 

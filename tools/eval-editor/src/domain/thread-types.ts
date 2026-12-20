@@ -27,6 +27,12 @@ export const ThreadMessageSchema = z.object({
   toolCallId: z.string().optional(),
   inputs: z.record(z.string(), z.unknown()).optional(),
   outputs: z.unknown().optional(),
+  // hitl_prompt fields the loop-guard detector reads.
+  question: z.string().optional(),
+  choices: z.array(z.string()).optional(),
+  stepsUsed: z.number().optional(),
+  recursionLimit: z.number().optional(),
+  summary: z.string().optional(),
 });
 export type ThreadMessage = z.infer<typeof ThreadMessageSchema>;
 

@@ -168,6 +168,8 @@ The draft is carried to the editor in a one-time server-side token
 
 ## Pages and routes
 
+The reader is rendered inline on `GET /import?selected=<key>` (the thread is fetched on demand while rendering), not as a separate fragment route.
+
 New nav item **Import**. All routes use the existing local guard.
 
 | Route                             | Purpose                                                                                                                                   |
