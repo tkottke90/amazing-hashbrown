@@ -82,7 +82,10 @@ describe('services/wiki-freshness', () => {
     });
 
     it('does not flag a page as its own successor [unit]', async () => {
-      const p = page({ filename: 'entities/self.md', frontmatter: { supersedes: ['entities/self.md'] } });
+      const p = page({
+        filename: 'entities/self.md',
+        frontmatter: { supersedes: ['entities/self.md'] },
+      });
       const result = await evaluateFreshness({ page: p, allPages: [p], today: TODAY });
       expect(result.status.flag).to.equal('none');
     });
@@ -90,7 +93,11 @@ describe('services/wiki-freshness', () => {
     it('a path-changed Git Anchor flags drift, naming only the changed anchored paths [unit]', async () => {
       const result = await evaluateFreshness(
         input(
-          { frontmatter: { git: { repo: { location: '/repo' }, commit: 'aaa', paths: ['src/a.ts', 'src/b.ts'] } } },
+          {
+            frontmatter: {
+              git: { repo: { location: '/repo' }, commit: 'aaa', paths: ['src/a.ts', 'src/b.ts'] },
+            },
+          },
           { execFileFn: gitStub({ head: 'bbb', changedSince: ['src/a.ts', 'src/other.ts'] }) },
         ),
       );
@@ -100,8 +107,18 @@ describe('services/wiki-freshness', () => {
     it('unchanged anchored paths flag nothing, with the commit count as annotation [unit]', async () => {
       const result = await evaluateFreshness(
         input(
-          { frontmatter: { git: { repo: { location: '/repo' }, commit: 'aaa', paths: ['src/a.ts'] } } },
-          { execFileFn: gitStub({ head: 'bbb', changedSince: [], commitsSince: ['c1', 'c2', 'c3'] }) },
+          {
+            frontmatter: {
+              git: { repo: { location: '/repo' }, commit: 'aaa', paths: ['src/a.ts'] },
+            },
+          },
+          {
+            execFileFn: gitStub({
+              head: 'bbb',
+              changedSince: [],
+              commitsSince: ['c1', 'c2', 'c3'],
+            }),
+          },
         ),
       );
       expect(result.status).to.deep.equal({ flag: 'none' });
@@ -112,7 +129,9 @@ describe('services/wiki-freshness', () => {
       const result = await evaluateFreshness(
         input(
           { frontmatter: { git: { repo: { location: '/repo' }, commit: 'aaa', paths: [] } } },
-          { execFileFn: gitStub({ head: 'bbb', changedSince: ['src/a.ts'], commitsSince: ['c1'] }) },
+          {
+            execFileFn: gitStub({ head: 'bbb', changedSince: ['src/a.ts'], commitsSince: ['c1'] }),
+          },
         ),
       );
       expect(result.status).to.deep.equal({ flag: 'none' });
@@ -122,7 +141,11 @@ describe('services/wiki-freshness', () => {
     it('an unreachable repository reads unverified [unit]', async () => {
       const result = await evaluateFreshness(
         input(
-          { frontmatter: { git: { repo: { location: '/repo' }, commit: 'aaa', paths: ['src/a.ts'] } } },
+          {
+            frontmatter: {
+              git: { repo: { location: '/repo' }, commit: 'aaa', paths: ['src/a.ts'] },
+            },
+          },
           { execFileFn: gitStub({ failRevParse: true }) },
         ),
       );
@@ -137,9 +160,7 @@ describe('services/wiki-freshness', () => {
     });
 
     it('an old fact with no git field and no successor flags on age [unit]', async () => {
-      const result = await evaluateFreshness(
-        input({ frontmatter: { updated: '2026-01-01' } }),
-      );
+      const result = await evaluateFreshness(input({ frontmatter: { updated: '2026-01-01' } }));
       expect(result.status).to.deep.equal({ flag: 'aged', ageDays: 353 });
     });
 
@@ -160,7 +181,10 @@ describe('services/wiki-freshness', () => {
 
     it('an old runbook flags on age (kind from type, not directory) [unit]', async () => {
       const result = await evaluateFreshness(
-        input({ filename: 'entities/old-runbook.md', frontmatter: { type: 'runbook', updated: '2026-01-01' } }),
+        input({
+          filename: 'entities/old-runbook.md',
+          frontmatter: { type: 'runbook', updated: '2026-01-01' },
+        }),
       );
       expect(result.status.flag).to.equal('aged');
     });
@@ -168,7 +192,14 @@ describe('services/wiki-freshness', () => {
 
   describe('pageDate()', () => {
     it('uses as_of for an episode and updated otherwise [unit]', () => {
-      expect(pageDate(page({ filename: 'episodes/2026-03-01-x.md', frontmatter: { type: 'episode', as_of: '2026-03-01', updated: '2026-03-02' } }))).to.equal('2026-03-01');
+      expect(
+        pageDate(
+          page({
+            filename: 'episodes/2026-03-01-x.md',
+            frontmatter: { type: 'episode', as_of: '2026-03-01', updated: '2026-03-02' },
+          }),
+        ),
+      ).to.equal('2026-03-01');
       expect(pageDate(page({}))).to.equal('2026-12-15');
     });
 

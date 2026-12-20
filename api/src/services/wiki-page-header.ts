@@ -65,8 +65,7 @@ export function formatPageHeader(input: PageHeaderInput): string {
 
   const text = freshness ? freshnessText(freshness.status) : undefined;
   if (text) lines.push(`Freshness: ${text}`);
-  const successors =
-    freshness?.status.flag === 'superseded' ? freshness.status.successors : [];
+  const successors = freshness?.status.flag === 'superseded' ? freshness.status.successors : [];
   if (successors.length > 0) {
     lines.push(`Superseded by: ${successors.join(', ')}`);
   }

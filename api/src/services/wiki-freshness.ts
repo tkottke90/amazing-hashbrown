@@ -16,17 +16,8 @@
 //  - Age (the lint module's 90-day constant) applies only to facts and
 //    runbooks with neither supersession nor a git field. Episodes are never
 //    flagged on age: a record of what happened does not become false (§6).
-import {
-  normalizeDate,
-  type GitAnchor,
-  type PageKind,
-  type WikiFile,
-} from '@tkottke90/llm-wiki';
-import {
-  getChangedFiles,
-  getCommitsBetween,
-  getHeadCommit,
-} from './workspace-git.js';
+import { normalizeDate, type GitAnchor, type PageKind, type WikiFile } from '@tkottke90/llm-wiki';
+import { getChangedFiles, getCommitsBetween, getHeadCommit } from './workspace-git.js';
 import type { ExecFileFn } from './workspace-provision.js';
 
 // The lint module's staleness window (the library's internal STALE_DAYS = 90;
@@ -100,10 +91,7 @@ function samePath(a: string, b: string): boolean {
   return a.replace(/\.md$/, '') === b.replace(/\.md$/, '');
 }
 
-function successorsOf(
-  pagePath: string,
-  allPages: FreshnessInput['allPages'],
-): string[] {
+function successorsOf(pagePath: string, allPages: FreshnessInput['allPages']): string[] {
   const successors: string[] = [];
   for (const other of allPages) {
     if (samePath(other.filename, pagePath)) continue;

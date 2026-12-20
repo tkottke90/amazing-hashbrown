@@ -27,7 +27,14 @@ describe('services/wiki-page-header', () => {
   it('renders the §8.1 layout for a fact: Kind, Type, Updated, Tags [unit]', () => {
     const header = formatPageHeader({ page: page({}) });
     expect(header).to.equal(
-      ['# Widget', '', 'Kind: fact', 'Type: entity', 'Updated: 2026-12-15', 'Tags: ui, backend'].join('\n'),
+      [
+        '# Widget',
+        '',
+        'Kind: fact',
+        'Type: entity',
+        'Updated: 2026-12-15',
+        'Tags: ui, backend',
+      ].join('\n'),
     );
   });
 
@@ -90,7 +97,10 @@ describe('services/wiki-page-header', () => {
   });
 
   it('unverified renders its Freshness line [unit]', () => {
-    const header = formatPageHeader({ page: page({}), freshness: { status: { flag: 'unverified' } } });
+    const header = formatPageHeader({
+      page: page({}),
+      freshness: { status: { flag: 'unverified' } },
+    });
     expect(header).to.include('Freshness: unverified —');
   });
 
@@ -104,12 +114,18 @@ describe('services/wiki-page-header', () => {
   });
 
   it('an aged status renders no Freshness line (age stays lint-side per §9) [unit]', () => {
-    const header = formatPageHeader({ page: page({}), freshness: { status: { flag: 'aged', ageDays: 353 } } });
+    const header = formatPageHeader({
+      page: page({}),
+      freshness: { status: { flag: 'aged', ageDays: 353 } },
+    });
     expect(header).to.not.include('Freshness:');
   });
 
   it('a commit-only annotation never renders a Freshness line [unit]', () => {
-    const header = formatPageHeader({ page: page({}), freshness: { status: { flag: 'none' }, commitsSince: 4 } });
+    const header = formatPageHeader({
+      page: page({}),
+      freshness: { status: { flag: 'none' }, commitsSince: 4 },
+    });
     expect(header).to.not.include('Freshness:');
   });
 });
