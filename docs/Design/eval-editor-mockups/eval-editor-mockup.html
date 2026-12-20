@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit eval — mockup</title>
+<style>
+  :root { color-scheme: light;
+    --page:#f9f9f9; --surface:#fff; --ink:#191919; --ink-2:#666; --grid:#e7e7e7; --axis:#c2c2c2; --ring:rgba(11,11,11,.10);
+    --good:#0aac23; --warn:#fbb315; --crit:#dc3c3d; --on-fill:#0b0b0b; --accent:#257de0; --code-bg:#f3f3f3; }
+  @media (prefers-color-scheme: dark) { :root { color-scheme: dark;
+    --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c; --grid:#303030; --axis:#474747; --ring:rgba(255,255,255,.10);
+    --accent:#338ced; --code-bg:#101010; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .wrap { max-width:1180px; margin:0 auto; padding:18px 20px 90px; }
+  .sample { background:var(--warn); color:var(--on-fill); font-weight:600; font-size:12px; padding:6px 12px; border-radius:6px; display:inline-block; margin-bottom:12px; }
+  .crumb { color:var(--ink-2); font-size:12px; margin-bottom:4px; } .crumb a { color:var(--accent); text-decoration:none; }
+  .titlebar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
+  h1 { font-size:20px; margin:0; font-family:ui-monospace,monospace; }
+  .chip { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600; padding:2px 9px; border-radius:999px; color:var(--on-fill); }
+  .chip.good{background:var(--good)} .chip.warn{background:var(--warn)} .chip.crit{background:var(--crit)}
+  .chip.plain{background:transparent;border:1px solid var(--axis);color:var(--ink-2);font-weight:500}
+  .layout { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr); gap:16px; align-items:start; }
+  @media (max-width:900px){ .layout{grid-template-columns:1fr} }
+  .card { background:var(--surface); border:1px solid var(--ring); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .card h2 { font-size:13px; margin:0 0 2px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-2); }
+  .card .hint { color:var(--ink-2); font-size:12px; margin:0 0 10px; }
+  label { display:block; font-size:12px; font-weight:600; margin:10px 0 3px; }
+  input[type=text], textarea, select { width:100%; background:var(--surface); color:var(--ink); border:1px solid var(--axis); border-radius:6px; padding:7px 9px; font:inherit; }
+  textarea { resize:vertical; min-height:64px; } .mono { font-family:ui-monospace,monospace; font-size:12px; }
+  input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; } .three { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .radios { display:flex; gap:16px; margin-top:6px; } .radios label { font-weight:500; margin:0; display:flex; gap:6px; align-items:center; font-size:13px; }
+  .count { float:right; font-weight:400; color:var(--ink-2); }
+  .turn { border:1px solid var(--grid); border-radius:8px; padding:8px 10px 10px; margin-bottom:8px; background:color-mix(in srgb, var(--ink) 2%, transparent); }
+  .turn .th { display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:600; }
+  .btn { background:var(--surface); color:var(--ink); border:1px solid var(--axis); border-radius:6px; font:inherit; font-size:12px; padding:4px 10px; cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; } .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .btn.ghost { border-color:transparent; color:var(--ink-2); }
+  .err { color:var(--crit); font-size:12px; margin-top:3px; } .okmsg { color:var(--ink-2); font-size:12px; margin-top:3px; }
+  .check { display:flex; gap:8px; align-items:flex-start; padding:5px 0; border-top:1px solid var(--grid); font-size:13px; }
+  .check:first-child { border-top:0; } .check .ic { width:18px; height:18px; border-radius:4px; display:grid; place-items:center; font-size:11px; font-weight:700; color:var(--on-fill); flex:none; margin-top:1px; }
+  .ic.good{background:var(--good)} .ic.warn{background:var(--warn)} .ic.crit{background:var(--crit)}
+  .rtabs { display:flex; gap:4px; border-bottom:1px solid var(--grid); margin-bottom:10px; }
+  .rtab { background:none; border:0; color:var(--ink-2); font:inherit; padding:6px 12px; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .rtab[aria-selected=true] { color:var(--ink); border-bottom-color:var(--accent); font-weight:600; }
+  pre { background:var(--code-bg); border-radius:8px; padding:10px 12px; margin:0; overflow:auto; font:12px/1.5 ui-monospace,monospace; max-height:520px; white-space:pre-wrap; }
+  .sticky { position:sticky; top:12px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; } th { text-align:left; color:var(--ink-2); font-weight:500; padding:3px 8px 3px 0; } td { padding:5px 8px 5px 0; border-top:1px solid var(--grid); }
+  .sib { display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-top:1px solid var(--grid); font-size:12px; }
+  .sib:first-of-type { border-top:0; } .sib .id { font-family:ui-monospace,monospace; }
+  .balance { display:flex; gap:10px; margin:6px 0 8px; font-size:12px; }
+  .bar { display:flex; height:10px; border-radius:5px; overflow:hidden; background:var(--grid); margin-bottom:4px; } .bar span{display:block;height:100%}
+  .cmd { display:flex; gap:8px; align-items:center; } .cmd code { flex:1; background:var(--code-bg); padding:7px 9px; border-radius:6px; font:12px ui-monospace,monospace; overflow:auto; white-space:nowrap; }
+  .footer { position:fixed; left:0; right:0; bottom:0; background:var(--surface); border-top:1px solid var(--ring); padding:10px 20px; }
+  .footer .in { max-width:1180px; margin:0 auto; display:flex; gap:10px; align-items:center; }
+  .footer .grow { flex:1; color:var(--ink-2); font-size:12px; }
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="sample">SAMPLE DATA — design mockup, nothing is saved or run</div>
+  <div class="crumb"><a href="#" onclick="return false">suites</a> / <a href="#" onclick="return false">tool-calling.yaml</a> / scenario</div>
+  <div class="titlebar"><h1 id="hid">…</h1><span id="vchip"></span><span id="tierchip"></span><span class="chip plain" id="ochip"></span></div>
+
+  <div class="layout">
+    <div id="left">
+      <div class="card">
+        <h2>Identity</h2>
+        <label for="f-id">Scenario id</label><input type="text" id="f-id" class="mono">
+        <label for="f-name">Name</label><input type="text" id="f-name">
+        <label for="f-purpose">Purpose <span class="count" id="pcount"></span></label>
+        <textarea id="f-purpose" rows="4"></textarea>
+        <div class="okmsg">Say why this matters, not what it tests. Would two reviewers reach the same pass/fail?</div>
+      </div>
+
+      <div class="card">
+        <h2>Classification</h2>
+        <div class="two">
+          <div><label>Level</label><div id="levelview" class="hint" style="margin:4px 0 0"></div></div>
+          <div><label for="f-cap">Capability</label><select id="f-cap"></select></div>
+        </div>
+        <div class="two">
+          <div><label for="f-okind">Origin</label><select id="f-okind"><option>thread-export</option><option>bug</option><option>authored</option></select></div>
+          <div><label for="f-oref">Reference</label><input type="text" id="f-oref" class="mono"></div>
+        </div>
+        <div class="okmsg">Origin records provenance only — an issue number or anonymised id, never thread text.</div>
+      </div>
+
+      <div class="card">
+        <h2>Conversation</h2>
+        <p class="hint">Seeded history the model sees before it responds. Must open with a user turn.</p>
+        <div id="turns"></div>
+        <button class="btn" id="add-user">+ User turn</button> <button class="btn" id="add-tool">+ Tool result</button>
+      </div>
+
+      <div class="card">
+        <h2>Expected behaviour</h2>
+        <div class="two">
+          <div><label for="f-type">Type</label><select id="f-type"><option>tool-call</option><option>tool-sequence</option></select></div>
+          <div><label for="f-tool">Tool</label><input type="text" id="f-tool" class="mono"></div>
+        </div>
+        <label style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="f-neg"> Model should <b>not</b> call this tool</label>
+        <div id="argwrap">
+          <label>Argument checks</label><div id="args"></div>
+          <button class="btn" id="add-arg">+ Check</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sticky">
+      <div class="card">
+        <div class="rtabs" role="tablist">
+          <button class="rtab" role="tab" aria-selected="true" id="rt-checks">Checks</button>
+          <button class="rtab" role="tab" aria-selected="false" id="rt-yaml">YAML</button>
+          <button class="rtab" role="tab" aria-selected="false" id="rt-val">Validation</button>
+        </div>
+        <div id="p-checks"></div>
+        <div id="p-yaml" hidden><pre id="yaml"></pre></div>
+        <div id="p-val" hidden></div>
+      </div>
+      <div class="card">
+        <h2>Same capability</h2>
+        <div id="balance"></div>
+        <div id="sibs"></div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="dup">Duplicate as variant</button>
+          <button class="btn" id="dup-neg">Add “should not call” counterpart</button>
+        </div>
+        <div class="okmsg" id="dupmsg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer"><div class="in">
+  <span class="grow" id="status-line"></span>
+  <button class="btn ghost" id="discard">Discard changes</button>
+  <button class="btn" id="save">Save draft</button>
+  <button class="btn primary" id="ready">Mark ready for validation</button>
+</div></div>
+
+<script>
+'use strict';
+const REQUIRED = { 'tool-args-nested':true,'correct-tool-choice':true,'abstains-when-unneeded':true,'structured-tool-calls':true,'terminates-no-loop':true,'multi-step-chains':false,'asks-when-ambiguous':false }; // level lives on the capability, not the scenario
+const TAXONOMY = ['tool-args-nested','correct-tool-choice','abstains-when-unneeded','structured-tool-calls','terminates-no-loop','multi-step-chains','asks-when-ambiguous'];
+const S = { // the scenario being edited (illustrative sample)
+  id:'bug-312-nested-args-wiki-create', name:'Model passes nested corpus object to wiki_create_page',
+  purpose:'Nested JSON arguments are where weaker providers fall back to emitting text instead of a structured call; this proves structured calls survive nesting.',
+  capability:'tool-args-nested', origin:{ kind:'thread-export', ref:'issue#312' },
+  turns:[ { kind:'user', text:'Save this to the knowledge base as a new page in the "user" wiki: just write "this is a test note" as the body.' } ],
+  type:'tool-call', tool:'wiki_create_page', negated:false,
+  args:[ { path:'corpus.raw', match:'exists', value:'' }, { path:'wiki', match:'equals', value:'user' } ],
+};
+const ORIGINAL = JSON.stringify(S);
+const SIBLINGS = [ ['tool-args-nested#2','should call','valid'], ['tool-args-nested#3','should call','valid'], ['tool-args-nested#4','should call','suspect'] ];
+const $ = id => document.getElementById(id);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+
+/* ---------- YAML (hand-rolled; enough for this shape) */
+const q = v => /^[A-Za-z0-9_.#\/-]+$/.test(v) ? v : JSON.stringify(v);
+function wrap(text, width, indent) { const out = []; let line = ''; text.split(/\s+/).forEach(w => { if ((line + ' ' + w).trim().length > width) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); }); out.push(line); return out.map(l => indent + l).join('\n'); }
+function toYaml() {
+  const L = [];
+  L.push(`- id: ${q(S.id)}`, `  name: ${q(S.name)}`, `  purpose: >`, wrap(S.purpose || '', 66, '    '));
+  L.push(`  type: ${S.type}`, `  capability: ${S.capability}`, `  origin:`, `    kind: ${S.origin.kind}`, `    ref: ${q(S.origin.ref || '')}`);
+  const first = S.turns[0];
+  if (S.turns.length === 1 && first && first.kind === 'user') L.push(`  input: ${q(first.text)}`);
+  else { L.push('  turns:'); S.turns.forEach(t => { if (t.kind === 'user') L.push(`    - user: ${q(t.text)}`);
+    else { L.push(`    - tool: ${q(t.tool || '')}`); L.push(`      args: ${t.args || '{}'}`); L.push(`      result: ${t.result || 'null'}`); } }); }
+  L.push(`  tool: ${S.negated ? q('!' + S.tool) : q(S.tool)}`);
+  if (!S.negated && S.args.length) { L.push('  argChecks:'); S.args.forEach(a => { L.push(`    - path: ${q(a.path)}`, `      match: ${a.match}`); if (a.match !== 'exists') L.push(`      value: ${q(a.value)}`); }); }
+  return L.join('\n');
+}
+
+/* ---------- checks */
+const SECRET = /(sk-[A-Za-z0-9]{12,}|ahb_[A-Za-z0-9]{8,}|Bearer\s+[A-Za-z0-9._-]{12,}|[\w.+-]+@[\w-]+\.[\w.]+)/;
+function jsonOk(s) { try { JSON.parse(s || 'null'); return true; } catch { return false; } }
+function runChecks() {
+  const c = [];
+  const add = (lvl, msg) => c.push([lvl, msg]);
+  /^[a-z0-9][a-z0-9-]*$/.test(S.id) ? add('good', 'Id is a valid slug') : add('crit', 'Id must be lowercase letters, digits and dashes');
+  S.id.startsWith('bug-') && !/\d/.test(S.id) ? add('warn', 'bug- ids should carry the issue number') : 0;
+  S.name.trim() ? 0 : add('crit', 'Name is required');
+  const pw = S.purpose.trim().split(/\s+/).filter(Boolean).length;
+  pw >= 12 ? add('good', 'Purpose explains why it matters') : add('crit', 'Purpose is too short — say why this matters, not just what it tests');
+  /\b(tests?|verifies?|checks?)\b/i.test(S.purpose.slice(0, 20)) ? add('warn', 'Purpose starts by restating the test; lead with the reason') : 0;
+  TAXONOMY.includes(S.capability) ? add('good', 'Capability is in the taxonomy') : add('crit', 'Capability is not in the taxonomy file');
+  S.turns.length && S.turns[0].kind === 'user' ? add('good', 'Conversation opens with a user turn') : add('crit', 'Conversation must open with a user turn');
+  S.turns.forEach((t, i) => { if (t.kind === 'tool') { if (!t.tool) add('crit', `Turn ${i + 1}: tool name missing`); if (!jsonOk(t.args)) add('crit', `Turn ${i + 1}: args are not valid JSON`); if (!jsonOk(t.result)) add('crit', `Turn ${i + 1}: result is not valid JSON`); } });
+  S.tool.trim() ? add('good', 'Expected tool is set') : add('crit', 'Expected tool is required');
+  if (S.negated && S.args.length) add('warn', 'Argument checks are ignored when the tool is negated');
+  S.args.forEach((a, i) => { if (!a.path.trim()) add('crit', `Argument check ${i + 1}: path is empty`); else if (a.match !== 'exists' && !a.value.trim()) add('crit', `Argument check ${i + 1}: "${a.match}" needs a value`); });
+  const hay = JSON.stringify([S.name, S.purpose, S.turns, S.args, S.origin]);
+  const m = hay.match(SECRET); m ? add('crit', `Possible secret or email in text (“${m[0].slice(0, 14)}…”) — redact before saving`) : add('good', 'No secrets or emails detected');
+  if (!S.negated) add('warn', 'No “should not call” counterpart yet for ' + S.capability + ' — one-sided sets reward over-triggering');
+  return c;
+}
+
+/* ---------- render */
+function renderTurns() {
+  const host = $('turns'); host.replaceChildren();
+  S.turns.forEach((t, i) => {
+    const box = el('div', 'turn'); const h = el('div', 'th'); h.append(el('span', null, `${i + 1}. ${t.kind === 'user' ? 'User' : 'Tool result (seeded)'}`));
+    const rm = el('button', 'btn ghost', 'Remove'); rm.onclick = () => { S.turns.splice(i, 1); renderTurns(); update(); }; h.appendChild(rm); box.appendChild(h);
+    if (t.kind === 'user') { const ta = el('textarea'); ta.rows = 3; ta.value = t.text; ta.setAttribute('aria-label', 'User message'); ta.oninput = () => { t.text = ta.value; update(); }; box.appendChild(ta); }
+    else {
+      const row = el('div', 'three'); [['tool', 'Tool'], ['args', 'Args (JSON)'], ['result', 'Result (JSON)']].forEach(([k, lab]) => {
+        const d = el('div'); d.appendChild(el('label', null, lab)); const inp = k === 'tool' ? el('input') : el('textarea'); if (k === 'tool') inp.type = 'text'; else inp.rows = 3; inp.classList.add('mono'); inp.value = t[k] || ''; inp.oninput = () => { t[k] = inp.value; update(); }; d.appendChild(inp); row.appendChild(d); }); box.appendChild(row);
+    }
+    host.appendChild(box);
+  });
+}
+function renderArgs() {
+  const host = $('args'); host.replaceChildren();
+  S.args.forEach((a, i) => { const r = el('div', 'three'); r.style.cssText = 'grid-template-columns:1.2fr .8fr 1fr auto;align-items:end;margin-bottom:6px';
+    const p = el('input'); p.type = 'text'; p.className = 'mono'; p.value = a.path; p.placeholder = 'path e.g. corpus.raw'; p.setAttribute('aria-label', 'Argument path'); p.oninput = () => { a.path = p.value; update(); };
+    const m = el('select'); ['exists', 'equals', 'contains', 'oneOf'].forEach(o => { const op = el('option', null, o); if (o === a.match) op.selected = true; m.appendChild(op); }); m.onchange = () => { a.match = m.value; v.disabled = a.match === 'exists'; update(); };
+    const v = el('input'); v.type = 'text'; v.value = a.value; v.disabled = a.match === 'exists'; v.placeholder = 'value'; v.setAttribute('aria-label', 'Expected value'); v.oninput = () => { a.value = v.value; update(); };
+    const rm = el('button', 'btn ghost', '✕'); rm.setAttribute('aria-label', 'Remove check'); rm.onclick = () => { S.args.splice(i, 1); renderArgs(); update(); };
+    r.append(p, m, v, rm); host.appendChild(r); });
+}
+function renderHeader() {
+  $('hid').textContent = S.id || '(no id)';
+  const v = $('vchip'); v.replaceChildren(); const crit = runChecks().filter(c => c[0] === 'crit').length;
+  const dirty = JSON.stringify(S) !== ORIGINAL;
+  const chip = el('span', 'chip ' + (dirty ? 'warn' : 'good')); chip.append(el('span', null, dirty ? '▲' : '✓'), el('span', null, dirty ? 'Edited — validation stale' : 'Valid · reference 5/5')); v.appendChild(chip);
+  $('tierchip').replaceChildren(el('span', 'chip plain', REQUIRED[S.capability] ? 'Required' : 'Recommended'));
+  $('levelview').textContent = (REQUIRED[S.capability] ? 'Required' : 'Recommended') + ' — set on the capability “' + S.capability + '”, not on the scenario.';
+  $('ochip').textContent = `origin: ${S.origin.kind} · ${S.origin.ref || '—'}`;
+  $('status-line').textContent = crit ? `${crit} problem${crit > 1 ? 's' : ''} to fix before this can be marked ready` : dirty ? 'Unsaved changes' : 'No changes';
+  $('ready').disabled = crit > 0; $('save').disabled = !dirty; $('discard').disabled = !dirty;
+}
+function renderChecks() {
+  const host = $('p-checks'); host.replaceChildren();
+  runChecks().sort((a, b) => ['crit', 'warn', 'good'].indexOf(a[0]) - ['crit', 'warn', 'good'].indexOf(b[0])).forEach(([lvl, msg]) => {
+    const r = el('div', 'check'); r.append(el('span', 'ic ' + lvl, lvl === 'good' ? '✓' : lvl === 'warn' ? '▲' : '✗'), el('span', null, msg)); host.appendChild(r); });
+}
+function renderVal() {
+  const host = $('p-val'); host.replaceChildren();
+  const stale = JSON.stringify(S) !== ORIGINAL;
+  host.appendChild(el('p', 'hint', stale ? 'This scenario changed since it was last validated. The results below are for the saved version.' : 'Generated by the validation run — read only.'));
+  const t = el('table'); const hr = el('tr'); ['Reference', 'Result', 'Harness', 'Date'].forEach(h => hr.appendChild(el('th', null, h))); t.appendChild(hr);
+  [['strong cloud model', '5 / 5 trials pass', '3539761', '2026-12-18'], ['human-written solution', 'graders pass', '3539761', '2026-12-18']].forEach(r => { const tr = el('tr'); r.forEach(c => tr.appendChild(el('td', null, c))); t.appendChild(tr); });
+  host.appendChild(t); host.appendChild(el('label', null, 'Re-validate (run on your machine)'));
+  const cmd = el('div', 'cmd'); const code = el('code', null, `npm run eval:validate -- --scenario ${S.id} --reference cloud`); const cp = el('button', 'btn', 'Copy'); cp.onclick = () => { cp.textContent = 'Copied'; setTimeout(() => cp.textContent = 'Copy', 1200); };
+  cmd.append(code, cp); host.appendChild(cmd);
+  host.appendChild(el('p', 'okmsg', 'Agent sessions cannot reach your model providers, so validation is run by you and written back to the ledger.'));
+}
+function renderSibs() {
+  $('balance').replaceChildren(); const host = $('sibs'); host.replaceChildren();
+  const call = 1 + SIBLINGS.length, notcall = S.negated ? 1 : 0, total = call + notcall;
+  const bal = $('balance'); const bar = el('div', 'bar'); const a = el('span'); a.style.cssText = `width:${call / total * 100}%;background:var(--accent)`; bar.appendChild(a); bal.appendChild(bar);
+  bal.appendChild(el('div', 'balance', `${call} should-call · ${notcall} should-not-call${notcall ? '' : '  — unbalanced'}`));
+  [[S.id + ' (this one)', S.negated ? 'should not call' : 'should call', 'editing'], ...SIBLINGS].forEach(([id, kind, st]) => { const r = el('div', 'sib'); r.append(el('span', 'id', id), el('span', null, `${kind} · ${st}`)); host.appendChild(r); });
+}
+function update() { $('yaml').textContent = toYaml(); renderHeader(); renderChecks(); renderVal(); renderSibs(); $('pcount').textContent = `${S.purpose.trim().split(/\s+/).filter(Boolean).length} words`; $('argwrap').style.opacity = S.negated ? '.5' : '1'; }
+
+/* ---------- wiring */
+function bind(id, get, set) { const e = $(id); e.value = get(); e.oninput = e.onchange = () => { set(e.value); update(); }; }
+bind('f-id', () => S.id, v => S.id = v); bind('f-name', () => S.name, v => S.name = v); bind('f-purpose', () => S.purpose, v => S.purpose = v);
+bind('f-oref', () => S.origin.ref, v => S.origin.ref = v); bind('f-tool', () => S.tool, v => S.tool = v); bind('f-type', () => S.type, v => S.type = v);
+TAXONOMY.forEach(t => $('f-cap').appendChild(el('option', null, t))); bind('f-cap', () => S.capability, v => S.capability = v);
+bind('f-okind', () => S.origin.kind, v => S.origin.kind = v);
+$('f-neg').onchange = e => { S.negated = e.target.checked; update(); };
+$('add-user').onclick = () => { S.turns.push({ kind: 'user', text: '' }); renderTurns(); update(); };
+$('add-tool').onclick = () => { S.turns.push({ kind: 'tool', tool: '', args: '{}', result: '{}' }); renderTurns(); update(); };
+$('add-arg').onclick = () => { S.args.push({ path: '', match: 'exists', value: '' }); renderArgs(); update(); };
+$('dup').onclick = () => { $('dupmsg').textContent = `Would create ${S.id}#2 as a separate scenario with the same assertion and an empty input for you to reword.`; };
+$('dup-neg').onclick = () => { $('dupmsg').textContent = 'Would create a counterpart where the user asks a similar question that needs no tool, asserting !' + S.tool + '.'; };
+$('save').onclick = () => { $('status-line').textContent = 'Mockup: would write the scenario to suites/tool-calling.yaml and mark validation stale.'; };
+$('ready').onclick = () => { $('status-line').textContent = 'Mockup: would queue this scenario for validation. Run the command in the Validation tab.'; };
+$('discard').onclick = () => location.reload();
+const tabs = { 'rt-checks': 'p-checks', 'rt-yaml': 'p-yaml', 'rt-val': 'p-val' };
+Object.entries(tabs).forEach(([b, p]) => $(b).onclick = () => Object.entries(tabs).forEach(([b2, p2]) => { $(b2).setAttribute('aria-selected', String(b2 === b)); $(p2).hidden = p2 !== p; }));
+renderTurns(); renderArgs(); update();
+</script>
+</body>
+</html>

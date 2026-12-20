@@ -6,6 +6,7 @@
   "description": "Local LLM agent harness: a persona knowledge base and autonomous assistant.",
   "workspaces": [
     "lib/*",
+    "tools/*",
     "api",
     "ui",
     "e2e",
@@ -43,6 +44,7 @@
     "eval:probe": "tsx bin/eval-probe.ts",
     "eval:trace": "tsx bin/eval-stream-trace.ts",
     "eval:cleanup": "rm -rf ./eval-results/* ./eval-logs/*",
+    "tool:eval": "npm run start --workspace @tkottke90/tool-eval-editor",
     "thread-report": "tsx bin/thread-report.ts",
     "lint": "eslint .",
     "format": "prettier --write ."

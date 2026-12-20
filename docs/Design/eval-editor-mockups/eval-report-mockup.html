@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compatibility report — mockup</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff;
+    --ink: #191919; --ink-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+    --good: #0aac23; --warn: #fbb315; --serious: #f18a59; --crit: #dc3c3d;
+    --on-fill: #0b0b0b; --none: #e7e7e7;
+    --seq-100:#cce3fd; --seq-200:#9dc8f7; --seq-300:#6aabf1; --seq-400:#338ced;
+    --seq-500:#2370cd; --seq-600:#1757ac; --seq-700:#0e3d7e;
+    --bar: #257de0; --accent: #257de0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919;
+      --ink: #efefef; --ink-2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+      --none: #303030; --bar: #338ced; --accent: #338ced;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 20px 20px 48px; }
+  .sample { background: var(--warn); color: var(--on-fill); font-weight: 600; font-size: 12px;
+    padding: 6px 12px; border-radius: 6px; display: inline-block; margin-bottom: 14px; }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  .sub { color: var(--ink-2); font-size: 13px; margin: 0 0 14px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--ink-2); font-size: 12px; margin-bottom: 16px; }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--grid); margin-bottom: 18px; }
+  .tab { background: none; border: 0; color: var(--ink-2); font: inherit; padding: 8px 14px; cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .tab:focus-visible, button:focus-visible, .row:focus-visible, .cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 14px; margin: 0 0 2px; }
+  .card .hint { color: var(--ink-2); font-size: 12px; margin: 0 0 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 12px 14px; }
+  .tile .v { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; }
+  .tile .l { color: var(--ink-2); font-size: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;
+    padding: 2px 8px; border-radius: 999px; color: var(--on-fill); }
+  .chip.good { background: var(--good); } .chip.crit { background: var(--crit); }
+  .chip.warn { background: var(--warn); } .chip.none { background: var(--none); color: var(--ink); }
+  .tag { font-size: 11px; color: var(--ink-2); border: 1px solid var(--grid); border-radius: 4px; padding: 0 5px; }
+  .tools { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .tools .grow { flex: 1; }
+  .toggle { background: var(--surface); color: var(--ink); border: 1px solid var(--axis); border-radius: 6px;
+    font: inherit; font-size: 12px; padding: 4px 10px; cursor: pointer; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; display: inline-grid; place-items: center;
+    font-size: 10px; font-weight: 700; color: var(--on-fill); }
+
+  /* capability rows */
+  .grouphead { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2);
+    margin: 14px 0 4px; display: flex; justify-content: space-between; border-bottom: 1px solid var(--grid); padding-bottom: 4px; }
+  .row { display: grid; grid-template-columns: 210px 1fr 150px 90px; gap: 12px; align-items: center;
+    padding: 8px 6px; border-bottom: 1px solid var(--grid); cursor: pointer; border-radius: 6px; }
+  .row:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .row .name { font-weight: 550; } .row .id { color: var(--ink-2); font-size: 11px; font-family: ui-monospace, monospace; }
+  .cells { display: flex; gap: 5px; flex-wrap: wrap; }
+  .cell { width: 40px; height: 28px; border-radius: 5px; display: grid; place-items: center; font-size: 11px;
+    font-weight: 650; color: var(--on-fill); border: 0; cursor: default; font-family: inherit; }
+  .cell.good { background: var(--good); } .cell.warn { background: var(--warn); } .cell.crit { background: var(--crit); }
+  .passk { display: flex; align-items: center; gap: 8px; }
+  .track { flex: 1; height: 8px; background: var(--grid); border-radius: 4px; overflow: hidden; }
+  .fill { height: 100%; background: var(--bar); border-radius: 4px; }
+  .num { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 38px; text-align: right; }
+  .trig { font-size: 12px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+  .detail { grid-column: 1 / -1; background: color-mix(in srgb, var(--ink) 3%, transparent); border-radius: 6px; padding: 10px 12px; cursor: default; }
+  .detail table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .detail th { text-align: left; color: var(--ink-2); font-weight: 500; padding: 3px 8px 3px 0; }
+  .detail td { padding: 4px 8px 4px 0; border-top: 1px solid var(--grid); }
+  .detail a { color: var(--accent); }
+  .mono { font-family: ui-monospace, monospace; font-size: 11px; }
+
+  /* failure category bars */
+  .fc { display: grid; grid-template-columns: 170px 1fr 30px; gap: 10px; align-items: center; margin: 5px 0; font-size: 12px; }
+
+  /* heatmap */
+  table.heat { border-collapse: separate; border-spacing: 3px; width: 100%; }
+  table.heat th { font-weight: 500; font-size: 12px; text-align: left; padding: 4px; vertical-align: bottom; }
+  table.heat th.col { text-align: center; }
+  table.heat td.hc { text-align: center; height: 38px; border-radius: 5px; font-weight: 650; font-variant-numeric: tabular-nums; font-size: 13px; min-width: 110px; }
+  table.heat td.excl { background: transparent; color: var(--ink-2); font-weight: 400; border: 1px dashed var(--axis); }
+  .ramp { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); }
+  .ramp .bar { width: 140px; height: 10px; border-radius: 5px;
+    background: linear-gradient(90deg, var(--seq-100), var(--seq-300), var(--seq-500), var(--seq-700)); }
+
+  #tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface); color: var(--ink);
+    border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; font-size: 12px; max-width: 280px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.18); display: none; }
+  #tip .v { font-weight: 650; font-size: 13px; } #tip .s { color: var(--ink-2); }
+  [hidden] { display: none !important; }
+  @media (max-width: 760px) { .row { grid-template-columns: 1fr; } .trig { text-align: left; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="sample">SAMPLE DATA — design mockup, not real results</div>
+  <h1>Model compatibility</h1>
+  <p class="sub">How well a model works with this harness, one answer per capability.</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="t-run" aria-selected="true" aria-controls="p-run">Run report</button>
+    <button class="tab" role="tab" id="t-cmp" aria-selected="false" aria-controls="p-cmp">Compare models</button>
+  </div>
+
+  <section id="p-run" role="tabpanel" aria-labelledby="t-run"></section>
+  <section id="p-cmp" role="tabpanel" aria-labelledby="t-cmp" hidden></section>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+'use strict';
+/* ------------------------------------------------------------------ data (illustrative only) */
+// Each capability has N variants; each variant is a string of k trial results (1 = pass, 0 = fail).
+const CAPS = [
+  { id:'structured-tool-calls',     name:'Structured tool calls',        required:true },
+  { id:'tool-args-nested',          name:'Nested tool arguments',        required:true },
+  { id:'correct-tool-choice',       name:'Picks the right tool',         required:true },
+  { id:'abstains-when-unneeded',    name:'Abstains when no tool needed', required:true },
+  { id:'terminates-no-loop',        name:'Finishes without looping',     required:true },
+  { id:'multi-step-chains',         name:'Multi-step tool chains',       required:false },
+  { id:'asks-when-ambiguous',       name:'Asks when request is ambiguous', required:false },
+  { id:'long-context-recall',       name:'Recalls facts from long context', required:false },
+  { id:'plan-progress',             name:'Keeps plan checklist honest',  required:false },
+  { id:'wiki-navigation',           name:'Navigates the wiki',           required:false },
+];
+const MODELS = [
+  { id:'a', name:'Local 30B (sample)', note:'Ryzen box · Q4 · lemonade', k:3, results:{
+      'structured-tool-calls':['111','111','111','111'], 'tool-args-nested':['111','111','111','111'],
+      'correct-tool-choice':['111','111','111','111','111'], 'abstains-when-unneeded':['111','111','111','111'],
+      'terminates-no-loop':['111','111','111'],
+      'multi-step-chains':['111','110','100','111','110'], 'asks-when-ambiguous':['111','000','111','110'],
+      'long-context-recall':['111','111','110'], 'plan-progress':['111','111','111','110'],
+      'wiki-navigation':['111','111','110','111','100'] } },
+  { id:'b', name:'Local 20B (sample)', note:'M1 · Q4 · ollama', k:3, results:{
+      'structured-tool-calls':['111','111','110','111'], 'tool-args-nested':['110','100','111','110'],
+      'correct-tool-choice':['111','110','111','100','111'], 'abstains-when-unneeded':['111','110','100','111'],
+      'terminates-no-loop':['110','100','000'],
+      'multi-step-chains':['100','000','110','100','000'], 'asks-when-ambiguous':['000','100','000','110'],
+      'long-context-recall':['110','100','000'], 'plan-progress':['110','100','111','000'],
+      'wiki-navigation':['110','100','111','000','100'] } },
+  { id:'r', name:'Cloud reference (sample)', note:'validates scenarios', ref:true, k:3, results:{
+      'structured-tool-calls':['111','111','111','111'], 'tool-args-nested':['111','111','111','111'],
+      'correct-tool-choice':['111','111','111','111','111'], 'abstains-when-unneeded':['111','111','111','111'],
+      'terminates-no-loop':['111','111','111'],
+      'multi-step-chains':['111','111','111','111','111'], 'asks-when-ambiguous':['111','111','111','111'],
+      'long-context-recall':['111','111','111'], 'plan-progress':['111','111','111','111'],
+      'wiki-navigation':['111','111','111','111','111'] } },
+];
+const FAIL_CAT = { // categories for failing variants of model "a" (matches the harness's real categories)
+  'multi-step-chains':{1:'wrong_tool',2:'prose_question',4:'wrong_tool'},
+  'asks-when-ambiguous':{1:'skipped ask_user',3:'skipped ask_user'}, 'long-context-recall':{2:'wrong_answer'},
+  'plan-progress':{3:'wrong_tool'}, 'wiki-navigation':{2:'wrong_tool',4:'prose_question'},
+};
+const VALID = { 'terminates-no-loop': {2:'suspect'}, 'asks-when-ambiguous': {1:'suspect'} }; // reference-validation status
+
+/* ------------------------------------------------------------------ helpers */
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const passes = s => [...s].filter(c => c === '1').length;
+const variantState = s => passes(s) === s.length ? 'good' : passes(s) === 0 ? 'crit' : 'warn';
+const GLYPH = { good:'✓', warn:'▲', crit:'✗' };
+const passK = res => res.filter(s => passes(s) === s.length).length / res.length;   // share of variants that pass ALL trials
+const pct = x => Math.round(x * 100) + '%';
+// Headline verdict. Required = harness can't work without it; Recommended = works, but worse.
+function verdictOf(m) {
+  const reqFail = CAPS.filter(c => c.required && passK(m.results[c.id]) < 1);
+  const recFail = CAPS.filter(c => !c.required && passK(m.results[c.id]) < 1);
+  if (reqFail.length) return { kind: 'crit', label: 'Not compatible', reqFail, recFail };
+  if (recFail.length) return { kind: 'warn', label: 'Compatible, with gaps', reqFail, recFail };
+  return { kind: 'good', label: 'Compatible', reqFail, recFail };
+}
+const tip = document.getElementById('tip');
+function showTip(e, lines) {
+  tip.replaceChildren();
+  lines.forEach(([t, cls]) => tip.appendChild(el('div', cls, t)));
+  tip.style.display = 'block';
+  const r = e.currentTarget.getBoundingClientRect();
+  tip.style.left = Math.min(window.innerWidth - 300, r.left) + 'px';
+  tip.style.top = (r.bottom + 6) + 'px';
+}
+const hideTip = () => { tip.style.display = 'none'; };
+function hover(node, lines) {
+  node.addEventListener('pointerenter', e => showTip(e, lines));
+  node.addEventListener('focus', e => showTip(e, lines));
+  node.addEventListener('pointerleave', hideTip); node.addEventListener('blur', hideTip);
+}
+function chip(kind, text) { const c = el('span', 'chip ' + kind); c.append(el('span', null, GLYPH[kind] || '—'), el('span', null, text)); return c; }
+
+/* ------------------------------------------------------------------ run report */
+function renderRun(m) {
+  const root = document.getElementById('p-run'); root.replaceChildren();
+  const meta = el('div', 'meta');
+  [['Model', m.name], ['Setup', m.note], ['Sampling', 'temp 0.7 · model-configured'], ['Trials per scenario', m.k],
+   ['Harness', 'commit 3539761'], ['Run', '2026-12-20']].forEach(([k, v]) => { const s = el('span'); s.append(k + ': ', el('b', null, String(v))); meta.appendChild(s); });
+  root.appendChild(meta);
+
+  const reqCaps = CAPS.filter(c => c.required), recCaps = CAPS.filter(c => !c.required);
+  const V = verdictOf(m);
+  const tiles = el('div', 'tiles');
+  const verdict = el('div', 'tile'); const vv = el('div', 'v');
+  vv.appendChild(chip(V.kind, V.label));
+  verdict.append(vv, el('div', 'l', V.reqFail.length + ' of ' + reqCaps.length + ' Required and ' + V.recFail.length + ' of ' + recCaps.length + ' Recommended below 100% all-trials'));
+  tiles.appendChild(verdict);
+  [['31 tok/s', 'median generation speed'], ['4 turns', 'median per task'], ['38 / 41', 'scenarios validated (3 suspect, excluded)']]
+    .forEach(([v, l]) => { const t = el('div', 'tile'); t.append(el('div', 'v', v), el('div', 'l', l)); tiles.appendChild(t); });
+  root.appendChild(tiles);
+
+  const card = el('div', 'card');
+  card.appendChild(el('h2', null, 'Capability matrix'));
+  card.appendChild(el('p', 'hint', 'One cell per scenario variant. A variant counts toward "all-trials" only if every trial passed — the consistency a user actually experiences (pass^k).'));
+  const tools = el('div', 'tools');
+  const legend = el('div', 'legend');
+  [['good','All trials pass'],['warn','Some trials pass'],['crit','No trials pass']].forEach(([k, t]) => {
+    const s = el('span'); const sw = el('span', 'sw'); sw.style.background = `var(--${k})`; sw.textContent = GLYPH[k]; s.append(sw, t); legend.appendChild(s); });
+  const toggle = el('button', 'toggle', 'Table view'); toggle.setAttribute('aria-pressed', 'false');
+  tools.append(legend, el('span', 'grow'), toggle);
+  card.appendChild(tools);
+
+  const matrix = el('div'); const table = el('div'); table.hidden = true;
+  toggle.addEventListener('click', () => { const on = table.hidden; table.hidden = !on; matrix.hidden = on;
+    toggle.setAttribute('aria-pressed', String(on)); toggle.textContent = on ? 'Matrix view' : 'Table view'; });
+  [[true, 'Required'], [false, 'Recommended']].forEach(([req, label]) => {
+    const caps = CAPS.filter(c => c.required === req);
+    const head = el('div', 'grouphead'); head.append(el('span', null, label), el('span', null, 'all-trials · status'));
+    matrix.appendChild(head);
+    caps.forEach(c => matrix.appendChild(capRow(m, c)));
+  });
+  card.append(matrix, table); root.appendChild(card);
+  buildTable(table, m);
+
+  const fc = el('div', 'card'); fc.appendChild(el('h2', null, 'Why scenarios failed')); fc.appendChild(el('p', 'hint', 'Failure categories across all failing variants. Today the harness defines only malformed_tool_call, prose_question and unregistered_tool_call; the rest here are proposed. Click a capability row above for the scenarios behind each one.'));
+  const counts = {}; Object.values(FAIL_CAT).forEach(o => Object.values(o).forEach(c => counts[c] = (counts[c] || 0) + 1));
+  const max = Math.max(...Object.values(counts));
+  Object.entries(counts).sort((a, b) => b[1] - a[1]).forEach(([c, n]) => {
+    const r = el('div', 'fc'); const track = el('div', 'track'); const f = el('div', 'fill'); f.style.width = (n / max * 100) + '%'; track.appendChild(f);
+    r.append(el('span', 'mono', c), track, el('span', 'num', String(n))); fc.appendChild(r); });
+  root.appendChild(fc);
+}
+
+function capRow(m, c) {
+  const res = m.results[c.id], wrap = el('div');
+  const row = el('div', 'row'); row.tabIndex = 0; row.setAttribute('role', 'button'); row.setAttribute('aria-expanded', 'false');
+  const nm = el('div'); nm.append(el('div', 'name', c.name), el('div', 'id', c.id)); row.appendChild(nm);
+  const cells = el('div', 'cells');
+  res.forEach((s, i) => {
+    const st = variantState(s), b = el('button', 'cell ' + st); b.type = 'button';
+    b.append(GLYPH[st] + ' ' + passes(s) + '/' + s.length);
+    b.setAttribute('aria-label', c.name + ' variant ' + (i + 1) + ': ' + passes(s) + ' of ' + s.length + ' trials passed');
+    const lines = [[passes(s) + ' of ' + s.length + ' trials passed', 'v'], [c.id + '#' + (i + 1), 's mono'], ['trials: ' + [...s].map(x => x === '1' ? '✓' : '✗').join(' '), 's']];
+    if (m.id === 'a' && FAIL_CAT[c.id] && FAIL_CAT[c.id][i]) lines.push(['failure: ' + FAIL_CAT[c.id][i], 's']);
+    if (VALID[c.id] && VALID[c.id][i]) lines.push(['reference validation: suspect', 's']);
+    hover(b, lines); cells.appendChild(b);
+  });
+  row.appendChild(cells);
+  const pk = passK(res), pw = el('div', 'passk'), track = el('div', 'track'), f = el('div', 'fill'); f.style.width = (pk * 100) + '%'; track.appendChild(f);
+  pw.append(track, el('span', 'num', pct(pk))); row.appendChild(pw);
+  row.appendChild(el('div', 'trig', pk === 1 ? 'ok' : (c.required ? 'blocks compatibility' : 'gap')));
+  const detail = el('div', 'detail'); detail.hidden = true;
+  const t = el('table'); const hr = el('tr'); ['Scenario', 'Trials', 'Failure category', 'Validation', ''].forEach(h => hr.appendChild(el('th', null, h))); t.appendChild(hr);
+  res.forEach((s, i) => { const tr = el('tr'); const cat = (m.id === 'a' && FAIL_CAT[c.id] && FAIL_CAT[c.id][i]) || (passes(s) === s.length ? '—' : 'uncategorized');
+    const v = (VALID[c.id] && VALID[c.id][i]) || 'valid'; const td = el('td'); const a = el('a', null, 'View transcript'); a.href = '#'; a.addEventListener('click', e => e.preventDefault()); td.appendChild(a);
+    tr.append(el('td', 'mono', c.id + '#' + (i + 1)), el('td', null, [...s].map(x => x === '1' ? '✓' : '✗').join(' ')), el('td', 'mono', cat), el('td', null, v === 'valid' ? '✓ valid' : '▲ suspect — needs review'), td); t.appendChild(tr); });
+  detail.appendChild(t);
+  const toggle = () => { detail.hidden = !detail.hidden; row.setAttribute('aria-expanded', String(!detail.hidden)); };
+  row.addEventListener('click', e => { if (!e.target.closest('.detail')) toggle(); });
+  row.addEventListener('keydown', e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } });
+  row.appendChild(detail); wrap.appendChild(row); return wrap;
+}
+
+function buildTable(host, m) {
+  const t = el('table'); t.style.cssText = 'width:100%;border-collapse:collapse;font-size:12px';
+  const hr = el('tr'); ['Capability', 'Level', 'Variants', 'All-trials', 'Trials passed'].forEach(h => { const th = el('th', null, h); th.style.cssText = 'text-align:left;color:var(--ink-2);padding:4px 8px 4px 0'; hr.appendChild(th); }); t.appendChild(hr);
+  CAPS.forEach(c => { const r = m.results[c.id], tr = el('tr'); const total = r.reduce((a, s) => a + s.length, 0), ok = r.reduce((a, s) => a + passes(s), 0);
+    [c.name, c.required ? 'Required' : 'Recommended', String(r.length), pct(passK(r)), ok + ' / ' + total].forEach(v => { const td = el('td', null, v); td.style.cssText = 'padding:5px 8px 5px 0;border-top:1px solid var(--grid)'; tr.appendChild(td); }); t.appendChild(tr); });
+  host.appendChild(t);
+}
+
+/* ------------------------------------------------------------------ compare */
+const STEPS = ['--seq-100', '--seq-200', '--seq-300', '--seq-400', '--seq-500', '--seq-600', '--seq-700'];
+const darkMQ = window.matchMedia('(prefers-color-scheme: dark)');
+function renderCompare() {
+  const root = document.getElementById('p-cmp'); root.replaceChildren();
+  const card = el('div', 'card'); card.appendChild(el('h2', null, 'Capability × model'));
+  card.appendChild(el('p', 'hint', 'Cell = share of variants where every trial passed. Scenarios the reference model cannot pass are excluded from every model’s score before this view is built.'));
+  const ramp = el('div', 'ramp'); const rb = el('span', 'bar'); if (darkMQ.matches) rb.style.transform = 'scaleX(-1)'; ramp.append('0%', rb, '100%'); card.appendChild(ramp);
+  const t = el('table', 'heat'); const hr = el('tr'); hr.appendChild(el('th'));
+  MODELS.forEach(m => { const th = el('th', 'col'); th.appendChild(el('div', null, m.name));
+    const V = verdictOf(m);
+    const sub = el('div'); sub.style.marginTop = '4px'; if (m.ref) { sub.appendChild(el('span', 'tag', 'reference')); sub.append(' '); } sub.appendChild(chip(V.kind, V.label)); th.appendChild(sub); hr.appendChild(th); });
+  t.appendChild(hr);
+  [true, false].forEach(req => {
+    const gr = el('tr'); const gh = el('th', null, req ? 'REQUIRED' : 'RECOMMENDED'); gh.colSpan = MODELS.length + 1; gh.style.cssText = 'font-size:11px;letter-spacing:.06em;color:var(--ink-2);padding-top:12px'; gr.appendChild(gh); t.appendChild(gr);
+    CAPS.filter(c => c.required === req).forEach(c => { const tr = el('tr'); tr.appendChild(el('th', null, c.name));
+      MODELS.forEach(m => { const v = passK(m.results[c.id]); const td = el('td', 'hc'); td.tabIndex = 0;
+        const lvl = Math.min(STEPS.length - 1, Math.floor(v * (STEPS.length - 0.001))); const idx = darkMQ.matches ? STEPS.length - 1 - lvl : lvl; td.style.background = `var(${STEPS[idx]})`; td.style.color = idx >= 3 ? '#ffffff' : '#191919'; td.textContent = pct(v);
+        const n = m.results[c.id].length, ok = m.results[c.id].filter(s => passes(s) === s.length).length;
+        hover(td, [[pct(v) + ' all-trials', 'v'], [m.name, 's'], [ok + ' of ' + n + ' variants fully passed', 's']]); tr.appendChild(td); });
+      t.appendChild(tr); });
+  });
+  card.appendChild(t); root.appendChild(card);
+  const note = el('div', 'card'); note.appendChild(el('h2', null, 'How to read this'));
+  [ 'Any failing Required capability makes the model Not compatible, whatever its Recommended scores. Failing only Recommended ones gives Compatible, with gaps.',
+    'If the reference model also fails a scenario, that points at the scenario or harness, not the candidate — it is excluded and queued for review.',
+    'Thresholds are set by checking that this view separates models you already know are good from ones you know are bad.' ]
+    .forEach(s => { const p = el('p', 'hint', '• ' + s); p.style.margin = '3px 0'; note.appendChild(p); });
+  root.appendChild(note);
+}
+
+/* ------------------------------------------------------------------ boot */
+renderRun(MODELS[0]); renderCompare(); darkMQ.addEventListener('change', renderCompare);
+const tabs = { run: ['t-run', 'p-run'], cmp: ['t-cmp', 'p-cmp'] };
+Object.values(tabs).forEach(([tb, pn]) => document.getElementById(tb).addEventListener('click', () => {
+  Object.values(tabs).forEach(([b, p]) => { document.getElementById(b).setAttribute('aria-selected', String(b === tb)); document.getElementById(p).hidden = p !== pn; }); hideTip(); }));
+</script>
+</body>
+</html>

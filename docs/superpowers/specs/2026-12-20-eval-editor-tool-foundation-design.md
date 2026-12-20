@@ -150,8 +150,10 @@ evals, no should-not-call eval, unvalidated evals).
 ## Pages
 
 One shared layout with a top nav: **Capabilities** and **Evals**. Thread import
-adds a third item in sub-project 2. Pages follow the HTML mockups produced in
-the design discussion, in dark theme only.
+adds a third item in sub-project 2. Pages follow the HTML mockups in
+`docs/Design/eval-editor-mockups/` (capabilities and editor are built here; the
+report and import mockups are the reference for later sub-projects), in dark
+theme only.
 
 | Route                                            | Page                                                        |
 | ------------------------------------------------ | ----------------------------------------------------------- |

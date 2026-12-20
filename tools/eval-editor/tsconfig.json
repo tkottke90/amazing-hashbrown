@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "noEmit": true,
+    "declaration": false,
+    "types": ["node", "mocha"]
+  },
+  "include": ["src", "scripts"],
+  "exclude": ["src/client"]
+}

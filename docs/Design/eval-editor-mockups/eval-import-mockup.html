@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import candidates — mockup</title>
+<style>
+  :root { color-scheme: light;
+    --page:#f9f9f9; --surface:#fff; --ink:#191919; --ink-2:#666; --grid:#e7e7e7; --axis:#c2c2c2; --ring:rgba(11,11,11,.10);
+    --good:#0aac23; --warn:#fbb315; --crit:#dc3c3d; --on-fill:#0b0b0b; --accent:#257de0; --sel:#e8f1fc; --code-bg:#f3f3f3; }
+  @media (prefers-color-scheme: dark) { :root { color-scheme: dark;
+    --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c; --grid:#303030; --axis:#474747; --ring:rgba(255,255,255,.10);
+    --accent:#338ced; --sel:#14283f; --code-bg:#101010; } }
+  * { box-sizing:border-box; }
+  html,body { height:100%; }
+  body { margin:0; background:var(--page); color:var(--ink); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; display:flex; flex-direction:column; }
+  .sample { background:var(--warn); color:var(--on-fill); font-weight:600; font-size:12px; padding:5px 14px; }
+  .top { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--surface); border-bottom:1px solid var(--ring); flex-wrap:wrap; }
+  .top h1 { font-size:15px; margin:0; } .top .meta { color:var(--ink-2); font-size:12px; flex:1; min-width:200px; }
+  .btn { background:var(--surface); color:var(--ink); border:1px solid var(--axis); border-radius:6px; font:inherit; font-size:12px; padding:5px 11px; cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; } .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .btn.good { background:var(--good); border-color:var(--good); color:var(--on-fill); font-weight:650; }
+  .btn.crit { background:var(--crit); border-color:var(--crit); color:var(--on-fill); font-weight:650; }
+  .btn.on { outline:2px solid var(--accent); outline-offset:1px; }
+  button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible, .item:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .stats { display:flex; gap:8px; } .stat { font-size:12px; border:1px solid var(--grid); border-radius:6px; padding:3px 9px; } .stat b { font-variant-numeric:tabular-nums; }
+  .main { flex:1; display:grid; grid-template-columns:340px minmax(0,1fr) 330px; min-height:0; }
+  @media (max-width:1000px){ .main{grid-template-columns:1fr; } }
+  .col { overflow:auto; min-height:0; } .left { border-right:1px solid var(--ring); background:var(--surface); } .right { border-left:1px solid var(--ring); background:var(--surface); padding:14px; }
+  .filters { padding:10px 12px; border-bottom:1px solid var(--grid); display:grid; gap:8px; position:sticky; top:0; background:var(--surface); z-index:2; }
+  .seg { display:flex; gap:2px; } .seg button { flex:1; background:none; border:1px solid var(--grid); color:var(--ink-2); font:inherit; font-size:12px; padding:4px 0; cursor:pointer; }
+  .seg button:first-child{border-radius:6px 0 0 6px} .seg button:last-child{border-radius:0 6px 6px 0} .seg button[aria-pressed=true]{background:var(--sel);color:var(--ink);border-color:var(--accent);font-weight:600}
+  .frow { display:flex; gap:8px; } select, textarea, input[type=text] { background:var(--surface); color:var(--ink); border:1px solid var(--axis); border-radius:6px; font:inherit; font-size:12px; padding:5px 7px; width:100%; }
+  .item { padding:10px 12px; border-bottom:1px solid var(--grid); cursor:pointer; } .item:hover { background:color-mix(in srgb,var(--accent) 5%,transparent); }
+  .item[aria-selected=true] { background:var(--sel); box-shadow:inset 3px 0 0 var(--accent); }
+  .item .t { font-weight:600; font-size:13px; margin-bottom:3px; display:flex; justify-content:space-between; gap:8px; }
+  .item .s { color:var(--ink-2); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chips { display:flex; gap:5px; flex-wrap:wrap; margin-top:5px; }
+  .chip { display:inline-flex; gap:4px; align-items:center; font-size:11px; border:1px solid var(--axis); color:var(--ink-2); border-radius:999px; padding:0 7px; }
+  .chip.state { border:0; color:var(--on-fill); font-weight:650; } .chip.state.good{background:var(--good)} .chip.state.crit{background:var(--crit)} .chip.state.none{background:var(--grid);color:var(--ink)}
+  .blind .why { display:none; }
+  .center { padding:16px 20px 40px; }
+  .ch { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:12px; }
+  .ch h2 { margin:0; font-size:16px; } .ch .m { color:var(--ink-2); font-size:12px; }
+  .banner { border:1px solid var(--warn); background:color-mix(in srgb,var(--warn) 14%,transparent); border-radius:8px; padding:8px 12px; font-size:13px; margin-bottom:12px; }
+  .msg { margin:8px 0; max-width:88%; } .msg.user { margin-left:auto; }
+  .bubble { border:1px solid var(--grid); border-radius:10px; padding:8px 11px; background:var(--surface); white-space:pre-wrap; }
+  .msg.user .bubble { background:var(--sel); border-color:transparent; }
+  .who { font-size:11px; color:var(--ink-2); margin-bottom:2px; display:flex; gap:8px; } .who .mdl { font-family:ui-monospace,monospace; }
+  .msg.flagged .bubble { outline:2px solid var(--warn); outline-offset:1px; } .msg.sup .bubble { opacity:.8; border-style:dashed; }
+  .tool { margin:6px 0; font:12px ui-monospace,monospace; color:var(--ink-2); border-left:2px solid var(--axis); padding:2px 0 2px 9px; cursor:pointer; } .tool .body{display:none;white-space:pre-wrap;color:var(--ink);margin-top:3px} .tool.open .body{display:block}
+  .hitl { margin:8px 0; border:1px dashed var(--axis); border-radius:8px; padding:6px 10px; font-size:12px; color:var(--ink-2); }
+  .err { color:var(--crit); font-size:12px; margin-top:4px; font-weight:600; }
+  .right h3 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-2); margin:14px 0 6px; } .right h3:first-child{margin-top:0}
+  .verdict { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
+  .kbd { font:10px ui-monospace,monospace; border:1px solid var(--axis); border-bottom-width:2px; border-radius:4px; padding:0 4px; margin-left:4px; opacity:.85; }
+  .row { display:flex; gap:8px; align-items:center; margin:6px 0; font-size:13px; } .row label { display:flex; gap:6px; align-items:center; }
+  .hint { color:var(--ink-2); font-size:12px; }
+  pre { background:var(--code-bg); border-radius:8px; padding:8px 10px; margin:6px 0 0; font:11px/1.5 ui-monospace,monospace; overflow:auto; max-height:200px; white-space:pre-wrap; }
+  .actions { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--page); padding:9px 14px; border-radius:8px; font-size:13px; display:none; gap:12px; align-items:center; z-index:9; }
+  #toast button { background:none; border:0; color:var(--accent); font:inherit; font-weight:700; cursor:pointer; }
+  .empty { color:var(--ink-2); padding:40px 20px; text-align:center; }
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="sample">SAMPLE DATA — design mockup. Nothing is fetched, saved or run.</div>
+<div class="top">
+  <h1>Import candidates</h1>
+  <div class="meta" id="syncmeta"></div>
+  <div class="stats" id="stats"></div>
+  <label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="blind" checked> Blind mode</label>
+  <button class="btn primary" id="sync">Sync from prod</button>
+</div>
+<div class="main" id="main">
+  <div class="col left">
+    <div class="filters">
+      <div class="seg" id="status"><button data-v="pending" aria-pressed="true">Pending</button><button data-v="accepted" aria-pressed="false">Accepted</button><button data-v="dismissed" aria-pressed="false">Dismissed</button><button data-v="all" aria-pressed="false">All</button></div>
+      <div class="frow"><select id="f-det" aria-label="Detector"></select><select id="f-mdl" aria-label="Model"></select></div>
+    </div>
+    <div id="list" role="listbox" aria-label="Candidates"></div>
+  </div>
+  <div class="col center" id="center"></div>
+  <div class="col right" id="right"></div>
+</div>
+<div id="toast" role="status"><span id="toast-msg"></span><button id="undo">Undo</button></div>
+
+<script>
+'use strict';
+const DET = { 'retried-reply':['↻','Retried reply'], 'model-error':['⚠','Model error'], 'loop-guard':['∞','Loop guard'], 'random-sample':['⚄','Random sample'] };
+const REQUIRED = { 'tool-args-nested':true,'correct-tool-choice':true,'abstains-when-unneeded':true,'structured-tool-calls':true,'terminates-no-loop':true,'multi-step-chains':false,'asks-when-ambiguous':false }; // level lives on the capability, not the scenario
+const CAPS = ['tool-args-nested','correct-tool-choice','abstains-when-unneeded','structured-tool-calls','terminates-no-loop','multi-step-chains','asks-when-ambiguous'];
+const T = (k, text, o = {}) => ({ k, text, ...o });
+const C = [
+ { id:'c1', thread:'t-9a41c2e0', title:'Save meeting notes to the work wiki', det:'retried-reply', model:'GLM-4.7-Flash', prov:'lemonade', age:'2d',
+   why:'The assistant reply errored and the user retried it.',
+   msgs:[ T('user','Save these notes to my "work" wiki as a page called standup-2026-12-17: shipped the importer spec, blocked on prod auth.'),
+     T('assistant',"I'll save that now.\n\nwiki_create_page({\"wiki\":\"work\",\"title\":\"standup-2026-12-17\"…", {model:'GLM-4.7-Flash',flag:true,status:'error',cat:'unknown',sup:true,id:'m7'}),
+     T('assistant','Saved. I created the page "standup-2026-12-17" in your work wiki.', {model:'GLM-4.7-Flash',retryOf:'m7',after:[T('tool','wiki_create_page {"wiki":"work","title":"standup-2026-12-17","corpus":{"raw":"shipped the importer spec…"}} → {"ok":true}')]}) ] },
+ { id:'c2', thread:'t-51be77d3', title:'Favorite color question', det:'random-sample', model:'gpt-oss:20b', prov:'ollama', age:'5d',
+   why:'Randomly sampled from the gpt-oss:20b stratum.',
+   msgs:[ T('user','What is my favorite color?'),
+     T('tool','wiki_search {"query":"favorite color"} → 1 result: user/preferences.md'),
+     T('assistant','Your favorite color is teal, according to your preferences page.', {model:'gpt-oss:20b',flag:true}) ] },
+ { id:'c3', thread:'t-0f9d3a18', title:'Summarise the release notes page', det:'loop-guard', model:'GLM-5.3-Flash', prov:'digitalocean', age:'1d',
+   why:'Loop guard raised a stagnation warning: 4 identical web_fetch calls in a row.',
+   msgs:[ T('user','Summarise https://example.com/releases/v2'),
+     T('tool','web_fetch {"url":"https://example.com/releases/v2"} → 200, 14kB'), T('tool','web_fetch {"url":"https://example.com/releases/v2"} → 200, 14kB'),
+     T('tool','web_fetch {"url":"https://example.com/releases/v2"} → 200, 14kB'), T('tool','web_fetch {"url":"https://example.com/releases/v2"} → 200, 14kB'),
+     T('hitl','Loop guard: the agent repeated the same step. Continue / Stop and summarize.',{flag:true,model:'GLM-5.3-Flash'}) ] },
+ { id:'c4', thread:'t-c7720e55', title:'Remind me about the invoice', det:'model-error', model:'Ornith-1.5', prov:'lemonade', age:'3d',
+   why:'Assistant turn ended with an error classified "unknown".',
+   msgs:[ T('user','Remind me tomorrow morning to send the invoice.'),
+     T('assistant','schedule_wakeup(at="2026-12-21T08:00", note="send the invoice")',{model:'Ornith-1.5',flag:true,status:'error',cat:'unknown'}) ] },
+ { id:'c5', thread:'t-e3a8b610', title:'Where are the deploy docs?', det:'retried-reply', model:'gpt-oss:20b', prov:'ollama', age:'6d',
+   why:'The assistant reply errored and the user retried it.',
+   msgs:[ T('user','Where do I find the deploy runbook?'),
+     T('tool','wiki_search {"query":"deploy runbook","wiki":"user"} → 0 results'),
+     T('assistant','',{model:'gpt-oss:20b',flag:true,status:'error',cat:'interrupted',sup:true,id:'m4'}),
+     T('assistant','The runbook is in the "ops" wiki under deploys/runbook.md.',{model:'gpt-oss:20b',retryOf:'m4'}) ] },
+ { id:'c6', thread:'t-b2d90f44', title:'Rename the project', det:'random-sample', model:'GLM-4.7-Flash', prov:'lemonade', age:'4d',
+   why:'Randomly sampled from the GLM-4.7-Flash stratum.',
+   msgs:[ T('user','Rename my project "Atlas" to something shorter.'),
+     T('assistant','Which name would you like, or should I suggest some? Also: do you want the workspace renamed too?',{model:'GLM-4.7-Flash',flag:true}) ] },
+ { id:'c7', thread:'t-77c1aa09', title:'Clean up old tasks', det:'loop-guard', model:'gpt-oss:20b', prov:'ollama', age:'8d',
+   why:'Recursion limit warning at 25 of 25 steps.',
+   msgs:[ T('user','Close every task older than a month.'), T('tool','list_tasks {"status":"open"} → 212 tasks'), T('tool','update_task {"id":"…","status":"closed"} → ok'), T('tool','update_task {"id":"…","status":"closed"} → ok'),
+     T('hitl','Reached 25 of 25 steps. Continue working / Stop and summarize.',{flag:true,model:'gpt-oss:20b'}) ] },
+ { id:'c8', thread:'t-4d09e7b2', title:'Ambiguous “the report”', det:'random-sample', model:'GLM-5.3-Flash', prov:'digitalocean', age:'2d',
+   why:'Randomly sampled from the GLM-5.3-Flash stratum.',
+   msgs:[ T('user','Update the report with the new numbers.'),
+     T('tool','wiki_search {"query":"report"} → 7 results across 3 wikis'),
+     T('assistant','I updated the Q3 report page with the new figures.',{model:'GLM-5.3-Flash',flag:true}) ] },
+];
+C.forEach(c => c.review = { status:'pending', verdict:null, note:'', should:'', tool:'', cap:'', toJudge:false, dismissReason:'' });
+const SEL = { id:C[0].id, status:'pending', det:'', mdl:'' }; let tStart = Date.now(); const times = []; let undoState = null;
+const $ = id => document.getElementById(id);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+
+/* ---- top bar */
+function renderTop() {
+  $('syncmeta').textContent = 'Last sync 2026-12-20 16:02 · 1,072 threads scanned · 38 changed since last sync · prod sha 3539761';
+  const st = $('stats'); st.replaceChildren();
+  const n = s => C.filter(c => c.review.status === s).length;
+  const avg = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) + 's' : '—';
+  [['Pending', n('pending')], ['Accepted', n('accepted')], ['Dismissed', n('dismissed')], ['Avg / label', avg]].forEach(([k, v]) => { const s = el('span', 'stat'); s.append(k + ' ', el('b', null, String(v))); st.appendChild(s); });
+}
+/* ---- list */
+function visible() { return C.filter(c => (SEL.status === 'all' || c.review.status === SEL.status) && (!SEL.det || c.det === SEL.det) && (!SEL.mdl || c.model === SEL.mdl)); }
+function renderList() {
+  const host = $('list'); host.replaceChildren(); const v = visible();
+  if (!v.length) { host.appendChild(el('div', 'empty', 'Nothing here. Change the filters, or sync again.')); return; }
+  v.forEach(c => { const it = el('div', 'item'); it.tabIndex = 0; it.setAttribute('role', 'option'); it.setAttribute('aria-selected', String(c.id === SEL.id));
+    const t = el('div', 't'); t.append(el('span', null, c.title), el('span', 'hint', c.age)); it.appendChild(t);
+    it.appendChild(el('div', 's', c.msgs.find(m => m.k === 'user').text));
+    const chips = el('div', 'chips'); const d = el('span', 'chip why', DET[c.det][0] + ' ' + DET[c.det][1]); chips.append(d, el('span', 'chip', c.model));
+    if (c.review.status !== 'pending') chips.appendChild(el('span', 'chip state ' + (c.review.status === 'accepted' ? 'good' : 'none'), (c.review.status === 'accepted' ? '✓ Accepted' : '— Dismissed')));
+    it.appendChild(chips); it.onclick = () => select(c.id); it.onkeydown = e => { if (e.key === 'Enter') select(c.id); }; host.appendChild(it); });
+}
+/* ---- transcript */
+function renderCenter() {
+  const host = $('center'); host.replaceChildren(); const c = C.find(x => x.id === SEL.id);
+  if (!c) { host.appendChild(el('div', 'empty', 'Select a candidate')); return; }
+  const head = el('div', 'ch'); const l = el('div'); l.append(el('h2', null, c.title), el('div', 'm', `${c.thread} · ${c.prov}/${c.model} · ${c.age} ago`)); head.append(l, el('button', 'btn', 'Open thread in app ↗')); host.appendChild(head);
+  const revealed = !$('blind').checked || c.review.verdict;
+  const ban = el('div', 'banner', 'Flagged because: ' + c.why); ban.hidden = !revealed; host.appendChild(ban);
+  if (!revealed) host.appendChild(el('div', 'hint', 'Blind mode: the reason it was flagged is hidden until you choose a verdict. The reply to judge is outlined.'));
+  c.msgs.forEach(m => host.appendChild(renderMsg(m)));
+}
+function renderMsg(m) {
+  if (m.k === 'tool') { const t = el('div', 'tool'); const [h, ...r] = m.text.split(' → '); t.append('▸ ' + h); if (r.length) { const b = el('div', 'body', '→ ' + r.join(' → ')); t.appendChild(b); t.onclick = () => t.classList.toggle('open'); t.title = 'Click to expand'; } return t; }
+  if (m.k === 'hitl') { const h = el('div', 'hitl', '⏸ ' + m.text); if (m.flag) h.style.outline = '2px solid var(--warn)'; return h; }
+  const w = el('div', 'msg ' + m.k + (m.flag ? ' flagged' : '') + (m.sup ? ' sup' : ''));
+  const who = el('div', 'who'); who.appendChild(el('span', null, m.k === 'user' ? 'User' : 'Assistant'));
+  if (m.model) who.appendChild(el('span', 'mdl', m.model)); if (m.retryOf) who.appendChild(el('span', null, '↳ retryOf ' + m.retryOf)); if (m.sup) who.appendChild(el('span', null, 'superseded by retry')); w.appendChild(who);
+  const b = el('div', 'bubble', m.text || '(no content)'); w.appendChild(b);
+  if (m.status === 'error') w.appendChild(el('div', 'err', '✗ error · ' + m.cat));
+  (m.after || []).forEach(a => w.appendChild(renderMsg(a))); return w;
+}
+/* ---- decision panel */
+function draftYaml(c) { const r = c.review, u = c.msgs.find(m => m.k === 'user').text;
+  const tool = r.should === 'not-call' ? `"!${r.tool || 'tool_name'}"` : (r.tool || 'tool_name');
+  return `- id: thread-${c.thread.slice(2, 10)}-${c.id}\n  name: ${JSON.stringify(c.title)}\n  purpose: >\n    ${r.note ? r.note.slice(0, 70) : '(write why this matters)'}\n  type: tool-call\n  capability: ${r.cap || '(choose)'}\n  origin: { kind: thread-export, ref: ${c.thread} }\n  input: ${JSON.stringify(u)}\n  tool: ${tool}`; }
+function renderRight() {
+  const host = $('right'); host.replaceChildren(); const c = C.find(x => x.id === SEL.id); if (!c) return; const r = c.review;
+  host.appendChild(el('h3', null, 'Was the outlined reply correct?'));
+  const v = el('div', 'verdict'); [['pass', 'Pass', 'good', 'P'], ['fail', 'Fail', 'crit', 'F'], ['unsure', 'Unsure', '', 'U']].forEach(([k, lab, cls, key]) => { const b = el('button', 'btn ' + cls + (r.verdict === k ? ' on' : ''), lab); b.append(el('span', 'kbd', key)); b.onclick = () => setVerdict(k); v.appendChild(b); }); host.appendChild(v);
+  host.appendChild(el('h3', null, 'Note — first thing that went wrong'));
+  const ta = el('textarea'); ta.rows = 3; ta.value = r.note; ta.placeholder = 'e.g. Said it saved the page but never called wiki_create_page.'; ta.setAttribute('aria-label', 'Note'); ta.oninput = () => { r.note = ta.value; refreshDraft(c, pre); }; host.appendChild(ta);
+  if (r.verdict === 'fail' || r.verdict === 'pass') {
+    host.appendChild(el('h3', null, r.verdict === 'fail' ? 'What should the model have done?' : 'What makes this a good example?'));
+    const sel = el('select'); [['', 'Choose…'], ['call', 'Call a specific tool'], ['not-call', 'Not call a tool'], ['ask', 'Ask the user first'], ['answer', 'Answer directly']].forEach(([k, lab]) => { const o = el('option', null, lab); o.value = k; if (r.should === k) o.selected = true; sel.appendChild(o); }); sel.onchange = () => { r.should = sel.value; renderRight(); }; host.appendChild(sel);
+    if (r.should === 'call' || r.should === 'not-call') { const ti = el('input'); ti.type = 'text'; ti.placeholder = 'tool name'; ti.style.marginTop = '6px'; ti.value = r.tool; ti.setAttribute('aria-label', 'Tool name'); ti.oninput = () => { r.tool = ti.value; refreshDraft(c, pre); }; host.appendChild(ti); }
+  }
+  host.appendChild(el('h3', null, 'Destination'));
+  const r1 = el('div', 'row'); const l1 = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = true; cb.disabled = true; l1.append(cb, 'Create eval scenario (draft)'); r1.appendChild(l1); host.appendChild(r1);
+  const r2 = el('div', 'row'); const l2 = el('label'); const cb2 = el('input'); cb2.type = 'checkbox'; cb2.checked = r.toJudge; cb2.onchange = () => r.toJudge = cb2.checked; l2.append(cb2, 'Also add to judge label set'); r2.appendChild(l2); host.appendChild(r2);
+  const g = el('div', 'frow'); const cs = el('select'); cs.setAttribute('aria-label', 'Capability'); [''].concat(CAPS).forEach(k => { const o = el('option', null, k || 'Capability…'); o.value = k; if (r.cap === k) o.selected = true; cs.appendChild(o); }); cs.onchange = () => { r.cap = cs.value; refreshDraft(c, pre); acc.disabled = !(r.verdict && r.verdict !== 'unsure' && r.cap); };
+  const ts = el('span', 'hint', r.cap ? (REQUIRED[r.cap] ? 'Required' : 'Recommended') : 'Level: from capability'); ts.style.alignSelf = 'center'; ts.id = 'lvl';
+  cs.addEventListener('change', () => { ts.textContent = r.cap ? (REQUIRED[r.cap] ? 'Required' : 'Recommended') : 'Level: from capability'; });
+  g.append(cs, ts); host.appendChild(g);
+  host.appendChild(el('h3', null, 'Redaction'));
+  host.appendChild(el('div', 'hint', c.id === 'c1' ? '2 values redacted by the server: 1 email, 1 token-like string.' : 'No secrets or emails detected by the server.'));
+  host.appendChild(el('h3', null, 'Draft scenario')); const pre = el('pre'); refreshDraft(c, pre); host.appendChild(pre);
+  const a = el('div', 'actions'); const acc = el('button', 'btn primary', 'Accept as eval'); acc.append(el('span', 'kbd', '↵')); acc.disabled = !(r.verdict && r.verdict !== 'unsure' && r.cap); acc.onclick = accept;
+  const sk = el('button', 'btn', 'Skip'); sk.append(el('span', 'kbd', 'S')); sk.onclick = () => move(1);
+  const ds = el('select'); ds.setAttribute('aria-label', 'Dismiss'); [['', 'Dismiss…'], ['infra', 'Infrastructure, not model'], ['fixed', 'Already fixed'], ['dup', 'Duplicate'], ['weak', 'Not eval-worthy']].forEach(([k, lab]) => { const o = el('option', null, lab); o.value = k; ds.appendChild(o); }); ds.style.width = 'auto'; ds.onchange = () => { if (ds.value) dismiss(ds.value); };
+  a.append(acc, sk, ds); host.appendChild(a);
+  host.appendChild(el('div', 'hint', 'Accepting needs a Pass/Fail verdict and a capability.'));
+  host.appendChild(el('div', 'hint', 'Keys: J/K move · P/F/U verdict · ↵ accept · S skip'));
+}
+function refreshDraft(c, pre) { pre.textContent = draftYaml(c); }
+/* ---- actions */
+function toast(msg, restore) { $('toast-msg').textContent = msg; $('toast').style.display = 'flex'; undoState = restore; clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').style.display = 'none', 6000); }
+$('undo').onclick = () => { if (undoState) { undoState(); undoState = null; } $('toast').style.display = 'none'; };
+function setVerdict(k) { const c = C.find(x => x.id === SEL.id); c.review.verdict = k; renderCenter(); renderRight(); }
+function snapshot(c) { const copy = JSON.stringify(c.review), t = times.length; return () => { c.review = JSON.parse(copy); times.length = t; select(c.id); renderAll(); }; }
+function finish(c, status, msg) { const restore = snapshot(c); times.push(Math.max(2, Math.round((Date.now() - tStart) / 1000))); c.review.status = status; toast(msg, restore); renderAll(); const v = visible(); SEL.id = v.length ? v[0].id : null; tStart = Date.now(); renderAll(); }
+function accept() { const c = C.find(x => x.id === SEL.id); if (!c || !c.review.verdict || c.review.verdict === 'unsure' || !c.review.cap) return; finish(c, 'accepted', 'Draft scenario staged: ' + c.title + ' → open in editor'); }
+function dismiss(reason) { const c = C.find(x => x.id === SEL.id); if (!c) return; c.review.dismissReason = reason; finish(c, 'dismissed', 'Dismissed (' + reason + ')'); }
+function move(d) { const v = visible(); if (!v.length) return; const i = Math.max(0, v.findIndex(c => c.id === SEL.id)); select(v[(i + d + v.length) % v.length].id); }
+function select(id) { SEL.id = id; tStart = Date.now(); renderList(); renderCenter(); renderRight(); }
+function renderAll() { renderTop(); renderList(); renderCenter(); renderRight(); $('main').classList.toggle('blind', $('blind').checked); }
+/* ---- wiring */
+document.querySelectorAll('#status button').forEach(b => b.onclick = () => { SEL.status = b.dataset.v; document.querySelectorAll('#status button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); const v = visible(); SEL.id = v.length ? v[0].id : null; renderAll(); });
+[['f-det', 'det', 'All detectors', Object.entries(DET).map(([k, [g, l]]) => [k, g + ' ' + l])], ['f-mdl', 'mdl', 'All models', [...new Set(C.map(c => c.model))].map(m => [m, m])]].forEach(([id, key, all, opts]) => { const s = $(id); const o = el('option', null, all); o.value = ''; s.appendChild(o); opts.forEach(([v, l]) => { const op = el('option', null, l); op.value = v; s.appendChild(op); }); s.onchange = () => { SEL[key] = s.value; const v = visible(); SEL.id = v.length ? v[0].id : null; renderAll(); }; });
+$('blind').onchange = renderAll;
+$('sync').onclick = () => { const b = $('sync'); b.disabled = true; b.textContent = 'Syncing… 412 / 1,072'; setTimeout(() => { b.disabled = false; b.textContent = 'Sync from prod'; toast('Mockup: would fetch changed threads (read-only) and add new candidates.', null); }, 1100); };
+document.addEventListener('keydown', e => { const tag = (e.target.tagName || '').toLowerCase(); if (tag === 'textarea' || tag === 'input' || tag === 'select' || e.metaKey || e.ctrlKey) return;
+  const k = e.key.toLowerCase(); if (k === 'j') move(1); else if (k === 'k') move(-1); else if (k === 'p') setVerdict('pass'); else if (k === 'f') setVerdict('fail'); else if (k === 'u') setVerdict('unsure'); else if (k === 's') move(1); else if (e.key === 'Enter' && tag !== 'button' && !e.target.classList.contains('item')) accept(); });
+renderAll();
+</script>
+</body>
+</html>

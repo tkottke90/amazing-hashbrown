@@ -1,0 +1,31 @@
+{
+  "name": "@tkottke90/tool-eval-editor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:assets": "tsx scripts/build-assets.ts",
+    "start": "npm run build:assets && tsx src/server.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit",
+    "test": "npm run typecheck && mocha"
+  },
+  "dependencies": {
+    "express": "4.19.0",
+    "nunjucks": "^3.0.0",
+    "yaml": "2.9.0",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.3",
+    "@types/chai": "4.3.0",
+    "@types/express": "4.17.0",
+    "@types/mocha": "10.0.0",
+    "@types/node": "20.14.0",
+    "@types/nunjucks": "^3.0.0",
+    "chai": "5.1.0",
+    "esbuild": "^0.25.0",
+    "mocha": "10.7.0",
+    "tailwindcss": "4.3.3",
+    "tsx": "4.16.0"
+  }
+}

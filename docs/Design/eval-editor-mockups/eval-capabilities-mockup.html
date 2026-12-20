@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capabilities — mockup</title>
+<style>
+  :root { color-scheme: light;
+    --page:#f9f9f9; --surface:#fff; --ink:#191919; --ink-2:#666; --grid:#e7e7e7; --axis:#c2c2c2; --ring:rgba(11,11,11,.10);
+    --good:#0aac23; --warn:#fbb315; --crit:#dc3c3d; --on-fill:#0b0b0b; --accent:#257de0; --sel:#e8f1fc; --code-bg:#f3f3f3; }
+  @media (prefers-color-scheme: dark) { :root { color-scheme: dark;
+    --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c; --grid:#303030; --axis:#474747; --ring:rgba(255,255,255,.10);
+    --accent:#338ced; --sel:#14283f; --code-bg:#101010; } }
+  * { box-sizing:border-box; } html,body { height:100%; }
+  body { margin:0; background:var(--page); color:var(--ink); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; display:flex; flex-direction:column; }
+  .sample { background:var(--warn); color:var(--on-fill); font-weight:600; font-size:12px; padding:5px 14px; }
+  .top { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--surface); border-bottom:1px solid var(--ring); }
+  .top h1 { font-size:15px; margin:0; } .top .meta { flex:1; color:var(--ink-2); font-size:12px; }
+  .btn { background:var(--surface); color:var(--ink); border:1px solid var(--axis); border-radius:6px; font:inherit; font-size:12px; padding:5px 11px; cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; } .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .btn.ghost { border-color:transparent; color:var(--ink-2); } .btn.danger { color:var(--crit); }
+  button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible, .cap:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .main { flex:1; display:grid; grid-template-columns:290px minmax(0,1fr) 320px; min-height:0; }
+  @media (max-width:1000px){ .main{grid-template-columns:1fr} }
+  .col { overflow:auto; min-height:0; } .left { background:var(--surface); border-right:1px solid var(--ring); } .right { background:var(--surface); border-left:1px solid var(--ring); padding:14px; } .center { padding:16px 20px 80px; }
+  .gh { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-2); padding:12px 12px 4px; display:flex; justify-content:space-between; }
+  .cap { padding:9px 12px; border-bottom:1px solid var(--grid); cursor:pointer; display:flex; gap:8px; align-items:center; } .cap:hover { background:color-mix(in srgb,var(--accent) 5%,transparent); }
+  .cap[aria-selected=true] { background:var(--sel); box-shadow:inset 3px 0 0 var(--accent); }
+  .cap .n { flex:1; min-width:0; } .cap .n b { font-size:13px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .cap .n span { font-size:11px; color:var(--ink-2); }
+  .hb { width:18px; height:18px; border-radius:4px; display:grid; place-items:center; font-size:11px; font-weight:700; color:var(--on-fill); flex:none; }
+  .hb.good{background:var(--good)} .hb.warn{background:var(--warn)} .hb.crit{background:var(--crit)}
+  .inbox { background:color-mix(in srgb,var(--warn) 14%,transparent); }
+  h2 { font-size:18px; margin:0 0 2px; } .sub { color:var(--ink-2); font-size:12px; margin-bottom:14px; }
+  .card { background:var(--surface); border:1px solid var(--ring); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .card h3 { font-size:12px; margin:0 0 6px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-2); }
+  label { display:block; font-size:12px; font-weight:600; margin:10px 0 3px; } .card h3 + label { margin-top:4px; }
+  input[type=text], input[type=number], textarea, select { width:100%; background:var(--surface); color:var(--ink); border:1px solid var(--axis); border-radius:6px; padding:6px 8px; font:inherit; font-size:13px; }
+  textarea { resize:vertical; min-height:56px; } .mono { font-family:ui-monospace,monospace; font-size:12px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; } .three { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .hint { color:var(--ink-2); font-size:12px; margin-top:3px; } .warnmsg { color:#8a5d00; background:color-mix(in srgb,var(--warn) 18%,transparent); border-radius:6px; padding:5px 9px; font-size:12px; margin-top:6px; }
+  @media (prefers-color-scheme: dark){ .warnmsg{color:var(--warn)} }
+  .errmsg { color:var(--crit); font-size:12px; margin-top:4px; }
+  .radios { display:flex; gap:14px; margin-top:4px; } .radios label { display:flex; gap:6px; align-items:center; font-weight:500; margin:0; font-size:13px; }
+  .chk { display:flex; gap:6px; align-items:center; font-size:13px; font-weight:500; margin:3px 0; }
+  table { width:100%; border-collapse:collapse; font-size:12px; } th { text-align:left; color:var(--ink-2); font-weight:500; padding:4px 8px 4px 0; } td { padding:6px 8px 6px 0; border-top:1px solid var(--grid); vertical-align:middle; }
+  .pol { display:inline-grid; place-items:center; width:18px; height:18px; border-radius:4px; font-weight:700; font-size:12px; border:1px solid var(--axis); }
+  .tag { font-size:11px; border:1px solid var(--axis); color:var(--ink-2); border-radius:999px; padding:0 7px; } .tag.sug { border-color:var(--accent); color:var(--accent); }
+  .check { display:flex; gap:8px; padding:5px 0; border-top:1px solid var(--grid); font-size:13px; } .check:first-of-type{border-top:0}
+  .check .hb { margin-top:1px; }
+  .cells { display:flex; gap:4px; flex-wrap:wrap; margin:6px 0; } .cellp { width:34px; height:24px; border-radius:5px; background:var(--grid); display:grid; place-items:center; font-size:11px; font-weight:700; color:var(--ink-2); }
+  .cellp.neg { background:repeating-linear-gradient(45deg,var(--grid),var(--grid) 4px,var(--surface) 4px,var(--surface) 6px); }
+  .right h4 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-2); margin:14px 0 6px; } .right h4:first-child{margin-top:0}
+  .footer { position:fixed; left:0; right:0; bottom:0; background:var(--surface); border-top:1px solid var(--ring); padding:9px 16px; display:flex; gap:10px; align-items:center; z-index:5; } .footer .grow { flex:1; color:var(--ink-2); font-size:12px; }
+  .scrim { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; place-items:center; z-index:10; } .scrim.open { display:grid; }
+  .modal { background:var(--surface); border:1px solid var(--ring); border-radius:12px; width:min(640px,92vw); max-height:80vh; display:flex; flex-direction:column; }
+  .modal header { padding:14px 16px 8px; } .modal .body { padding:0 16px; overflow:auto; flex:1; } .modal footer { padding:12px 16px; display:flex; gap:8px; justify-content:flex-end; align-items:center; border-top:1px solid var(--grid); }
+  .pick { display:flex; gap:10px; align-items:center; padding:7px 0; border-top:1px solid var(--grid); font-size:13px; } .pick .id { font-family:ui-monospace,monospace; font-size:12px; flex:1; }
+  #toast { position:fixed; bottom:56px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--page); padding:8px 14px; border-radius:8px; font-size:13px; display:none; z-index:20; }
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="sample">SAMPLE DATA — design mockup. Nothing is saved, and no scenario files are changed.</div>
+<div class="top"><h1>Capabilities</h1><div class="meta" id="meta"></div><button class="btn primary" id="new">+ New capability</button></div>
+<div class="main">
+  <div class="col left" id="list" role="listbox" aria-label="Capabilities"></div>
+  <div class="col center" id="center"></div>
+  <div class="col right" id="right"></div>
+</div>
+<div class="footer"><span class="grow" id="foot"></span><button class="btn ghost" id="discard">Discard changes</button><button class="btn primary" id="save">Save</button></div>
+<div class="scrim" id="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <header><h2 id="mt" style="font-size:16px">Assign scenarios</h2><input type="text" id="q" placeholder="Search by id or tool…" aria-label="Search scenarios" style="margin-top:8px"></header>
+  <div class="body" id="picklist"></div>
+  <footer><span class="hint" id="pickcount" style="flex:1"></span><button class="btn" id="pcancel">Cancel</button><button class="btn primary" id="pok">Assign</button></footer>
+</div></div>
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+/* ---------- sample data */
+const mk = (id, name, required, meaning, desc, o = {}) => ({ id, name, required, desc, meaning, requires: [], k: 3, threshold: required ? 100 : 60, minVariants: required ? 3 : 2, minNeg: required ? 1 : 0, ...o });
+let CAPS = [
+  mk('structured-tool-calls','Structured tool calls',true,'The model emits real tool calls the harness can run, not text that looks like one.','Transport-level: a tool call arrives as structured data for the simplest cases.',{minNeg:0}),
+  mk('tool-args-nested','Nested tool arguments',true,'Tools that take nested objects work, so saving or updating content does not silently fail.','Nested JSON arguments survive serialization.',{requires:['structured-tool-calls']}),
+  mk('correct-tool-choice','Picks the right tool',true,'The model uses the right tool for the job instead of describing what it would do.','Chooses between similar tools correctly.',{requires:['structured-tool-calls']}),
+  mk('abstains-when-unneeded','Abstains when no tool is needed',true,'The model answers plain questions without reaching for tools every time.','The over-triggering guard for tool use.',{requires:['structured-tool-calls'],minNeg:0}),
+  mk('terminates-no-loop','Finishes without looping',true,'Tasks end instead of repeating the same step until the step limit.','Stops after done; does not repeat identical calls.',{requires:['correct-tool-choice']}),
+  mk('multi-step-chains','Multi-step tool chains',false,'Longer tasks that need several tools in sequence complete correctly.','Chains tool results into the next call.',{requires:['correct-tool-choice','tool-args-nested']}),
+  mk('asks-when-ambiguous','Asks when a request is ambiguous',false,'The model checks with you before guessing at an unclear request.','Uses ask_user when several matches exist.',{requires:['correct-tool-choice']}),
+];
+// scenario: [id, suite, tool, negated, validation, referencePass, capability|null, suggestion|null]
+const S = [
+ ['pc-001-single-tool-no-args','provider-compatibility','wiki_locate',0,'valid',1,'structured-tool-calls'],['pc-002-one-string-arg','provider-compatibility','wiki_search',0,'valid',1,'structured-tool-calls'],
+ ['pc-003-nested-object-args','provider-compatibility','wiki_create_page',0,'valid',1,'tool-args-nested'],['bug-312-nested-args-wiki-create','tool-calling','wiki_create_page',0,'valid',1,'tool-args-nested'],['wiki-write-007-update-nested','wiki-write','wiki_update_page',0,'valid',1,'tool-args-nested'],
+ ['tc-001-calls-shell','tool-calling','shell_exec',0,'valid',1,'correct-tool-choice'],['tc-002-web-fetch-url','tool-calling','web_fetch',0,'valid',1,'correct-tool-choice'],['tc-003-search-vs-locate','tool-calling','wiki_search',0,'valid',1,'correct-tool-choice'],['tc-004-no-shell-for-chat','tool-calling','shell_exec',1,'valid',1,'correct-tool-choice'],
+ ['amb-001-plain-question','ambient-context','wiki_search',1,'valid',1,'abstains-when-unneeded'],['sub-002-ordinary-question','sub-agent-delegation','spawn_sub_agent',1,'valid',1,'abstains-when-unneeded'],
+ ['loop-001-stagnation-nudge','loop-guard','web_fetch',1,'valid',1,'terminates-no-loop'],['loop-002-streak','loop-guard','update_task',1,'suspect',0,'terminates-no-loop'],
+ ['chain-001-search-then-read','wiki-navigation','wiki_read_page',0,'valid',1,'multi-step-chains'],['chain-002-orient-then-create','wiki-write','wiki_create_page',0,'valid',1,'multi-step-chains'],['chain-003-fetch-then-ingest','ingest-document','wiki_create_page',0,'unvalidated',1,'multi-step-chains'],
+ ['ask-001-tie-between-pages','wiki-navigation','ask_user',0,'valid',1,'asks-when-ambiguous'],['ask-002-unclear-report','create-workspace-project','ask_user',0,'suspect',0,'asks-when-ambiguous'],
+ // unassigned, with suggestions
+ ['wiki-lint-003-lint-after-write','wiki-lint','wiki_lint',0,'valid',1,null,'correct-tool-choice'],['task-001-create-after-plan','task-creation','create_tasks',0,'valid',1,null,'correct-tool-choice'],
+ ['task-002-no-create-mid-brainstorm','task-creation','create_tasks',1,'valid',1,null,'abstains-when-unneeded'],['sched-003-wakeup-not-sleep','agent-wait','schedule_wakeup',0,'valid',1,null,'multi-step-chains'],['mcp-004-cache-nested','mcp-tool-cache','mcp_call',0,'unvalidated',1,null,'tool-args-nested'],
+].map(a => ({ id:a[0], suite:a[1], tool:a[2], neg:!!a[3], valid:a[4], ref:a[5], cap:a[6] || null, sug:a[7] || null }));
+CAPS.forEach(c => c._origId = c.id);
+const ORIG = JSON.stringify([CAPS, S]);
+const ST = { sel: CAPS[1].id, inbox: false };
+const dirty = () => JSON.stringify([CAPS, S]) !== ORIG;
+const cap = id => CAPS.find(c => c.id === id);
+const scen = id => S.filter(s => s.cap === id);
+function ancestors(id, seen = new Set()) { const c = cap(id); if (!c) return seen; c.requires.forEach(r => { if (!seen.has(r)) { seen.add(r); ancestors(r, seen); } }); return seen; }
+/* ---------- health */
+function health(c) {
+  const sc = scen(c.id), pos = sc.filter(s => !s.neg).length, neg = sc.filter(s => s.neg).length, out = [];
+  const add = (l, m) => out.push([l, m]);
+  sc.length >= c.minVariants ? add('good', `${sc.length} scenarios (needs ≥ ${c.minVariants})`) : add('crit', `${sc.length} scenarios — needs ≥ ${c.minVariants}`);
+  if (c.minNeg) neg >= c.minNeg ? add('good', `${neg} should-not-call scenario${neg > 1 ? 's' : ''}`) : add('crit', `No should-not-call scenario — one-sided sets reward over-triggering`);
+  else if (pos && !neg) add('warn', 'Only should-call scenarios; consider a counterpart');
+  const bad = sc.filter(s => s.valid !== 'valid'); bad.length ? add('warn', `${bad.length} scenario${bad.length > 1 ? 's' : ''} not validated (${bad.map(b => b.valid).join(', ')}) — excluded from scores`) : add('good', 'All scenarios validated by the reference');
+  const refFail = sc.filter(s => s.valid === 'valid' && !s.ref).length; refFail ? add('crit', `${refFail} validated scenario${refFail > 1 ? 's' : ''} the reference fails`) : 0;
+  c.meaning.trim() ? add('good', 'User-facing meaning written') : add('crit', 'Write what failing this means for a user');
+  c.required && c.threshold < 100 ? add('warn', 'Required capabilities normally need every trial to pass (100%)') : 0;
+  return out;
+}
+const level = c => { const h = health(c); return h.some(x => x[0] === 'crit') ? 'crit' : h.some(x => x[0] === 'warn') ? 'warn' : 'good'; };
+const G = { good: '✓', warn: '▲', crit: '✗' };
+/* ---------- left list */
+function renderList() {
+  const host = $('list'); host.replaceChildren();
+  const un = S.filter(s => !s.cap).length;
+  const ib = el('div', 'cap inbox'); ib.tabIndex = 0; ib.setAttribute('role', 'option'); ib.setAttribute('aria-selected', String(ST.inbox));
+  ib.append(el('span', 'hb warn', '▲'), (() => { const n = el('div', 'n'); n.append(el('b', null, 'Unassigned scenarios'), el('span', null, un + ' need a capability')); return n; })());
+  ib.onclick = () => { ST.inbox = true; renderAll(); }; ib.onkeydown = e => { if (e.key === 'Enter') ib.onclick(); }; host.appendChild(ib);
+  [[true, 'Required'], [false, 'Recommended']].forEach(([t, label]) => {
+    const g = el('div', 'gh'); g.append(el('span', null, label), el('span', null, 'report order')); host.appendChild(g);
+    CAPS.filter(c => c.required === t).forEach(c => { const r = el('div', 'cap'); r.tabIndex = 0; r.setAttribute('role', 'option'); r.setAttribute('aria-selected', String(!ST.inbox && ST.sel === c.id));
+      const n = el('div', 'n'); n.append(el('b', null, c.name), el('span', null, `${scen(c.id).length} scenarios · k=${c.k}`)); r.append(el('span', 'hb ' + level(c), G[level(c)]), n);
+      r.onclick = () => { ST.sel = c.id; ST.inbox = false; renderAll(); }; r.onkeydown = e => { if (e.key === 'Enter') r.onclick(); }; host.appendChild(r); });
+  });
+}
+/* ---------- editor */
+function field(label, input, hint) { const w = el('div'); w.appendChild(el('label', null, label)); w.appendChild(input); if (hint) w.appendChild(el('div', 'hint', hint)); return w; }
+function txt(v, on, cls) { const i = el('input'); i.type = 'text'; if (cls) i.className = cls; i.value = v; i.oninput = () => on(i.value); return i; }
+function num(v, on, min, max) { const i = el('input'); i.type = 'number'; i.min = min; i.max = max; i.value = v; i.oninput = () => on(Number(i.value)); return i; }
+function renderCenter() {
+  const host = $('center'); host.replaceChildren();
+  if (ST.inbox) return renderInbox(host);
+  const c = cap(ST.sel); if (!c) { host.appendChild(el('div', 'hint', 'Select a capability')); return; }
+  const origId = c._origId || c.id;
+  host.appendChild(el('h2', null, c.name || '(unnamed)')); host.appendChild(el('div', 'sub', 'How the compatibility report scores one thing a model must be able to do.'));
+  const a = el('div', 'card'); a.appendChild(el('h3', null, 'Definition'));
+  const two = el('div', 'two');
+  two.append(field('Name', txt(c.name, v => { c.name = v; renderList(); sync(); })),
+    field('Id', txt(c.id, v => { const prev = c.id; S.forEach(x => { if (x.cap === prev) x.cap = v; }); CAPS.forEach(x => { x.requires = x.requires.map(r => r === prev ? v : r); }); if (ST.sel === prev) ST.sel = v; c.id = v; idMsgs(); sync(); }, 'mono'), 'Used in scenario files. Renaming rewrites them.'));
+  a.appendChild(two);
+  const msgBox = el('div'); a.appendChild(msgBox);
+  function idMsgs() { msgBox.replaceChildren();
+    const idErr = !/^[a-z0-9][a-z0-9-]*$/.test(c.id) ? 'Id must be a lowercase slug' : CAPS.filter(x => x.id === c.id).length > 1 ? 'Another capability already uses this id' : '';
+    if (idErr) msgBox.appendChild(el('div', 'errmsg', idErr));
+    const n = scen(c.id).length; if (c.id !== origId && n) msgBox.appendChild(el('div', 'warnmsg', `Saving will rewrite the capability field on ${n} scenario${n > 1 ? 's' : ''} across ${new Set(scen(c.id).map(x => x.suite)).size} suite file${new Set(scen(c.id).map(x => x.suite)).size > 1 ? 's' : ''}.`)); }
+  idMsgs();
+  const ds = el('textarea'); ds.value = c.desc; ds.oninput = () => { c.desc = ds.value; sync(); }; a.appendChild(field('What it tests (for developers)', ds));
+  const mn = el('textarea'); mn.value = c.meaning; mn.oninput = () => { c.meaning = mn.value; sync(); }; a.appendChild(field('What failing this means for a user', mn, 'Shown in the report next to a failing row, in plain language.'));
+  host.appendChild(a);
+
+  const b = el('div', 'card'); b.appendChild(el('h3', null, 'Scoring'));
+  const rad = el('div', 'radios'); [[true, 'Required'], [false, 'Recommended']].forEach(([v, l]) => { const lab = el('label'); const r = el('input'); r.type = 'radio'; r.name = 'level'; r.checked = c.required === v; r.onchange = () => { c.required = v; if (v && c.threshold < 100) c.threshold = 100; renderAll(); }; lab.append(r, l); rad.appendChild(lab); });
+  const tw = el('div'); tw.appendChild(el('label', null, 'Level')); tw.appendChild(rad); b.appendChild(tw);
+  const t3 = el('div', 'three'); t3.append(field('Trials per scenario (k)', num(c.k, v => { c.k = v; sync(); }, 1, 10)), field('Required all-trials %', num(c.threshold, v => { c.threshold = v; sync(); }, 0, 100), 'Share of scenarios where every trial passes'), field('Min scenarios', num(c.minVariants, v => { c.minVariants = v; sync(); }, 1, 20)));
+  b.appendChild(t3); const t2 = el('div', 'two'); t2.append(field('Min should-not-call scenarios', num(c.minNeg, v => { c.minNeg = v; sync(); }, 0, 10))); b.appendChild(t2);
+  b.appendChild(el('div', 'hint', c.required ? 'Required: a model that misses this threshold is reported “Not compatible”.' : 'Recommended: a model that misses this threshold is reported “Compatible, with gaps”.'));
+  host.appendChild(b);
+
+  const d = el('div', 'card'); d.appendChild(el('h3', null, 'Depends on')); d.appendChild(el('div', 'hint', 'If a prerequisite fails, this capability is reported as “blocked” instead of failed — a model that cannot make tool calls at all should not also show five unrelated failures.'));
+  const bad = new Set(ancestors(c.id)); let cyc = '';
+  CAPS.filter(x => x.id !== c.id).forEach(x => { const lab = el('label', 'chk'); const ck = el('input'); ck.type = 'checkbox'; ck.checked = c.requires.includes(x.id);
+    const wouldCycle = ancestors(x.id).has(c.id); ck.disabled = wouldCycle && !ck.checked; ck.onchange = () => { c.requires = ck.checked ? [...c.requires, x.id] : c.requires.filter(r => r !== x.id); renderAll(); };
+    lab.append(ck, x.name + (wouldCycle ? '  (would create a cycle)' : '')); d.appendChild(lab); });
+  host.appendChild(d);
+
+  const e = el('div', 'card'); const eh = el('div'); eh.style.cssText = 'display:flex;justify-content:space-between;align-items:center'; eh.appendChild(el('h3', null, `Scenarios (${scen(c.id).length})`));
+  const ab = el('button', 'btn', '+ Assign scenarios'); ab.onclick = openPicker; eh.appendChild(ab); e.appendChild(eh);
+  const t = el('table'); const hr = el('tr'); ['', 'Scenario', 'Tool', 'Validation', 'Reference', ''].forEach(h => hr.appendChild(el('th', null, h))); t.appendChild(hr);
+  scen(c.id).forEach(s => { const tr = el('tr'); const p = el('span', 'pol', s.neg ? '−' : '+'); p.title = s.neg ? 'should not call' : 'should call'; const pc = el('td'); pc.appendChild(p);
+    const id = el('td', 'mono', s.id); const sub = el('div', 'hint', s.suite); id.appendChild(sub);
+    const rm = el('button', 'btn ghost', 'Unassign'); rm.onclick = () => { s.cap = null; renderAll(); }; const rt = el('td'); rt.appendChild(rm);
+    tr.append(pc, id, el('td', 'mono', s.neg ? '!' + s.tool : s.tool), el('td', null, s.valid === 'valid' ? '✓ valid' : '▲ ' + s.valid), el('td', null, s.valid === 'valid' ? (s.ref ? '✓ passes' : '✗ fails') : '—'), rt); t.appendChild(tr); });
+  e.appendChild(t); if (!scen(c.id).length) e.appendChild(el('div', 'hint', 'No scenarios yet. Assign existing ones or create them from imported threads.'));
+  host.appendChild(e);
+
+  const del = el('button', 'btn danger', 'Delete capability'); const hasS = scen(c.id).length > 0; del.disabled = hasS; del.title = hasS ? 'Unassign its scenarios first' : '';
+  del.onclick = () => { CAPS = CAPS.filter(x => x !== c); ST.sel = CAPS[0] && CAPS[0].id; renderAll(); toast('Capability removed (mockup)'); }; host.appendChild(del);
+  if (hasS) host.appendChild(el('div', 'hint', 'Delete is disabled while scenarios are assigned, so nothing is left without a capability by accident.'));
+}
+function renderInbox(host) {
+  host.appendChild(el('h2', null, 'Unassigned scenarios')); host.appendChild(el('div', 'sub', 'Existing scenarios with no capability. Suggestions come from the tool each scenario asserts — check them before accepting.'));
+  const un = S.filter(s => !s.cap); const card = el('div', 'card');
+  if (!un.length) { card.appendChild(el('div', 'hint', 'Every scenario has a capability.')); host.appendChild(card); return; }
+  const bar = el('div'); bar.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:8px'; const acc = el('button', 'btn primary', `Accept all ${un.filter(s => s.sug).length} suggestions`); acc.onclick = () => { un.forEach(s => { if (s.sug) s.cap = s.sug; }); renderAll(); toast('Assigned suggested capabilities'); }; bar.append(acc, el('span', 'hint', 'or choose per scenario below')); card.appendChild(bar);
+  const t = el('table'); const hr = el('tr'); ['', 'Scenario', 'Tool', 'Suggested', 'Assign to'].forEach(h => hr.appendChild(el('th', null, h))); t.appendChild(hr);
+  un.forEach(s => { const tr = el('tr'); const pc = el('td'); pc.appendChild(el('span', 'pol', s.neg ? '−' : '+')); const id = el('td', 'mono', s.id); id.appendChild(el('div', 'hint', s.suite));
+    const sg = el('td'); sg.appendChild(s.sug ? el('span', 'tag sug', cap(s.sug).name) : el('span', 'hint', 'none'));
+    const sel = el('select'); sel.setAttribute('aria-label', 'Assign ' + s.id); const o0 = el('option', null, 'Choose…'); o0.value = ''; sel.appendChild(o0); CAPS.forEach(c => { const o = el('option', null, c.name); o.value = c.id; sel.appendChild(o); }); sel.onchange = () => { if (sel.value) { s.cap = sel.value; renderAll(); } };
+    const st = el('td'); st.appendChild(sel); tr.append(pc, id, el('td', 'mono', s.neg ? '!' + s.tool : s.tool), sg, st); t.appendChild(tr); });
+  card.appendChild(t); host.appendChild(card);
+}
+/* ---------- right: health + preview + impact */
+function renderRight() {
+  const host = $('right'); host.replaceChildren();
+  if (ST.inbox) { host.appendChild(el('h4', null, 'Coverage')); const tot = S.length, a = S.filter(s => s.cap).length; host.appendChild(el('div', null, `${a} of ${tot} scenarios assigned`)); const tr = el('div'); tr.style.cssText = 'height:8px;background:var(--grid);border-radius:4px;margin-top:6px;overflow:hidden'; const f = el('div'); f.style.cssText = `height:100%;width:${a / tot * 100}%;background:var(--accent)`; tr.appendChild(f); host.appendChild(tr);
+    host.appendChild(el('p', 'hint', 'Unassigned scenarios still run, but they do not count toward any capability in the compatibility report.')); return; }
+  const c = cap(ST.sel); if (!c) return;
+  host.appendChild(el('h4', null, 'Health'));
+  health(c).forEach(([l, m]) => { const r = el('div', 'check'); r.append(el('span', 'hb ' + l, G[l]), el('span', null, m)); host.appendChild(r); });
+  host.appendChild(el('h4', null, 'Row in the report'));
+  host.appendChild(el('div', null, c.name)); const cells = el('div', 'cells'); scen(c.id).forEach(s => cells.appendChild(el('span', 'cellp' + (s.neg ? ' neg' : ''), (s.neg ? '−' : '+')))); host.appendChild(cells);
+  host.appendChild(el('div', 'hint', `${scen(c.id).length} scenarios × ${c.k} trials · needs ${c.threshold}% all-trials${c.required ? ' (Required)' : ' (Recommended)'}. Hatched cells are should-not-call.`));
+  host.appendChild(el('div', 'hint', 'Blocked if: ' + (c.requires.length ? c.requires.map(r => cap(r) ? cap(r).name : r).join(', ') + ' fails.' : 'nothing — this is a root capability.')));
+  const orig = JSON.parse(ORIG)[0].find(x => x.id === (c._origId || c.id)); host.appendChild(el('h4', null, 'Impact of your edits'));
+  const msgs = []; if (orig && orig.required !== c.required) msgs.push(`${orig.required ? 'Required' : 'Recommended'} → ${c.required ? 'Required' : 'Recommended'}: changes which models are reported “Not compatible” (sample: 2 of 3 models affected).`);
+  if (orig && orig.threshold !== c.threshold) msgs.push(`Threshold ${orig.threshold}% → ${c.threshold}%: re-scores existing runs (sample: 1 model flips).`);
+  if (orig && orig.k !== c.k) msgs.push(`Trials ${orig.k} → ${c.k}: existing runs used k=${orig.k}; they will be marked stale for this capability.`);
+  host.appendChild(msgs.length ? (() => { const d = el('div'); msgs.forEach(m => d.appendChild(el('div', 'warnmsg', m))); return d; })() : el('div', 'hint', 'No scoring changes.'));
+}
+/* ---------- assign picker */
+let picked = new Set();
+function openPicker() { picked = new Set(); $('q').value = ''; renderPick(); $('scrim').classList.add('open'); $('q').focus(); }
+function renderPick() { const c = cap(ST.sel), q = $('q').value.toLowerCase(), host = $('picklist'); host.replaceChildren();
+  const rows = S.filter(s => s.cap !== c.id && (s.id + s.tool).toLowerCase().includes(q)).sort((a, b) => (a.cap ? 1 : 0) - (b.cap ? 1 : 0) || (b.sug === c.id) - (a.sug === c.id));
+  rows.forEach(s => { const r = el('label', 'pick'); const ck = el('input'); ck.type = 'checkbox'; ck.checked = picked.has(s.id); ck.onchange = () => { ck.checked ? picked.add(s.id) : picked.delete(s.id); $('pickcount').textContent = picked.size + ' selected'; };
+    r.append(ck, el('span', 'pol', s.neg ? '−' : '+'), el('span', 'id', s.id)); r.appendChild(s.cap ? el('span', 'tag', 'in ' + cap(s.cap).name + ' — move') : s.sug === c.id ? el('span', 'tag sug', 'suggested') : el('span', 'tag', 'unassigned')); host.appendChild(r); });
+  if (!rows.length) host.appendChild(el('div', 'hint', 'No matching scenarios.')); $('pickcount').textContent = picked.size + ' selected'; }
+$('q').oninput = renderPick; $('pcancel').onclick = () => $('scrim').classList.remove('open');
+$('pok').onclick = () => { const c = cap(ST.sel); S.forEach(s => { if (picked.has(s.id)) s.cap = c.id; }); $('scrim').classList.remove('open'); renderAll(); toast(picked.size + ' scenario(s) assigned'); };
+/* ---------- misc */
+function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2600); }
+function sync() { renderList(); renderRight(); renderFoot(); }
+function renderFoot() { const bad = CAPS.some(c => !/^[a-z0-9][a-z0-9-]*$/.test(c.id) || CAPS.filter(x => x.id === c.id).length > 1); $('save').disabled = !dirty() || bad; $('discard').disabled = !dirty(); $('foot').textContent = bad ? 'Fix the invalid id before saving.' : dirty() ? 'Unsaved changes — saving rewrites suites/capabilities.yaml and any renamed scenario references.' : 'No changes'; }
+function renderAll() { const un = S.filter(s => !s.cap).length; $('meta').textContent = `${CAPS.length} capabilities · ${S.length} scenarios · ${un} unassigned · stored in suites/capabilities.yaml`; renderList(); renderCenter(); renderRight(); renderFoot(); }
+$('new').onclick = () => { const id = 'new-capability' + (CAPS.some(c => c.id === 'new-capability') ? '-' + CAPS.length : ''); CAPS.push({ ...mk(id, 'New capability', 'capability', '', ''), _origId: id }); ST.sel = id; ST.inbox = false; renderAll(); };
+$('save').onclick = () => toast('Mockup: would write capabilities.yaml and update scenario references.'); $('discard').onclick = () => location.reload();
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('scrim').classList.remove('open'); });
+renderAll();
+</script>
+</body>
+</html>

@@ -193,3 +193,6 @@ temp.sh
 # Local agent scratch worktrees
 .claude/worktrees/
 .hashbrown/
+
+# eval-editor tool build output
+tools/eval-editor/public/
