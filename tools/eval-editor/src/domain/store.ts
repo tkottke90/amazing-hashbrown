@@ -23,7 +23,7 @@ export type EvalEntry =
 export type EvalFile =
   | { state: 'missing' }
   | { state: 'ok'; eval: Eval }
-  | { state: 'invalid'; message: string; raw: unknown };
+  | { state: 'invalid'; message: string; raw: unknown; text: string };
 
 export interface Store {
   ensureDataDir(): Promise<void>;
@@ -95,15 +95,17 @@ export function createStore(fs: FileSystem, dataDir: string): Store {
         state: 'invalid',
         message: `Not valid YAML: ${(error as Error).message.split('\n')[0]}`,
         raw: null,
+        text,
       };
     }
     const result = parseEval(raw);
-    if (!result.ok) return { state: 'invalid', message: formatErrors(result.errors), raw };
+    if (!result.ok) return { state: 'invalid', message: formatErrors(result.errors), raw, text };
     if (result.value.id !== id) {
       return {
         state: 'invalid',
         message: `id "${result.value.id}" does not match the file name "${id}.yaml"`,
         raw,
+        text,
       };
     }
     return { state: 'ok', eval: result.value };
