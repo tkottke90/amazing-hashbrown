@@ -1,0 +1,76 @@
+capabilities:
+  - id: structured-tool-calls
+    name: Structured tool calls
+    required: true
+    description: 'Transport-level: a tool call arrives as structured data for the simplest cases.'
+    meaning: The model emits real tool calls the harness can run, not text that looks like one.
+    trials: 3
+    threshold: 100
+    minScenarios: 3
+    minShouldNotCall: 0
+    dependsOn: []
+  - id: tool-args-nested
+    name: Nested tool arguments
+    required: true
+    description: Nested JSON arguments survive serialization.
+    meaning: Tools that take nested objects work, so saving or updating content does not silently fail.
+    trials: 3
+    threshold: 100
+    minScenarios: 3
+    minShouldNotCall: 1
+    dependsOn:
+      - structured-tool-calls
+  - id: correct-tool-choice
+    name: Picks the right tool
+    required: true
+    description: Chooses between similar tools correctly.
+    meaning: The model uses the right tool for the job instead of describing what it would do.
+    trials: 3
+    threshold: 100
+    minScenarios: 3
+    minShouldNotCall: 1
+    dependsOn:
+      - structured-tool-calls
+  - id: abstains-when-unneeded
+    name: Abstains when no tool is needed
+    required: true
+    description: The over-triggering guard for tool use.
+    meaning: The model answers plain questions without reaching for tools every time.
+    trials: 3
+    threshold: 100
+    minScenarios: 3
+    minShouldNotCall: 2
+    dependsOn:
+      - structured-tool-calls
+  - id: terminates-no-loop
+    name: Finishes without looping
+    required: true
+    description: Stops after done; does not repeat identical calls.
+    meaning: Tasks end instead of repeating the same step until the step limit.
+    trials: 3
+    threshold: 100
+    minScenarios: 3
+    minShouldNotCall: 1
+    dependsOn:
+      - correct-tool-choice
+  - id: multi-step-chains
+    name: Multi-step tool chains
+    required: false
+    description: Chains two or three tool calls using earlier results.
+    meaning: Longer tasks that need several tools in sequence may stall or skip steps.
+    trials: 3
+    threshold: 60
+    minScenarios: 2
+    minShouldNotCall: 0
+    dependsOn:
+      - correct-tool-choice
+  - id: asks-when-ambiguous
+    name: Asks when a request is ambiguous
+    required: false
+    description: The model checks with the user before guessing at an unclear request.
+    meaning: ''
+    trials: 3
+    threshold: 60
+    minScenarios: 2
+    minShouldNotCall: 0
+    dependsOn: []

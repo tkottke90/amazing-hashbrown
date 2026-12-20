@@ -10,6 +10,7 @@ autonomous assistant. It's an npm-workspaces monorepo with two apps and a docs s
 - `api/` — Express REST API, LangChain agents, knowledge base (see `api/AGENTS.md`)
 - `ui/` — Preact web frontend (see `ui/AGENTS.md`)
 - `docs-site/` — the public documentation site (see `docs-site/AGENTS.md`)
+- `tools/*` — developer-only tooling that is not part of the shipped app (e.g. `tools/eval-editor`, see its `AGENTS.md`)
 
 Read the `AGENTS.md` in whichever workspace you're changing before making
 edits there — it has directory-specific conventions this file doesn't repeat.
@@ -67,6 +68,7 @@ cp .env.example .env
 npm run dev:api       # start the API in watch mode
 npm run dev:ui        # start the Vite dev server (proxies /api to the API)
 npm run dev:docs      # start the documentation site (docs-site/) with live reload
+npm run tool:eval     # start the eval editor developer tool (tools/eval-editor) on 127.0.0.1:4310
 npm run build         # build both workspaces
 npm test              # run api (Mocha) and ui (Jest) test suites
 npm run test:e2e      # full Playwright E2E suite (requires Ollama running locally)

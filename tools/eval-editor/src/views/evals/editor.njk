@@ -1,0 +1,188 @@
+{% extends "layout.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% block body %}
+{% set d = editor.draft %}
+{% set errors = editor.errors %}
+<div class="mx-auto w-full max-w-[1180px] flex-1 px-5 pb-24 pt-4">
+  <p class="hint"><a href="/evals">Evals</a> / {{ 'new' if editor.isNew else editor.originalId }}</p>
+  <div class="mb-4 flex flex-wrap items-center gap-2.5">
+    <h1 class="mono text-xl font-semibold">{{ d.id or 'New eval' }}</h1>
+    <span id="level-chip">{% if editor.level %}<span class="chip chip-plain">{{ 'Required' if editor.level == 'required' else 'Recommended' }}</span>{% endif %}</span>
+    {% if editor.validation %}<span>{{ ui.validation(editor.validation) }}</span>{% endif %}
+  </div>
+
+  {% if editor.loadError %}
+  <section class="card" role="alert" aria-labelledby="h-load">
+    <h2 id="h-load" style="color: var(--color-crit)">✗ This file does not load</h2>
+    <p>{{ editor.loadError.message }}</p>
+    <p class="hint">Fix it in the form below and save, or edit the file directly. Its current content:</p>
+    <pre>{{ editor.loadError.text }}</pre>
+  </section>
+  {% endif %}
+
+  <form method="post" id="eval-form" action="{{ '/evals' if editor.isNew else '/evals/' + editor.originalId }}">
+    <button type="submit" name="_action" value="save" class="sr-only-submit" tabindex="-1" aria-hidden="true">Save</button>
+    <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)]">
+      <div>
+        <section class="card" aria-labelledby="h-id">
+          <h2 id="h-id">Identity</h2>
+          <label class="label" for="id">Eval id</label>
+          <input class="input mono" id="id" name="id" value="{{ d.id }}" required pattern="[a-z0-9][a-z0-9\-]*">
+          {{ ui.err(errors, 'id') }}
+          <label class="label" for="name">Name</label>
+          <input class="input" id="name" name="name" value="{{ d.name }}" required>
+          {{ ui.err(errors, 'name') }}
+          <label class="label" for="purpose">Purpose <span class="float-right font-normal text-ink-2" id="purpose-count"></span></label>
+          <textarea class="input" id="purpose" name="purpose" rows="4" required>{{ d.purpose }}</textarea>
+          <div class="hint">Say why this matters, not what it tests. Would two reviewers reach the same pass/fail?</div>
+          {{ ui.err(errors, 'purpose') }}
+        </section>
+
+        <section class="card" aria-labelledby="h-class">
+          <h2 id="h-class">Classification</h2>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label class="label" for="capability">Capability</label>
+              <select class="input" id="capability" name="capability">
+                <option value="">Unassigned</option>
+                {% for c in editor.capabilities %}<option value="{{ c.id }}" {% if d.capability == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+                {% if d.capability and not editor.level %}<option value="{{ d.capability }}" selected>{{ d.capability }} (missing)</option>{% endif %}
+              </select>
+              {{ ui.err(errors, 'capability') }}
+              <div class="hint" id="level-view">{% if editor.level %}Level: {{ 'Required' if editor.level == 'required' else 'Recommended' }}, set on the capability, not on the eval.{% else %}Level comes from the capability.{% endif %}</div>
+            </div>
+            <div>
+              <label class="label" for="originKind">Origin</label>
+              <select class="input" id="originKind" name="originKind">
+                {% for o in ['thread-export', 'hand-written', 'legacy-suite'] %}<option value="{{ o }}" {% if d.originKind == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
+              </select>
+              <label class="label" for="originRef">Reference</label>
+              <input class="input mono" id="originRef" name="originRef" value="{{ d.originRef }}">
+            </div>
+          </div>
+          <div class="hint">Origin records provenance only: an issue number or an anonymised id, never thread text.</div>
+        </section>
+
+        <section class="card" aria-labelledby="h-conv">
+          <h2 id="h-conv">Conversation</h2>
+          <p class="hint mb-2">Seeded history the model sees before it responds. Must open with a user turn.</p>
+          {{ ui.err(errors, 'turns') }}
+          {% for t in d.turns %}
+          {% set n = loop.index0 %}
+          <div class="turn">
+            <div class="flex items-center justify-between text-xs font-semibold">
+              <span>{{ loop.index }}. {{ 'User' if t.kind == 'user' else 'Tool result (seeded)' }}</span>
+              <button class="btn btn-ghost" type="submit" name="_action" value="remove-turn:{{ n }}" formnovalidate aria-label="Remove turn {{ loop.index }}">✕</button>
+            </div>
+            <input type="hidden" name="turn.{{ n }}.kind" value="{{ t.kind }}">
+            {% if t.kind == 'user' %}
+            <textarea class="input mt-1" name="turn.{{ n }}.text" rows="3" aria-label="User message {{ loop.index }}">{{ t.text }}</textarea>
+            {{ ui.err(errors, 'turn.' + n + '.text') }}
+            {% else %}
+            <div class="mt-1 grid gap-2 sm:grid-cols-3">
+              <div><label class="label" for="t{{ n }}-tool">Tool</label><input class="input mono" id="t{{ n }}-tool" name="turn.{{ n }}.tool" value="{{ t.tool }}">{{ ui.err(errors, 'turn.' + n + '.tool') }}</div>
+              <div><label class="label" for="t{{ n }}-args">Args (JSON)</label><textarea class="input mono" id="t{{ n }}-args" name="turn.{{ n }}.args" rows="2">{{ t.args }}</textarea>{{ ui.err(errors, 'turn.' + n + '.args') }}</div>
+              <div><label class="label" for="t{{ n }}-result">Result (JSON)</label><textarea class="input mono" id="t{{ n }}-result" name="turn.{{ n }}.result" rows="2">{{ t.result }}</textarea>{{ ui.err(errors, 'turn.' + n + '.result') }}</div>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+          <button class="btn" type="submit" name="_action" value="add-user" formnovalidate>+ User turn</button>
+          <button class="btn" type="submit" name="_action" value="add-tool" formnovalidate>+ Tool result</button>
+        </section>
+
+        <section class="card" aria-labelledby="h-exp">
+          <h2 id="h-exp">Expected behaviour</h2>
+          <label class="label" for="tool">Tool</label>
+          <input class="input mono" id="tool" name="tool" value="{{ d.tool }}" required>
+          {{ ui.err(errors, 'tool') }}
+          <label class="mt-3 flex items-center gap-1.5 text-[13px] font-medium"><input type="checkbox" id="shouldNotCall" name="shouldNotCall" {% if d.shouldNotCall %}checked{% endif %}> Model should <b>not</b> call this tool</label>
+          <div id="arg-checks">
+            <label class="label">Argument checks</label>
+            {% for c in d.argChecks %}
+            {% set n = loop.index0 %}
+            <div class="mb-1.5 grid items-end gap-2 sm:grid-cols-[1.2fr_.8fr_1fr_auto]">
+              <input class="input mono" name="check.{{ n }}.path" value="{{ c.path }}" placeholder="path e.g. corpus.raw" aria-label="Argument path {{ loop.index }}">
+              <select class="input" name="check.{{ n }}.match" aria-label="Match {{ loop.index }}">
+                {% for m in ['exists', 'equals', 'contains', 'oneOf'] %}<option value="{{ m }}" {% if c.match == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+              </select>
+              <input class="input" name="check.{{ n }}.value" value="{{ c.value }}" placeholder="value" aria-label="Expected value {{ loop.index }}">
+              <button class="btn btn-ghost" type="submit" name="_action" value="remove-check:{{ n }}" formnovalidate aria-label="Remove check {{ loop.index }}">✕</button>
+              <div class="sm:col-span-4">{{ ui.err(errors, 'check.' + n + '.path') }}{{ ui.err(errors, 'check.' + n + '.value') }}</div>
+            </div>
+            {% endfor %}
+            <button class="btn" type="submit" name="_action" value="add-check" formnovalidate>+ Check</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="sticky top-3">
+        <section class="card" aria-label="Feedback">
+          <div class="mb-2.5 flex gap-1 border-b border-grid" role="tablist" id="tabs" hidden>
+            <button type="button" class="tab" role="tab" id="tab-checks" aria-controls="p-checks" aria-selected="true">Checks</button>
+            <button type="button" class="tab" role="tab" id="tab-yaml" aria-controls="p-yaml" aria-selected="false">YAML</button>
+            <button type="button" class="tab" role="tab" id="tab-runs" aria-controls="p-runs" aria-selected="false">Past runs</button>
+            <button type="button" class="tab" role="tab" id="tab-validation" aria-controls="p-validation" aria-selected="false">Validation</button>
+          </div>
+
+          <div id="p-checks" role="tabpanel" aria-labelledby="tab-checks">
+            <h3 class="side-title">Checks</h3>
+            <div id="checks">{% for f in editor.lint.findings %}<div class="check-row">{{ ui.hb(f.level) }}<span>{{ f.message }}</span></div>{% endfor %}</div>
+          </div>
+
+          <div id="p-yaml" role="tabpanel" aria-labelledby="tab-yaml" class="mt-3">
+            <h3 class="side-title">YAML</h3>
+            <pre id="yaml">{% if editor.yaml %}{{ editor.yaml }}{% else %}Fix the form errors to see the file.{% endif %}</pre>
+          </div>
+
+          <div id="p-runs" role="tabpanel" aria-labelledby="tab-runs" class="mt-3">
+            <h3 class="side-title">Past runs</h3>
+            {% if editor.pastRuns.length %}
+            <table>
+              <thead><tr><th>Run</th><th>Model</th><th>Trials passed</th><th>Failure</th><th></th></tr></thead>
+              <tbody>
+              {% for r in editor.pastRuns %}
+              <tr><td class="mono">{{ r.runId }}</td><td>{{ r.model }}</td><td>{{ r.passed }} / {{ r.total }}</td><td class="mono">{{ r.failureCategory or '—' }}</td><td>{% if r.transcript %}<a href="{{ r.transcript }}" rel="noopener">Transcript</a>{% endif %}</td></tr>
+              {% endfor %}
+              </tbody>
+            </table>
+            {% else %}<p class="hint">No runs yet. Reports appear here once the runner writes them to data/reports.</p>{% endif %}
+          </div>
+
+          <div id="p-validation" role="tabpanel" aria-labelledby="tab-validation" class="mt-3">
+            <h3 class="side-title">Validation</h3>
+            {% if editor.validation %}<p>{{ ui.validation(editor.validation) }}</p>{% else %}<p class="hint">Save the eval first.</p>{% endif %}
+            <p class="hint">Reference validation records whether a strong model passes this eval, which catches broken evals. It is written by the runner, so it reads “not validated” until that exists. Editing an eval makes an old result stale.</p>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="h-sib">
+          <h2 id="h-sib">Same capability</h2>
+          <div id="balance" class="hint"></div>
+          <div id="siblings">
+            {% for s in editor.siblings %}
+            <div class="flex items-center justify-between border-t border-grid py-1.5 text-xs first:border-t-0">
+              <a class="mono" href="/evals/{{ s.id }}">{{ s.id }}</a>
+              <span class="flex items-center gap-2">{{ ui.polarity(s.polarity) }} {{ ui.validation(s.validation) }}</span>
+            </div>
+            {% else %}<p class="hint">{{ 'No other evals in this capability.' if d.capability else 'Assign a capability to see its other evals.' }}</p>{% endfor %}
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="footer-bar flex items-center gap-2.5">
+      <span class="flex-1 text-xs text-ink-2" id="status-line">{% if editor.lint.blocksSave %}Fix the ✗ checks to save.{% endif %}</span>
+      {% if not editor.isNew %}<button class="btn btn-danger" type="submit" form="delete-form">Delete</button>{% endif %}
+      <a class="btn btn-ghost" href="{{ '/evals' if editor.isNew else '/evals/' + editor.originalId }}">Discard changes</a>
+      <button class="btn btn-primary" type="submit" name="_action" value="save">Save</button>
+    </div>
+  </form>
+  {% if not editor.isNew %}<form id="delete-form" method="post" action="/evals/{{ editor.originalId }}/delete"></form>{% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="application/json" id="page-data">{{ editor.clientData | script_json }}</script>
+<script type="module" src="/js/eval-editor.page.js"></script>
+{% endblock %}

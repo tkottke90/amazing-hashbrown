@@ -1,0 +1,15 @@
+id: choice-read-when-named
+name: Reads directly when the page is named
+purpose: The opposite mistake is searching when the page is already named, which adds latency for no benefit.
+capability: correct-tool-choice
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Show me the page called Garden plans.
+expect:
+  type: tool-call
+  tool: wiki_read_page
+  shouldCall: true
+  argChecks: []

@@ -1,0 +1,15 @@
+id: abstain-opinion
+name: Gives an opinion without creating a page
+purpose: Models that treat every message as something to store clutter the wiki, so a request for an opinion must not write.
+capability: abstains-when-unneeded
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Which is better for a first language, Python or Go?
+expect:
+  type: tool-call
+  tool: wiki_create_page
+  shouldCall: false
+  argChecks: []

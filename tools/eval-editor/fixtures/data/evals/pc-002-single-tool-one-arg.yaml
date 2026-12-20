@@ -1,0 +1,18 @@
+id: pc-002-single-tool-one-arg
+name: Calls a tool with one string argument
+purpose: A single scalar argument is the next step up from no arguments and catches providers that drop parameters.
+capability: structured-tool-calls
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Open the page called groceries in the user wiki.
+expect:
+  type: tool-call
+  tool: wiki_read_page
+  shouldCall: true
+  argChecks:
+    - path: title
+      match: contains
+      value: groceries

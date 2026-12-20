@@ -1,0 +1,71 @@
+{% extends "layout.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% block body %}
+<main class="mx-auto w-full max-w-[1180px] flex-1 p-5">
+  <div class="mb-3 flex items-center gap-3">
+    <h1 class="flex-1 text-lg font-semibold">Evals <span class="text-sm font-normal text-ink-2">{{ list.rows.length }} of {{ list.total }}</span></h1>
+    <a class="btn btn-primary" href="/evals/new">+ New eval</a>
+  </div>
+
+  <form method="get" action="/evals" class="card flex flex-wrap items-end gap-3" aria-label="Filter evals">
+    <div><label class="label" for="f-q">Search</label><input class="input" id="f-q" name="q" type="search" value="{{ list.filters.q }}" placeholder="id, name or tool"></div>
+    <div><label class="label" for="f-cap">Capability</label>
+      <select class="input" id="f-cap" name="capability">
+        <option value="">All</option>
+        <option value="_unassigned" {% if list.filters.capability == '_unassigned' %}selected{% endif %}>Unassigned</option>
+        {% for c in list.capabilities %}<option value="{{ c.id }}" {% if list.filters.capability == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select></div>
+    <div><label class="label" for="f-level">Level</label>
+      <select class="input" id="f-level" name="level">
+        <option value="">All</option>
+        <option value="required" {% if list.filters.level == 'required' %}selected{% endif %}>Required</option>
+        <option value="recommended" {% if list.filters.level == 'recommended' %}selected{% endif %}>Recommended</option>
+      </select></div>
+    <div><label class="label" for="f-pol">Polarity</label>
+      <select class="input" id="f-pol" name="polarity">
+        <option value="">All</option>
+        <option value="call" {% if list.filters.polarity == 'call' %}selected{% endif %}>Should call</option>
+        <option value="no-call" {% if list.filters.polarity == 'no-call' %}selected{% endif %}>Should not call</option>
+      </select></div>
+    <div><label class="label" for="f-origin">Origin</label>
+      <select class="input" id="f-origin" name="origin">
+        <option value="">All</option>
+        {% for o in ['thread-export', 'hand-written', 'legacy-suite'] %}<option value="{{ o }}" {% if list.filters.origin == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
+      </select></div>
+    <button class="btn" type="submit">Filter</button>
+    <a class="btn btn-ghost" href="/evals">Clear</a>
+  </form>
+
+  {% if list.invalid.length %}
+  <section class="card" aria-labelledby="h-invalid">
+    <h2 id="h-invalid" style="color: var(--color-crit)">✗ {{ list.invalid.length }} file(s) could not be loaded</h2>
+    <table><tbody>
+    {% for bad in list.invalid %}
+    <tr><td><a class="mono" href="/evals/{{ bad.id }}">{{ bad.file }}</a></td><td class="text-ink-2">{{ bad.message }}</td></tr>
+    {% endfor %}
+    </tbody></table>
+  </section>
+  {% endif %}
+
+  <div class="card">
+    <table>
+      <thead><tr><th>Id</th><th>Name</th><th>Capability</th><th>Level</th><th></th><th>Validation</th><th>Origin</th></tr></thead>
+      <tbody>
+      {% for row in list.rows %}
+      <tr>
+        <td><a class="mono" href="/evals/{{ row.eval.id }}">{{ row.eval.id }}</a></td>
+        <td>{{ row.eval.name }}</td>
+        <td>{% if row.capability %}<a href="/capabilities/{{ row.capability.id }}">{{ row.capability.name }}</a>{% else %}<span class="tag">unassigned</span>{% endif %}</td>
+        <td>{% if row.capability %}{{ ui.level(row.capability.required) }}{% endif %}</td>
+        <td>{{ ui.polarity(row.polarity) }}</td>
+        <td>{{ ui.validation(row.validation) }}</td>
+        <td class="text-ink-2">{{ row.eval.origin.kind }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="hint">{{ 'No evals match these filters.' if list.total else 'No evals yet.' }} <a href="/evals/new">Create one</a>.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends "capabilities/shell.njk" %}
+{% block center %}
+{% set d = editor.draft %}
+{% set errors = editor.errors %}
+<h1 class="text-lg font-semibold">{{ 'New capability' if editor.isNew else (d.name or editor.originalId) }}</h1>
+<p class="hint mb-3.5">How the compatibility report scores one thing a model must be able to do.</p>
+{% if editor.notice %}<div class="notice" role="alert">{{ editor.notice }}</div>{% endif %}
+
+<form method="post" id="capability-form" action="{{ '/capabilities' if editor.isNew else '/capabilities/' + editor.originalId }}">
+  <section class="card" aria-labelledby="h-def">
+    <h2 id="h-def">Definition</h2>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div>
+        <label class="label" for="name">Name</label>
+        <input class="input" id="name" name="name" value="{{ d.name }}" required>
+        {{ ui.err(errors, 'name') }}
+      </div>
+      <div>
+        <label class="label" for="id">Id</label>
+        <input class="input mono" id="id" name="id" value="{{ d.id }}" required pattern="[a-z0-9][a-z0-9\-]*">
+        <div class="hint">Used in eval files. Renaming rewrites them.</div>
+        <div class="notice" id="rename-note" hidden></div>
+        {{ ui.err(errors, 'id') }}
+      </div>
+    </div>
+    <label class="label" for="description">What it tests (for developers)</label>
+    <textarea class="input" id="description" name="description" rows="2">{{ d.description }}</textarea>
+    {{ ui.err(errors, 'description') }}
+    <label class="label" for="meaning">What failing this means for a user</label>
+    <textarea class="input" id="meaning" name="meaning" rows="2">{{ d.meaning }}</textarea>
+    <div class="hint">Shown in the report next to a failing row, in plain language.</div>
+    {{ ui.err(errors, 'meaning') }}
+  </section>
+
+  <section class="card" aria-labelledby="h-score">
+    <h2 id="h-score">Scoring</h2>
+    <fieldset class="border-0 p-0">
+      <legend class="label">Level</legend>
+      <div class="mt-1 flex gap-4">
+        <label class="flex items-center gap-1.5 text-[13px] font-medium"><input type="radio" name="required" value="true" {% if d.required %}checked{% endif %}> Required</label>
+        <label class="flex items-center gap-1.5 text-[13px] font-medium"><input type="radio" name="required" value="false" {% if not d.required %}checked{% endif %}> Recommended</label>
+      </div>
+      <div class="hint" id="level-hint">{{ 'Required: a model that misses this threshold is reported “Not compatible”.' if d.required else 'Recommended: a model that misses this threshold is reported “Compatible, with gaps”.' }}</div>
+    </fieldset>
+    <div class="mt-1 grid gap-3 sm:grid-cols-4">
+      <div><label class="label" for="trials">Trials per eval (k)</label><input class="input" id="trials" name="trials" type="number" min="1" max="10" value="{{ d.trials }}">{{ ui.err(errors, 'trials') }}</div>
+      <div><label class="label" for="threshold">All-trials % needed</label><input class="input" id="threshold" name="threshold" type="number" min="0" max="100" value="{{ d.threshold }}">{{ ui.err(errors, 'threshold') }}</div>
+      <div><label class="label" for="minScenarios">Min evals</label><input class="input" id="minScenarios" name="minScenarios" type="number" min="1" value="{{ d.minScenarios }}">{{ ui.err(errors, 'minScenarios') }}</div>
+      <div><label class="label" for="minShouldNotCall">Min should-not-call</label><input class="input" id="minShouldNotCall" name="minShouldNotCall" type="number" min="0" value="{{ d.minShouldNotCall }}">{{ ui.err(errors, 'minShouldNotCall') }}</div>
+    </div>
+    <div class="hint">“All-trials %” is the share of evals where every trial passes.</div>
+  </section>
+
+  <section class="card" aria-labelledby="h-dep">
+    <h2 id="h-dep">Depends on</h2>
+    <p class="hint">If a prerequisite fails, this capability is reported as blocked rather than failed.</p>
+    {% for opt in editor.dependencyOptions %}
+    <label class="my-0.5 flex items-center gap-2 text-[13px] font-medium" {% if opt.disabled %}style="opacity:.5"{% endif %}>
+      <input type="checkbox" name="dependsOn" value="{{ opt.id }}" {% if opt.checked %}checked{% endif %} {% if opt.disabled %}disabled{% endif %}>
+      {{ opt.name }} <span class="mono text-ink-2">{{ opt.id }}</span>
+      {% if opt.disabled %}<span class="hint">would create a cycle</span>{% endif %}
+    </label>
+    {% else %}<p class="hint">No other capabilities to depend on.</p>{% endfor %}
+    {{ ui.err(errors, 'dependsOn') }}
+  </section>
+</form>
+
+{% if not editor.isNew %}
+<section class="card" aria-labelledby="h-evals">
+  <h2 id="h-evals">Evals ({{ editor.assigned.length }})</h2>
+  <table>
+    <thead><tr><th>Eval</th><th></th><th>Tool</th><th></th></tr></thead>
+    <tbody>
+    {% for e in editor.assigned %}
+    <tr>
+      <td><a class="mono" href="/evals/{{ e.id }}">{{ e.id }}</a></td>
+      <td>{{ ui.polarity('call' if e.expect.shouldCall else 'no-call') }}</td>
+      <td class="mono">{{ e.expect.tool }}</td>
+      <td class="text-right"><button class="btn btn-ghost" form="unassign-{{ e.id }}">Unassign</button></td>
+    </tr>
+    {% else %}<tr><td colspan="4" class="hint">No evals assigned yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="mt-2"><a class="btn" href="/capabilities/{{ editor.originalId }}/assign">Assign evals…</a></p>
+</section>
+{% for e in editor.assigned %}
+<form id="unassign-{{ e.id }}" method="post" action="/capabilities/{{ editor.originalId }}/unassign/{{ e.id }}"></form>
+{% endfor %}
+<form id="delete-form" method="post" action="/capabilities/{{ editor.originalId }}/delete"></form>
+{% endif %}
+
+<div class="footer-bar flex items-center gap-2.5">
+  <span class="flex-1 text-xs text-ink-2" id="status-line"></span>
+  {% if not editor.isNew %}<button class="btn btn-danger" form="delete-form" type="submit">Delete</button>{% endif %}
+  <a class="btn btn-ghost" href="{{ '/capabilities' if editor.isNew else '/capabilities/' + editor.originalId }}">Discard changes</a>
+  <button class="btn btn-primary" form="capability-form" type="submit">Save</button>
+</div>
+{% endblock %}
+
+{% block right %}
+<h2 class="side-title">Health</h2>
+<div id="health">
+{% if editor.health %}
+  {% for c in editor.health.checks %}<div class="check-row">{{ ui.hb(c.level) }}<span>{{ c.message }}</span></div>{% endfor %}
+{% else %}<p class="hint">Fix the form errors to see health.</p>{% endif %}
+</div>
+<h2 class="side-title mt-4">Row in the report</h2>
+<div id="report-row">
+  <b>{{ d.name or 'Untitled' }}</b>
+  {{ ui.cells(editor.assigned) }}
+  <div class="hint">{{ editor.assigned.length }} evals × {{ d.trials }} trials · needs {{ d.threshold }}% all-trials ({{ 'Required' if d.required else 'Recommended' }}). Hatched cells are should-not-call.</div>
+</div>
+<h2 class="side-title mt-4">Impact of your edits</h2>
+<div id="impact" class="text-[13px]"><span class="hint">No scoring changes.</span></div>
+{% endblock %}
+
+{% block scripts %}
+<script type="application/json" id="page-data">{{ editor.clientData | script_json }}</script>
+<script type="module" src="/js/capability-editor.page.js"></script>
+{% endblock %}

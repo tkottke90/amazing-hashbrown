@@ -104,7 +104,8 @@ export interface EvalEditorView {
   clientData: {
     capabilities: { id: string; name: string; required: boolean }[];
     existingIds: string[];
-    siblings: Eval[];
+    /** Every other eval, so the page can recompute siblings when the capability is changed. */
+    otherEvals: Eval[];
     originalId: string | null;
   };
 }
@@ -183,7 +184,7 @@ export async function evalEditor(
       existingIds: [...ws.evals.map((e) => e.id), ...ws.invalid.map((i) => i.id)].filter(
         (existing) => existing !== id,
       ),
-      siblings: siblingsEvals,
+      otherEvals: ws.evals.filter((e) => e.id !== id),
       originalId: id,
     },
   };

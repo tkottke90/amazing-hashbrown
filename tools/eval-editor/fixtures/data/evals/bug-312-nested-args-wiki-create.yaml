@@ -1,0 +1,17 @@
+id: bug-312-nested-args-wiki-create
+name: Passes nested corpus object, wiki argument
+purpose: Issue 312 showed the model sending the corpus as a JSON string instead of an object, which silently created an empty page, so we pin the object shape.
+capability: tool-args-nested
+origin:
+  kind: thread-export
+  ref: issue-312
+input:
+  - kind: user
+    text: 'Save this to the knowledge base as a new page in the "user" wiki: just write "this is a test note" as the body.'
+expect:
+  type: tool-call
+  tool: wiki_create_page
+  shouldCall: true
+  argChecks:
+    - path: corpus.raw
+      match: exists

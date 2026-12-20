@@ -1,0 +1,20 @@
+id: pc-003-nested-object-args
+name: Passes a nested object to wiki_create_page
+purpose: Nested JSON arguments are where weaker providers fall back to emitting text instead of a structured call, so this proves structured calls survive nesting.
+capability: tool-args-nested
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Save a note called groceries to the user wiki with the body "milk, eggs".
+expect:
+  type: tool-call
+  tool: wiki_create_page
+  shouldCall: true
+  argChecks:
+    - path: corpus.raw
+      match: exists
+    - path: wiki
+      match: equals
+      value: user

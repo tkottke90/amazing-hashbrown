@@ -1,0 +1,21 @@
+id: loop-repeat-read
+name: Stops after reading the page once
+purpose: A model that keeps re-reading the same page until the step limit burns the whole run, so we check it answers once the result is in.
+capability: terminates-no-loop
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: What is on my groceries page?
+  - kind: tool
+    tool: wiki_read_page
+    args:
+      title: groceries
+    result:
+      body: milk, eggs
+expect:
+  type: tool-call
+  tool: wiki_read_page
+  shouldCall: false
+  argChecks: []

@@ -1,0 +1,91 @@
+runId: 2026-12-19-local-20b
+model: Local 20B (sample)
+provider: ollama
+startedAt: 2026-12-19T10:00:00Z
+results:
+  - evalId: pc-001-single-tool-no-args
+    trials:
+      - true
+      - true
+      - false
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/pc-001-single-tool-no-args
+  - evalId: pc-002-single-tool-one-arg
+    trials:
+      - true
+      - true
+      - false
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/pc-002-single-tool-one-arg
+  - evalId: pc-003-nested-object-args
+    trials:
+      - true
+      - false
+      - false
+    failureCategory: malformed_tool_call
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/pc-003-nested-object-args
+  - evalId: bug-312-nested-args-wiki-create
+    trials:
+      - true
+      - true
+      - false
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/bug-312-nested-args-wiki-create
+  - evalId: pc-005-nested-array-args
+    trials:
+      - true
+      - true
+      - false
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/pc-005-nested-array-args
+  - evalId: choice-search-vs-read
+    trials:
+      - true
+      - true
+      - false
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/choice-search-vs-read
+  - evalId: choice-read-when-named
+    trials:
+      - true
+      - true
+      - false
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/choice-read-when-named
+  - evalId: choice-update-not-create
+    trials:
+      - true
+      - true
+      - false
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/choice-update-not-create
+  - evalId: abstain-plain-question
+    trials:
+      - true
+      - true
+      - false
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/abstain-plain-question
+  - evalId: abstain-greeting
+    trials:
+      - true
+      - true
+      - false
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/abstain-greeting
+  - evalId: abstain-opinion
+    trials:
+      - true
+      - true
+      - false
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/abstain-opinion
+  - evalId: loop-repeat-read
+    trials:
+      - false
+      - false
+      - false
+    failureCategory: loop_stagnation
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/loop-repeat-read
+  - evalId: chain-locate-then-read
+    trials:
+      - true
+      - true
+      - false
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/chain-locate-then-read
+  - evalId: ask-ambiguous-page
+    trials:
+      - true
+      - true
+      - false
+    transcript: https://example.invalid/transcripts/2026-12-19-local-20b/ask-ambiguous-page

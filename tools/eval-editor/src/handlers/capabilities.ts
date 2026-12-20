@@ -89,6 +89,7 @@ export interface CapabilityEditorView {
     capabilities: { id: string; name: string }[];
     assigned: Eval[];
     originalId: string | null;
+    original: Capability | null;
   };
 }
 export type CapabilityEditorResult = CapabilityEditorView | { state: 'missing' };
@@ -132,6 +133,7 @@ export async function capabilityEditor(
       capabilities: ws.capabilities.map((c) => ({ id: c.id, name: c.name })),
       assigned,
       originalId: id,
+      original: existing,
     },
   };
 }

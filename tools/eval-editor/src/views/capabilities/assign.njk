@@ -1,0 +1,21 @@
+{% extends "capabilities/shell.njk" %}
+{% block center %}
+<p class="hint"><a href="/capabilities/{{ picker.capability.id }}">← {{ picker.capability.name }}</a></p>
+<h1 class="text-lg font-semibold">Assign evals to {{ picker.capability.name }}</h1>
+<p class="hint mb-3">Chosen evals move into this capability, including ones that belong to another. Unchecked rows stay where they are.</p>
+<form method="get" class="mb-3 flex gap-2" role="search">
+  <label class="sr-only" for="q">Search evals</label>
+  <input class="input" id="q" name="q" type="search" value="{{ picker.query }}" placeholder="Search by id, name or tool">
+  <button class="btn" type="submit">Search</button>
+</form>
+<form method="post" action="/capabilities/{{ picker.capability.id }}/assign" class="card">
+  {% for row in picker.rows %}
+  <label class="flex items-center gap-2.5 border-t border-grid py-1.5 text-[13px] first:border-t-0">
+    <input type="checkbox" name="eval" value="{{ row.eval.id }}" {% if row.alreadyHere %}checked disabled{% endif %}>
+    <span class="mono flex-1">{{ row.eval.id }}</span>
+    <span class="tag">{{ 'already here' if row.alreadyHere else (row.current.name if row.current else 'unassigned') }}</span>
+  </label>
+  {% else %}<p class="hint">No evals match.</p>{% endfor %}
+  <div class="mt-3 flex gap-2"><button class="btn btn-primary" type="submit">Move selected here</button><a class="btn btn-ghost" href="/capabilities/{{ picker.capability.id }}">Cancel</a></div>
+</form>
+{% endblock %}

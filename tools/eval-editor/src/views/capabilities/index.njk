@@ -1,0 +1,14 @@
+{% extends "capabilities/shell.njk" %}
+{% block center %}
+<h1 class="text-lg font-semibold">Capabilities</h1>
+<p class="hint mb-4">What a model must be able to do. Each eval belongs to one capability.</p>
+<div class="card">
+  <p><b>{{ list.required.length }}</b> Required · <b>{{ list.recommended.length }}</b> Recommended · <b>{{ list.totalEvals }}</b> evals · <b>{{ list.unassigned }}</b> unassigned</p>
+  {% if list.invalidEvals %}<p class="notice">{{ list.invalidEvals }} eval file(s) could not be loaded. <a href="/evals">See Evals</a>.</p>{% endif %}
+  {% if not list.required.length and not list.recommended.length %}
+  <p class="hint">No capabilities yet. <a href="/capabilities/new">Create the first one</a>.</p>
+  {% else %}
+  <p class="hint">Pick a capability on the left to edit it, or <a href="/capabilities/new">create a new one</a>.</p>
+  {% endif %}
+</div>
+{% endblock %}

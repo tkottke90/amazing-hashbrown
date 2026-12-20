@@ -1,0 +1,33 @@
+{% macro hb(level) -%}
+<span class="hb hb-{{ level }}" role="img" aria-label="{{ {'good': 'OK', 'warn': 'Warning', 'crit': 'Problem'}[level] }}">{{ level | glyph }}</span>
+{%- endmacro %}
+
+{% macro chip(level, text) -%}
+<span class="chip chip-{{ level }}"><span aria-hidden="true">{{ level | glyph }}</span>{{ text }}</span>
+{%- endmacro %}
+
+{% macro err(errors, name) -%}
+{% if errors[name] %}<div class="err" id="err-{{ name | replace('.', '-') }}" role="alert">{{ errors[name] }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro level(required) -%}
+<span class="tag">{{ 'Required' if required else 'Recommended' }}</span>
+{%- endmacro %}
+
+{% macro polarity(p) -%}
+<span class="pol" title="{{ 'Model should call the tool' if p == 'call' else 'Model should NOT call the tool' }}" aria-label="{{ 'should call' if p == 'call' else 'should not call' }}">{{ '+' if p == 'call' else '−' }}</span>
+{%- endmacro %}
+
+{% macro validation(state) -%}
+{% if state == 'valid' %}<span class="text-good">✓ valid</span>
+{% elif state == 'suspect' %}<span class="text-warn">▲ suspect</span>
+{% elif state == 'stale' %}<span class="text-warn">▲ stale</span>
+{% else %}<span class="text-ink-2">not validated</span>{% endif %}
+{%- endmacro %}
+
+{# Row of squares, one per eval; hatched when the eval is a should-not-call. #}
+{% macro cells(evals) -%}
+<div class="my-1.5 flex flex-wrap gap-1">
+{% for e in evals %}<span class="cellp {{ 'cellp-neg' if not e.expect.shouldCall }}" title="{{ e.id }}">{{ '+' if e.expect.shouldCall else '−' }}</span>{% else %}<span class="hint">No evals assigned yet.</span>{% endfor %}
+</div>
+{%- endmacro %}

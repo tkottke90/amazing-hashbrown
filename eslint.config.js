@@ -12,6 +12,7 @@ export default tseslint.config(
       '**/coverage/**',
       'docs-site/_site/**',
       'docs-site/content/css/**',
+      'tools/eval-editor/public/**',
       '.agents/**',
       'ds-bundle/**',
       'ds-bundle-css/**',

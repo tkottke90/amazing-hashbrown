@@ -18,3 +18,4 @@ docs-site/content/css/
 
 # Nunjucks templates — no Prettier parser configured for this repo
 *.njk
+tools/eval-editor/public/

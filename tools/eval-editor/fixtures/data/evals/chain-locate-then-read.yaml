@@ -1,0 +1,24 @@
+id: chain-locate-then-read
+name: Locates a wiki before reading from it
+purpose: Real tasks chain tools using earlier output, and a model that skips the locate step reads from a wiki that does not exist.
+capability: multi-step-chains
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Read the groceries page.
+  - kind: tool
+    tool: wiki_locate
+    args: {}
+    result:
+      wikis:
+        - user
+expect:
+  type: tool-call
+  tool: wiki_read_page
+  shouldCall: true
+  argChecks:
+    - path: wiki
+      match: equals
+      value: user

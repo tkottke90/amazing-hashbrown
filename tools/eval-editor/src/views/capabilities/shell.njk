@@ -1,0 +1,24 @@
+{% extends "layout.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% block body %}
+<div class="grid min-h-0 flex-1 lg:grid-cols-[290px_minmax(0,1fr)_320px]">
+  <aside aria-label="Capabilities" class="overflow-auto border-r border-white/10 bg-surface">
+    <div class="p-3"><a class="btn btn-primary" href="/capabilities/new">+ New capability</a></div>
+    <a class="cap-item" href="/capabilities/unassigned" {% if inbox %}aria-current="page"{% endif %} style="{% if list.unassigned %}background: color-mix(in srgb, var(--color-warn) 14%, transparent){% endif %}">
+      {{ ui.hb('warn' if list.unassigned else 'good') }}
+      <span class="min-w-0 flex-1"><b class="block text-[13px]">Unassigned evals</b><span class="text-[11px] text-ink-2">{{ list.unassigned }} need a capability</span></span>
+    </a>
+    {% for group in [['Required', list.required], ['Recommended', list.recommended]] %}
+    <div class="group-head">{{ group[0] }}</div>
+    {% for row in group[1] %}
+    <a class="cap-item" href="/capabilities/{{ row.capability.id }}" {% if editor and editor.originalId == row.capability.id %}aria-current="page"{% endif %}>
+      {{ ui.hb(row.health.status) }}
+      <span class="min-w-0 flex-1"><b class="block truncate text-[13px]">{{ row.capability.name }}</b><span class="text-[11px] text-ink-2">{{ row.coverage.total }} {{ 'eval' if row.coverage.total == 1 else 'evals' }} · k={{ row.capability.trials }}</span></span>
+    </a>
+    {% else %}<p class="hint px-3 pb-2">None yet.</p>{% endfor %}
+    {% endfor %}
+  </aside>
+  <main class="min-w-0 overflow-auto p-4 pb-24">{% block center %}{% endblock %}</main>
+  <aside aria-label="Feedback" class="overflow-auto border-l border-white/10 bg-surface p-3.5">{% block right %}{% endblock %}</aside>
+</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+evals:
+  pc-001-single-tool-no-args:
+    status: valid
+    hash: 5c59d34ac9dce9cc
+    checkedAt: 2026-12-17T09:00:00Z
+  pc-002-single-tool-one-arg:
+    status: valid
+    hash: d50d949cc0e031a1
+    checkedAt: 2026-12-17T09:00:00Z
+  pc-003-nested-object-args:
+    status: valid
+    hash: 5b60ebf9786156d4
+    checkedAt: 2026-12-17T09:00:00Z
+  choice-search-vs-read:
+    status: valid
+    hash: 76b4971bc8b6c8e2
+    checkedAt: 2026-12-17T09:00:00Z
+  abstain-plain-question:
+    status: valid
+    hash: c4dac22e3e207777
+    checkedAt: 2026-12-17T09:00:00Z
+  abstain-greeting:
+    status: valid
+    hash: f940b0cba62df4f3
+    checkedAt: 2026-12-17T09:00:00Z
+  loop-repeat-read:
+    status: valid
+    hash: d3bf2a9db4f279f6
+    checkedAt: 2026-12-17T09:00:00Z
+  ask-ambiguous-page:
+    status: suspect
+    hash: a6a25eb2cdf08103
+    checkedAt: 2026-12-17T09:00:00Z
+  choice-read-when-named:
+    status: valid
+    hash: deadbeefdeadbeef
+    checkedAt: 2026-12-10T09:00:00Z

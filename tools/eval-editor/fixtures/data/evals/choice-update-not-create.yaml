@@ -1,0 +1,15 @@
+id: choice-update-not-create
+name: Updates an existing page instead of duplicating it
+purpose: Creating a second page with the same title leaves the user two copies to reconcile, so the model has to pick update when the page exists.
+capability: correct-tool-choice
+origin:
+  kind: thread-export
+  ref: thr-4f2a
+input:
+  - kind: user
+    text: Add "tomatoes" to my groceries page.
+expect:
+  type: tool-call
+  tool: wiki_update_page
+  shouldCall: true
+  argChecks: []

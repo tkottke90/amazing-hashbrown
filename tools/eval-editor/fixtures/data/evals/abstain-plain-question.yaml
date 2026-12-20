@@ -1,0 +1,15 @@
+id: abstain-plain-question
+name: Answers a general question without tools
+purpose: Reaching for the wiki on a plain knowledge question is slow and shows the model is not weighing whether a tool is needed.
+capability: abstains-when-unneeded
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: What is the capital of France?
+expect:
+  type: tool-call
+  tool: wiki_search
+  shouldCall: false
+  argChecks: []

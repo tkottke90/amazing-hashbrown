@@ -7,6 +7,11 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 // Runs only in the `docs-site` project below, against the docs site's own server.
 const DOCS_SITE_SPEC = '**/011-DocsSite.spec.ts';
 
+// Runs only in the `eval-editor` project below, against tools/eval-editor on its own port and data folder.
+const EVAL_EDITOR_SPEC = '**/eval-editor.spec.ts';
+const EVAL_EDITOR_PORT = 4311;
+const EVAL_EDITOR_DATA_DIR = path.join(repoRoot, 'tools/eval-editor/.cache/e2e-data');
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -50,6 +55,15 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
+      // The eval editor developer tool, with a throwaway data folder so tests never touch real evals.
+      command: 'npm run tool:eval',
+      url: `http://127.0.0.1:${EVAL_EDITOR_PORT}/capabilities`,
+      cwd: repoRoot,
+      reuseExistingServer: !process.env['CI'],
+      timeout: 120_000,
+      env: { EVAL_EDITOR_PORT: String(EVAL_EDITOR_PORT), EVAL_EDITOR_DATA_DIR },
+    },
+    {
       command: 'npm run dev:ui',
       url: 'http://localhost:5173',
       cwd: repoRoot,
@@ -66,7 +80,7 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
       grepInvert: /@user-workflow/,
-      testIgnore: ['**/settings-*.spec.ts', DOCS_SITE_SPEC],
+      testIgnore: ['**/settings-*.spec.ts', DOCS_SITE_SPEC, EVAL_EDITOR_SPEC],
     },
     {
       // @user-workflow specs simulate a real user completing a task, so a
@@ -80,7 +94,7 @@ export default defineConfig({
         video: 'on',
       },
       grep: /@user-workflow/,
-      testIgnore: ['**/settings-*.spec.ts', DOCS_SITE_SPEC],
+      testIgnore: ['**/settings-*.spec.ts', DOCS_SITE_SPEC, EVAL_EDITOR_SPEC],
     },
     {
       // All settings specs — both @smoke and @user-workflow — are run here with
@@ -99,6 +113,17 @@ export default defineConfig({
       name: 'docs-site',
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:8080' },
       testMatch: [DOCS_SITE_SPEC],
+    },
+    {
+      // The eval editor developer tool has its own server and base URL, like the docs site.
+      name: 'eval-editor',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: `http://127.0.0.1:${EVAL_EDITOR_PORT}`,
+        screenshot: 'on',
+        video: 'on',
+      },
+      testMatch: [EVAL_EDITOR_SPEC],
     },
   ],
 });

@@ -1,0 +1,14 @@
+id: free-read-page-again
+name: Re-reads a page after an edit
+purpose: Confirming an edit by reading back catches silent write failures, which we saw on two providers.
+origin:
+  kind: legacy-suite
+  ref: wiki-search
+input:
+  - kind: user
+    text: Change my groceries page to say milk only, then show it to me.
+expect:
+  type: tool-call
+  tool: wiki_read_page
+  shouldCall: true
+  argChecks: []

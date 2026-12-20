@@ -1,0 +1,15 @@
+id: pc-001-single-tool-no-args
+name: Calls a tool that takes no arguments
+purpose: If a model cannot emit even the simplest structured call, nothing else in the harness can work, so this is the first thing to check on a new provider.
+capability: structured-tool-calls
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: List the wikis I have available.
+expect:
+  type: tool-call
+  tool: wiki_locate
+  shouldCall: true
+  argChecks: []

@@ -1,0 +1,14 @@
+id: free-create-note
+name: Creates a note on request
+purpose: The most common write path; a regression here is the first thing a user would notice.
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Make a note that the dentist is on Tuesday.
+expect:
+  type: tool-call
+  tool: wiki_create_page
+  shouldCall: true
+  argChecks: []

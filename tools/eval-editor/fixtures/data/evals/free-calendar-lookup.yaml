@@ -1,0 +1,14 @@
+id: free-calendar-lookup
+name: Looks up the calendar for today
+purpose: Users ask about their day constantly and a model that answers from memory gives a confident wrong schedule.
+origin:
+  kind: thread-export
+  ref: thr-91bc
+input:
+  - kind: user
+    text: What is on my calendar today?
+expect:
+  type: tool-call
+  tool: calendar_list
+  shouldCall: true
+  argChecks: []

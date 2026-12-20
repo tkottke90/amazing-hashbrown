@@ -1,0 +1,17 @@
+id: pc-005-nested-array-args
+name: Passes an array of objects
+purpose: Arrays of objects are the other common nesting shape and fail differently from plain objects on some providers.
+capability: tool-args-nested
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Tag the groceries page with shopping and weekly.
+expect:
+  type: tool-call
+  tool: wiki_update_page
+  shouldCall: true
+  argChecks:
+    - path: tags
+      match: exists

@@ -1,0 +1,28 @@
+{% extends "capabilities/shell.njk" %}
+{% block center %}
+<h1 class="text-lg font-semibold">Unassigned evals</h1>
+<p class="hint mb-3">Evals with no capability. A suggestion is a crude match on the tool the eval expects, so check each before accepting it.</p>
+{% if rows.length %}
+<form method="post" action="/capabilities/unassigned" class="card">
+  <table>
+    <thead><tr><th></th><th>Eval</th><th>Tool</th><th>Suggested capability</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{% if row.suggestion %}<input type="checkbox" name="eval" value="{{ row.eval.id }}" aria-label="Accept suggestion for {{ row.eval.id }}">{% endif %}</td>
+      <td><a class="mono" href="/evals/{{ row.eval.id }}">{{ row.eval.id }}</a></td>
+      <td class="mono">{{ row.eval.expect.tool }}</td>
+      <td>{% if row.suggestion %}<span class="tag tag-sug">suggested</span> {{ row.suggestion.name }}{% else %}<span class="hint">no suggestion</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="mt-3 flex gap-2">
+    <button class="btn btn-primary" type="submit">Accept selected</button>
+    <button class="btn" type="submit" name="_mode" value="all">Accept all suggestions</button>
+  </div>
+</form>
+{% else %}
+<div class="card"><p>Every eval has a capability.</p></div>
+{% endif %}
+{% endblock %}
