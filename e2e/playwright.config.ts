@@ -9,6 +9,10 @@ const DOCS_SITE_SPEC = '**/011-DocsSite.spec.ts';
 
 // Runs only in the `eval-editor` project below, against tools/eval-editor on its own port and data folder.
 const EVAL_EDITOR_SPEC = '**/eval-editor*.spec.ts';
+// The run spec has its own tool instance and data folder, so it can run alongside the others.
+const EVAL_EDITOR_RUN_SPEC = '**/eval-editor-run.spec.ts';
+const EVAL_EDITOR_RUN_PORT = 4313;
+const EVAL_EDITOR_RUN_DATA_DIR = path.join(repoRoot, 'tools/eval-editor/.cache/e2e-run-data');
 const EVAL_EDITOR_PORT = 4311;
 const EVAL_EDITOR_DATA_DIR = path.join(repoRoot, 'tools/eval-editor/.cache/e2e-data');
 const EVAL_EDITOR_CACHE_DIR = path.join(repoRoot, 'tools/eval-editor/.cache/e2e-cache');
@@ -79,6 +83,20 @@ export default defineConfig({
       },
     },
     {
+      command: 'npm run tool:eval',
+      url: `http://127.0.0.1:${EVAL_EDITOR_RUN_PORT}/capabilities`,
+      cwd: repoRoot,
+      reuseExistingServer: !process.env['CI'],
+      timeout: 120_000,
+      env: {
+        EVAL_EDITOR_PORT: String(EVAL_EDITOR_RUN_PORT),
+        EVAL_EDITOR_DATA_DIR: EVAL_EDITOR_RUN_DATA_DIR,
+        EVAL_EDITOR_CACHE_DIR: path.join(repoRoot, 'tools/eval-editor/.cache/e2e-run-cache'),
+        // A stand-in runner (no model) that speaks the same protocol as bin/eval-run.ts.
+        EVAL_EDITOR_RUNNER: 'node --import tsx e2e/lib/stub-eval-run.ts',
+      },
+    },
+    {
       command: 'npm run dev:ui',
       url: 'http://localhost:5173',
       cwd: repoRoot,
@@ -139,6 +157,17 @@ export default defineConfig({
         video: 'on',
       },
       testMatch: [EVAL_EDITOR_SPEC],
+      testIgnore: [EVAL_EDITOR_RUN_SPEC],
+    },
+    {
+      name: 'eval-editor-run',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: `http://127.0.0.1:${EVAL_EDITOR_RUN_PORT}`,
+        screenshot: 'on',
+        video: 'on',
+      },
+      testMatch: [EVAL_EDITOR_RUN_SPEC],
     },
   ],
 });

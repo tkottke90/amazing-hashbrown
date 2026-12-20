@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }} · Eval editor</title>
   <link rel="stylesheet" href="/css/app.css">
+  {% block head %}{% endblock %}
 </head>
 <body class="flex min-h-screen flex-col">
   <header class="flex items-center gap-4 border-b border-white/10 bg-surface px-4 py-2.5">
@@ -13,6 +14,8 @@
       <a href="/capabilities" {% if section == 'capabilities' %}aria-current="page" class="font-semibold text-ink"{% endif %}>Capabilities</a>
       <a href="/evals" {% if section == 'evals' %}aria-current="page" class="font-semibold text-ink"{% endif %}>Evals</a>
       <a href="/import" {% if section == 'import' %}aria-current="page" class="font-semibold text-ink"{% endif %}>Import</a>
+      <a href="/run" {% if section == 'run' %}aria-current="page" class="font-semibold text-ink"{% endif %}>Run</a>
+      <a href="/reports" {% if section == 'reports' %}aria-current="page" class="font-semibold text-ink"{% endif %}>Reports</a>
     </nav>
     <span class="flex-1 text-right text-xs text-ink-2">data: <span class="mono">{{ dataDir }}</span></span>
   </header>

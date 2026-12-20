@@ -1,0 +1,51 @@
+{% extends "layout.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% macro pct(x) -%}{% if x === null %}–{% else %}{{ (x * 100) | round }}%{% endif %}{%- endmacro %}
+{% block body %}
+<main class="mx-auto w-full max-w-[1180px] flex-1 p-5">
+  <p class="hint"><a href="/reports">← Reports</a></p>
+  <h1 class="text-lg font-semibold">Compare runs</h1>
+
+  {% if not result.ok %}
+  {% if asked %}<div class="err mt-3" role="alert">{{ result.error }}</div>{% endif %}
+  <form method="get" action="/reports/compare" class="card mt-3 flex flex-wrap items-end gap-3">
+    <div><label class="label" for="c-a">Run A</label>
+      <select class="input" id="c-a" name="a">{% for r in result.options %}<option value="{{ r.runId }}" {% if r.runId == picked.a %}selected{% endif %}>{{ r.runId }} · {{ r.model }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="c-b">Run B</label>
+      <select class="input" id="c-b" name="b">{% for r in result.options %}<option value="{{ r.runId }}" {% if r.runId == picked.b %}selected{% endif %}>{{ r.runId }} · {{ r.model }}</option>{% endfor %}</select></div>
+    <button class="btn btn-primary" type="submit">Compare</button>
+  </form>
+  {% else %}
+  {% set cmp = result.comparison %}
+  <section class="card mt-3" aria-label="Verdicts">
+    <div class="grid grid-cols-2 gap-4">
+      <div><p class="hint">A · <a href="/reports/{{ result.a.runId }}">{{ result.a.model }}</a></p><p>{{ ui.chip(cmp.verdictA.kind, cmp.verdictA.label) }}{% if cmp.verdictA.provisional %} <span class="tag">provisional</span>{% endif %}</p></div>
+      <div><p class="hint">B · <a href="/reports/{{ result.b.runId }}">{{ result.b.model }}</a></p><p>{{ ui.chip(cmp.verdictB.kind, cmp.verdictB.label) }}{% if cmp.verdictB.provisional %} <span class="tag">provisional</span>{% endif %}</p></div>
+    </div>
+  </section>
+
+  <section class="card mt-4" aria-labelledby="h-delta">
+    <h2 id="h-delta" class="font-semibold">By capability</h2>
+    <table class="mt-2 w-full text-[13px]">
+      <thead><tr class="text-left text-ink-2"><th scope="col">Capability</th><th scope="col">A</th><th scope="col">B</th><th scope="col">Change</th></tr></thead>
+      <tbody>
+      {% for r in cmp.capabilities %}
+      <tr class="border-t border-grid"><td class="py-2">{{ r.capability.name }} {{ ui.level(r.capability.required) }}</td>
+        <td>{{ pct(r.scoreA) }}</td><td>{{ pct(r.scoreB) }}</td>
+        <td>{% if r.delta === null %}<span class="text-ink-2">not comparable</span>{% elif r.delta > 0 %}<span class="text-good">▲ +{{ (r.delta * 100) | round }} pts</span>{% elif r.delta < 0 %}<span class="text-crit">▼ {{ (r.delta * 100) | round }} pts</span>{% else %}<span class="text-ink-2">no change</span>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card mt-4" aria-labelledby="h-changed">
+    <h2 id="h-changed" class="font-semibold">Evals that changed</h2>
+    {% if not cmp.changed.length %}<p class="hint">No eval passed in one run and failed in the other.</p>{% else %}
+    <ul class="mt-2">
+      {% for c in cmp.changed %}<li class="py-1"><a href="/evals/{{ c.evalId }}">{{ c.name }}</a> <span class="mono text-ink-2">{{ c.capabilityId or 'no capability' }}</span> — {% if c.to %}<span class="text-good">failed in A, passes in B</span>{% else %}<span class="text-crit">passed in A, fails in B</span>{% endif %}</li>{% endfor %}
+    </ul>{% endif %}
+    {% if cmp.onlyInA.length or cmp.onlyInB.length %}<p class="hint mt-3">Not compared, because only one run has a result: {{ cmp.onlyInA.length }} only in A, {{ cmp.onlyInB.length }} only in B.</p>{% endif %}
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

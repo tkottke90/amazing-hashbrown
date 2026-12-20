@@ -1,0 +1,60 @@
+{% extends "layout.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% block head %}{% if selected and selected.status == 'running' %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}{% endblock %}
+{% block body %}
+<main class="mx-auto w-full max-w-[1180px] flex-1 p-5">
+  <h1 class="text-lg font-semibold">Run</h1>
+  <p class="hint mb-4">Runs your evals against one provider using the harness's own code, then writes a report. One run at a time.</p>
+
+  {% if error %}<div class="err mb-3" role="alert">{{ error }}</div>{% endif %}
+  {% if view.providersError %}<div class="err mb-3" role="alert">Could not list providers: {{ view.providersError }}</div>{% endif %}
+
+  <form method="post" action="/run" class="card flex flex-wrap items-end gap-3" aria-label="Start a run">
+    <div><label class="label" for="r-provider">Provider</label>
+      <select class="input" id="r-provider" name="provider" required {% if not view.providers.length %}disabled{% endif %}>
+        {% for p in view.providers %}<option value="{{ p.name }}" {% if form.provider == p.name %}selected{% endif %}>{{ p.name }}{% if p.defaultModel %} · {{ p.defaultModel }}{% endif %}</option>{% endfor %}
+      </select></div>
+    <div><label class="label" for="r-cap">What to run</label>
+      <select class="input" id="r-cap" name="capability">
+        <option value="">Everything — {{ view.total.evals }} evals, {{ view.total.scenarios }} trials</option>
+        {% for t in view.targets %}<option value="{{ t.id }}" {% if form.capability == t.id %}selected{% endif %}>{{ t.name }} — {{ t.evals }} evals, {{ t.scenarios }} trials</option>{% endfor %}
+      </select></div>
+    <button class="btn btn-primary" type="submit" {% if view.active or not view.providers.length %}disabled{% endif %}>Start run</button>
+    {% if view.active %}<span class="hint">Run {{ view.active.runId }} is in progress.</span>{% endif %}
+  </form>
+  <p class="hint mt-2">Evals with no capability run {{ 3 }} trials and never affect the verdict ({{ view.unassigned.evals }} now).</p>
+
+  {% if selected %}
+  <section class="card mt-4" aria-labelledby="h-run" id="run-panel" data-run="{{ selected.runId }}" data-status="{{ selected.status }}">
+    <h2 id="h-run" class="font-semibold">Run <span class="mono">{{ selected.runId }}</span> · {{ selected.provider }}</h2>
+    <p class="my-2" id="run-status" role="status">
+      {% if selected.status == 'running' %}Running… {{ selected.done }} of {{ selected.total }} trials
+      {% elif selected.status == 'complete' %}{{ ui.chip('good', 'Finished') }}
+      {% elif selected.status == 'cancelled' %}{{ ui.chip('warn', 'Cancelled') }} Partial results were saved.
+      {% else %}{{ ui.chip('crit', 'Failed') }} {{ selected.message }}{% endif %}
+    </p>
+    <progress class="run" id="run-progress" max="{{ selected.total or 1 }}" value="{{ selected.done }}"></progress>
+    <p class="hint mt-2" id="run-last"></p>
+    <div class="mt-3 flex gap-3">
+      {% if selected.status == 'running' %}
+      <form method="post" action="/run/{{ selected.runId }}/cancel"><button class="btn" type="submit" id="run-cancel">Cancel run</button></form>
+      {% elif reportReady %}
+      <a class="btn btn-primary" href="/reports/{{ selected.runId }}">Open report</a>
+      {% elif selected.status != 'failed' %}
+      <span class="hint">No report was written for this run.</span>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if view.recent.length %}
+  <section class="card mt-4" aria-labelledby="h-recent">
+    <h2 id="h-recent" class="font-semibold">This session</h2>
+    <ul class="mt-2">
+      {% for r in view.recent %}<li class="py-1"><a href="/run?run={{ r.runId }}" class="mono">{{ r.runId }}</a> · {{ r.provider }} · {{ r.status }}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}
+{% block scripts %}<script type="module" src="/js/run.page.js"></script>{% endblock %}

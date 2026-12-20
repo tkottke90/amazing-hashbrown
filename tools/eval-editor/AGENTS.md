@@ -10,10 +10,11 @@ Design: `docs/superpowers/specs/2026-12-20-eval-editor-tool-foundation-design.md
 npm run tool:eval          # from the repo root; builds assets, serves http://127.0.0.1:4310
 ```
 
-| Env var                | Default                  | Purpose                       |
-| ---------------------- | ------------------------ | ----------------------------- |
-| `EVAL_EDITOR_PORT`     | `4310`                   | Port (always binds 127.0.0.1) |
-| `EVAL_EDITOR_DATA_DIR` | `tools/eval-editor/data` | Where the YAML files live     |
+| Env var                | Default                             | Purpose                                                                  |
+| ---------------------- | ----------------------------------- | ------------------------------------------------------------------------ |
+| `EVAL_EDITOR_PORT`     | `4310`                              | Port (always binds 127.0.0.1)                                            |
+| `EVAL_EDITOR_DATA_DIR` | `tools/eval-editor/data`            | Where the YAML files live                                                |
+| `EVAL_EDITOR_RUNNER`   | `node --import tsx bin/eval-run.ts` | Command the Run page spawns (split on spaces, no shell, cwd = repo root) |
 
 `fixtures/data/` is a realistic sample set: `EVAL_EDITOR_DATA_DIR=tools/eval-editor/fixtures/data npm run tool:eval`.
 
@@ -23,7 +24,9 @@ npm run tool:eval          # from the repo root; builds assets, serves http://12
 - `src/handlers/` — plain functions, typed in and out, no Express types. Test these, not routes.
 - `src/routes/` — thin untested adapters from a handler result to a response.
 - `src/views/` — Nunjucks templates (autoescape on). `src/client/*.page.ts` — DOM glue only, bundled to `public/` (gitignored) by `scripts/build-assets.ts`.
-- `data/` — the real evals, capabilities, reports (`capabilities.yaml`, `evals/<id>.yaml`, `reports/`, `validation.yaml`). Reports and validation are read-only here.
+- `src/runner/` — pure pieces of a run: `adapter.ts` (eval → harness scenarios), `run-loop.ts` (trial loop, cancel between trials), `report.ts` (report + data hash, server-only).
+- `src/integrations/run-process.ts` — owns the one running subprocess and its protocol; `providers.ts` asks the runner for provider names.
+- `data/` — the real evals, capabilities, reports (`capabilities.yaml`, `evals/<id>.yaml`, `reports/`, `validation.yaml`). Reports are written by the runner (`Store.writeReport`); validation is read-only here.
 
 ## Rules
 
@@ -42,3 +45,20 @@ Pulls threads from a harness API (base URL only, plain HTTP, no credentials) so 
 - `src/domain/detectors.ts` — retried-reply, model-error, loop-guard, seeded random sample. They run only on fetched threads.
 - `src/handlers/import.ts` — the import service (view, sync, reader, accept, dismiss, label, blind, undo). Undo and the one-time draft tokens are in memory.
 - The e2e spec runs against `e2e/lib/stub-threads-api.ts` (port 4312), a stand-in for the harness API.
+
+## Run and Reports (`/run`, `/reports`)
+
+`/run` starts `bin/eval-run.ts` as a subprocess (one at a time) and streams progress over server-sent events; the page also works without JS (it refreshes itself). `/reports` shows the verdict per run and compares two runs. The verdict rules live in `domain/verdict.ts`: an eval passes only if every trial passed; a capability passes when its share of passing evals meets its threshold; any failing Required capability is "Not compatible"; only Recommended failing is "Compatible, with gaps". A cancelled or failed run, or an uncovered Required capability, makes the verdict provisional. Evals with no capability run (3 trials) but never affect the verdict. `dependsOn` is shown, never scored. There is no judge model: tool-call scoring is deterministic.
+
+`bin/eval-run.ts` is wiring only. It calls the harness's own `executeScenario` once per scenario (the code path every other eval uses) with the same `RunConfig` as `bin/eval.ts`. It refuses to run if an eval expects a tool that `bin/eval-setup.ts`'s `evalTools` does not offer. That list is a manual mirror of the app's tools: when you add a tool to the app, add it there too.
+
+```sh
+npm run eval:run -- --provider <name> --data-dir tools/eval-editor/data   # flags: --capability --run-id --seed --temperature
+npm run eval:run -- --list-providers                                       # names and default model only
+```
+
+Protocol (stdout, one JSON object per line; everything else goes to stderr): `start {runId,total,evals}`, `progress {done,total,evalId,trial,passed}`, `finish {runId,status}`, `error {message}`; `--list-providers` prints one JSON array. SIGTERM stops between trials and still writes a partial report with `status: cancelled`. The Run page spawns `node --import tsx`, not `npx tsx`, so that signal reaches the script.
+
+Arg-check values in an eval (`argChecks[].value`) are text. The runner reads them as: `exists` — no value; `contains` — the raw text; `equals` — a number, boolean or null if the text is that JSON, otherwise a string (a quoted JSON string forces a string); `oneOf` — a JSON array, or comma-separated items each read like `equals`.
+
+E2E: `e2e/tests/eval-editor-run.spec.ts` (project `eval-editor-run`, port 4313, its own data dir) uses `e2e/lib/stub-eval-run.ts`, a model-free stand-in that speaks the same protocol. It does not exercise `bin/eval-run.ts`; run that by hand against a real provider after changing it.

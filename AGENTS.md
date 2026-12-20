@@ -69,6 +69,7 @@ npm run dev:api       # start the API in watch mode
 npm run dev:ui        # start the Vite dev server (proxies /api to the API)
 npm run dev:docs      # start the documentation site (docs-site/) with live reload
 npm run tool:eval     # start the eval editor developer tool (tools/eval-editor) on 127.0.0.1:4310
+npm run eval:run      # run the eval editor's evals against one provider (see tools/eval-editor/AGENTS.md)
 npm run build         # build both workspaces
 npm test              # run api (Mocha) and ui (Jest) test suites
 npm run test:e2e      # full Playwright E2E suite (requires Ollama running locally)

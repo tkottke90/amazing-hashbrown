@@ -10,6 +10,17 @@ import { evalRoutes } from './routes/evals.js';
 import { importRoutes } from './routes/import.js';
 import { createThreadCache } from './domain/thread-cache.js';
 import { createImportService, type ImportService } from './handlers/import.js';
+import { execFile, spawn } from 'node:child_process';
+import { runRoutes } from './routes/run.js';
+import { reportRoutes } from './routes/reports.js';
+import type { ListProviders } from './handlers/run.js';
+import {
+  createRunManager,
+  type RunChild,
+  type RunManager,
+  type SpawnSpec,
+} from './integrations/run-process.js';
+import { createProviderLister, parseRunnerCommand } from './integrations/providers.js';
 
 const TOOL_DIR = fileURLToPath(new URL('..', import.meta.url));
 
@@ -19,6 +30,10 @@ export interface AppOptions {
   dataDir: string;
   publicDir?: string;
   imports: ImportService;
+  runs: RunManager;
+  listProviders: ListProviders;
+  /** The runner command without run-specific flags. */
+  runner: SpawnSpec;
 }
 
 export function createApp({
@@ -26,6 +41,9 @@ export function createApp({
   port,
   dataDir,
   imports,
+  runs,
+  listProviders,
+  runner,
   publicDir = resolve(TOOL_DIR, 'public'),
 }: AppOptions): Express {
   const app = express();
@@ -50,6 +68,8 @@ export function createApp({
   app.use(capabilityRoutes(store));
   app.use(evalRoutes(store, imports));
   app.use(importRoutes(imports));
+  app.use(runRoutes({ store, runs, listProviders, runner, dataDir }));
+  app.use(reportRoutes(store));
 
   app.use((_req, res) => {
     res.status(404).render('error', {
@@ -82,9 +102,59 @@ async function main(): Promise<void> {
     cache: createThreadCache(nodeFileSystem, resolve(cacheDir, 'threads.js')),
     fetch: globalThis.fetch,
   });
-  createApp({ store, port, dataDir, imports }).listen(port, '127.0.0.1', () => {
-    console.log(`Eval editor: http://localhost:${port}  (data: ${dataDir})`);
+  // The runner is spawned with an argument list and no shell. It runs from the repo root so its
+  // relative paths (suites, config) resolve the way they do for `npm run eval`.
+  const repoRoot = resolve(TOOL_DIR, '../..');
+  // `node --import tsx`, not `npx tsx`: a stop signal must reach the script itself (which then
+  // saves a partial report), and npx would take it instead.
+  const runner = parseRunnerCommand(process.env['EVAL_EDITOR_RUNNER'], {
+    command: process.execPath,
+    args: ['--import', 'tsx', 'bin/eval-run.ts'],
   });
+  const runs = createRunManager({
+    spawn: (spec) =>
+      spawn(spec.command, spec.args, {
+        cwd: repoRoot,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }) as unknown as RunChild,
+    now: () => new Date(),
+    newId: () =>
+      `run-${new Date()
+        .toISOString()
+        .replace(/[-:.TZ]/g, '')
+        .slice(0, 14)}-${Math.random().toString(36).slice(2, 6)}`,
+  });
+  const listProviders = createProviderLister({
+    runner,
+    now: Date.now,
+    exec: (spec) =>
+      new Promise((resolveExec, reject) => {
+        execFile(
+          spec.command,
+          spec.args,
+          { cwd: repoRoot, timeout: 120_000, maxBuffer: 1024 * 1024 },
+          (error, stdout, stderr) =>
+            error
+              ? reject(new Error(stderr.trim().split('\n').pop() || error.message))
+              : resolveExec(stdout),
+        );
+      }),
+  });
+  const server = createApp({ store, port, dataDir, imports, runs, listProviders, runner }).listen(
+    port,
+    '127.0.0.1',
+    () => {
+      console.log(`Eval editor: http://localhost:${port}  (data: ${dataDir})`);
+    },
+  );
+  // A run outlives no one: stop the child when this server stops.
+  const shutdown = () => {
+    runs.killAll();
+    server.close();
+    process.exit(0);
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

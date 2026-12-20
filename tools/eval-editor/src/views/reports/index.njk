@@ -1,0 +1,33 @@
+{% extends "layout.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% block body %}
+<main class="mx-auto w-full max-w-[1180px] flex-1 p-5">
+  <h1 class="text-lg font-semibold">Reports</h1>
+  <p class="hint mb-4">One report per run. Open one to see the verdict, or pick two to compare.</p>
+  {% if not rows.length %}
+  <div class="card"><p class="hint">No reports yet. <a href="/run">Start a run</a>.</p></div>
+  {% else %}
+  <form method="get" action="/reports/compare" class="card">
+    <table class="w-full text-[13px]">
+      <thead><tr class="text-left text-ink-2"><th scope="col">Compare</th><th scope="col">Run</th><th scope="col">Model</th><th scope="col">Started</th><th scope="col">Verdict</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+      <tr class="border-t border-grid">
+        <td class="py-2">
+          <label><input type="radio" name="a" value="{{ row.report.runId }}" aria-label="Compare {{ row.report.runId }} as the first run"></label>
+          <label><input type="radio" name="b" value="{{ row.report.runId }}" aria-label="Compare {{ row.report.runId }} as the second run"></label>
+        </td>
+        <td><a href="/reports/{{ row.report.runId }}" class="mono">{{ row.report.runId }}</a></td>
+        <td>{{ row.report.model }}{% if row.report.provider %} <span class="text-ink-2">({{ row.report.provider }})</span>{% endif %}</td>
+        <td class="text-ink-2">{{ row.report.startedAt }}</td>
+        <td>{{ ui.chip(row.verdict.kind, row.verdict.label) }}{% if row.verdict.provisional %} <span class="tag">provisional</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="hint mt-2">First radio column is run A, second is run B.</p>
+    <button class="btn mt-2" type="submit">Compare selected</button>
+  </form>
+  {% endif %}
+</main>
+{% endblock %}
