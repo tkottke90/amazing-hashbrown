@@ -179,6 +179,47 @@ describe('store', () => {
       expect(reports.map((r) => r.runId)).to.deep.equal(['new', 'old']);
     });
 
+    it(`writes a report that listReports reads back ${TestTypes.UNIT}`, async () => {
+      const store = createStore(createMemoryFs(), DATA);
+      const report = { runId: 'run-1', model: 'm', startedAt: 's', results: [] };
+      await store.writeReport(report);
+      expect(await store.listReports()).to.deep.equal([report]);
+    });
+
+    it(`refuses a run id that would escape the reports folder ${TestTypes.UNIT}`, async () => {
+      const fs = createMemoryFs();
+      let thrown = false;
+      try {
+        await createStore(fs, DATA).writeReport({
+          runId: '../evil',
+          model: 'm',
+          startedAt: 's',
+          results: [],
+        });
+      } catch {
+        thrown = true;
+      }
+      expect(thrown).to.equal(true);
+      expect(fs.files.size).to.equal(0);
+    });
+
+    it(`leaves the previous report and no temp file when the rename fails ${TestTypes.UNIT}`, async () => {
+      const fs = createMemoryFs();
+      const store = createStore(fs, DATA);
+      await store.writeReport({ runId: 'r', model: 'old', startedAt: 's', results: [] });
+      const before = fs.files.get('/data/reports/r.yaml');
+      fs.failNext('rename');
+      let thrown = false;
+      try {
+        await store.writeReport({ runId: 'r', model: 'new', startedAt: 's', results: [] });
+      } catch {
+        thrown = true;
+      }
+      expect(thrown).to.equal(true);
+      expect(fs.files.get('/data/reports/r.yaml')).to.equal(before);
+      expect([...fs.files.keys()].filter((k) => k.endsWith('.tmp'))).to.deep.equal([]);
+    });
+
     it(`returns no reports when the folder does not exist ${TestTypes.UNIT}`, async () => {
       expect(await createStore(createMemoryFs(), DATA).listReports()).to.deep.equal([]);
     });

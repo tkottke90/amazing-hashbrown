@@ -97,16 +97,30 @@ export type Turn = z.infer<typeof TurnSchema>;
 export type ArgCheck = z.infer<typeof ArgCheckSchema>;
 export type OriginKind = (typeof ORIGIN_KINDS)[number];
 
-// Reports are written by the runner (a later sub-project); this tool only reads them.
+// Reports are written by the runner (bin/eval-run.ts) and read by the tool. Every field added after
+// the first version is optional, so older reports still parse.
+export const REPORT_STATUSES = ['complete', 'cancelled', 'failed'] as const;
 export const ReportSchema = z.object({
   runId: z.string().min(1),
   model: z.string().min(1),
   provider: z.string().optional(),
   startedAt: z.string(),
+  finishedAt: z.string().optional(),
+  /** Absent means complete. */
+  status: z.enum(REPORT_STATUSES).optional(),
+  sampling: z
+    .object({ temperature: z.number().optional(), seed: z.number().optional() })
+    .optional(),
+  harness: z.object({ sha: z.string() }).optional(),
+  /** Hash of every eval and capability at run time, so the page can say the data has since changed. */
+  dataHash: z.string().optional(),
+  judge: z.string().optional(),
   results: z.array(
     z.object({
       evalId: z.string(),
       trials: z.array(z.boolean()),
+      /** contentHash of the eval when it ran, so the page can say it has changed since. */
+      evalHash: z.string().optional(),
       failureCategory: z.string().optional(),
       transcript: z.string().optional(),
     }),

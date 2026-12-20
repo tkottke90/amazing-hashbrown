@@ -1,5 +1,5 @@
 import { stringify } from 'yaml';
-import type { Capability, Eval } from './schemas.js';
+import type { Capability, Eval, Report } from './schemas.js';
 
 // Shared by the server (what gets written) and the browser (the live preview), so the preview is
 // exactly what is saved. No folding (lineWidth 0) keeps long purposes on one line for clean diffs.
@@ -45,6 +45,31 @@ export function capabilitiesToYaml(capabilities: Capability[]): string {
         minScenarios: c.minScenarios,
         minShouldNotCall: c.minShouldNotCall,
         dependsOn: c.dependsOn,
+      })),
+    },
+    OPTIONS,
+  );
+}
+
+export function reportToYaml(report: Report): string {
+  return stringify(
+    {
+      runId: report.runId,
+      model: report.model,
+      ...(report.provider ? { provider: report.provider } : {}),
+      startedAt: report.startedAt,
+      ...(report.finishedAt ? { finishedAt: report.finishedAt } : {}),
+      ...(report.status ? { status: report.status } : {}),
+      ...(report.sampling ? { sampling: report.sampling } : {}),
+      ...(report.harness ? { harness: report.harness } : {}),
+      ...(report.dataHash ? { dataHash: report.dataHash } : {}),
+      ...(report.judge ? { judge: report.judge } : {}),
+      results: report.results.map((r) => ({
+        evalId: r.evalId,
+        trials: r.trials,
+        ...(r.evalHash ? { evalHash: r.evalHash } : {}),
+        ...(r.failureCategory ? { failureCategory: r.failureCategory } : {}),
+        ...(r.transcript ? { transcript: r.transcript } : {}),
       })),
     },
     OPTIONS,

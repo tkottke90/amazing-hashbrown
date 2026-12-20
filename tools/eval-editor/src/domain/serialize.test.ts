@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { parse } from 'yaml';
-import { evalToYaml, capabilitiesToYaml } from './serialize.js';
-import { parseCapabilities, parseEval } from './schemas.js';
+import { evalToYaml, capabilitiesToYaml, reportToYaml } from './serialize.js';
+import { parseCapabilities, parseEval, parseReport, type Report } from './schemas.js';
 import { makeCapability, makeEval, makeUnassignedEval } from '../test-support/fixtures.js';
 import { TestTypes } from '../test-support/tags.js';
 
@@ -65,5 +65,63 @@ describe('capabilitiesToYaml', () => {
 
   it(`serializes an empty list as an empty capabilities array ${TestTypes.UNIT}`, () => {
     expect(parse(capabilitiesToYaml([]))).to.deep.equal({ capabilities: [] });
+  });
+});
+
+describe('reportToYaml', () => {
+  const report: Report = {
+    runId: 'run-1',
+    model: 'gpt-oss:20b',
+    provider: 'ollama',
+    startedAt: '2026-12-20T10:00:00.000Z',
+    finishedAt: '2026-12-20T10:05:00.000Z',
+    status: 'cancelled',
+    sampling: { temperature: 0, seed: 42 },
+    harness: { sha: 'abc123' },
+    dataHash: 'hash',
+    judge: 'none',
+    results: [
+      {
+        evalId: 'a',
+        trials: [true, false],
+        evalHash: 'h1',
+        failureCategory: 'model-error',
+        transcript: 'oops',
+      },
+      { evalId: 'b', trials: [true, true] },
+    ],
+  };
+
+  it(`round-trips every field through the schema ${TestTypes.UNIT}`, () => {
+    const parsed = parseReport(parse(reportToYaml(report)));
+    expect(parsed.ok && parsed.value).to.deep.equal(report);
+  });
+
+  it(`writes keys in a fixed order so diffs stay small ${TestTypes.UNIT}`, () => {
+    const keys = Object.keys(parse(reportToYaml(report)));
+    expect(keys).to.deep.equal([
+      'runId',
+      'model',
+      'provider',
+      'startedAt',
+      'finishedAt',
+      'status',
+      'sampling',
+      'harness',
+      'dataHash',
+      'judge',
+      'results',
+    ]);
+  });
+
+  it(`omits optional fields that are absent instead of writing null ${TestTypes.UNIT}`, () => {
+    const text = reportToYaml({ runId: 'r', model: 'm', startedAt: 's', results: [] });
+    expect(text).to.not.contain('null');
+    expect(Object.keys(parse(text))).to.deep.equal(['runId', 'model', 'startedAt', 'results']);
+  });
+
+  it(`still parses a report written before the new fields existed ${TestTypes.UNIT}`, () => {
+    const old = 'runId: x\nmodel: m\nstartedAt: s\nresults:\n  - evalId: a\n    trials: [true]\n';
+    expect(parseReport(parse(old)).ok).to.equal(true);
   });
 });

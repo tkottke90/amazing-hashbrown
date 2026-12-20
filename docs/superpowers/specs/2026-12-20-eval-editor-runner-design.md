@@ -88,8 +88,8 @@ placeholder and the report records `judge: none`.
   directly and never parses them, and the executors accept one turn.
   `argChecks` map one to one (`exists`, `equals`, `contains`, `oneOf`)
 - each eval becomes `trials` scenarios with ids `<evalId>#1 … #k`, where `k` is
-  its capability's `trials` (3 when the eval is unassigned). One `runEval`
-  call runs them all
+  its capability's `trials` (3 when the eval is unassigned). The runner loops over them with
+  `executeScenario`
 
 The adapter lives in `tools/eval-editor/src/runner/` as plain, fully unit-tested
 functions that `bin/eval-run.ts` imports, so the mapping is tested without a
@@ -207,7 +207,7 @@ Inside `tools/eval-editor/`:
 - `src/routes/run.ts`, `src/routes/reports.ts`: thin wiring; `src/views/run/`,
   `src/views/reports/`; page scripts `run.page.ts` (SSE progress) and the
   report heat grid needs none
-- `bin/eval-run.ts`: wiring only (config, provider, tools, `runEval`,
+- `bin/eval-run.ts`: wiring only (config, provider, tools, `executeScenario`,
   line protocol)
 
 ## Errors

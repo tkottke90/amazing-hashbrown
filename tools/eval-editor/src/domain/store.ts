@@ -12,7 +12,7 @@ import {
   type Report,
   type ValidationFile,
 } from './schemas.js';
-import { capabilitiesToYaml, evalToYaml } from './serialize.js';
+import { capabilitiesToYaml, evalToYaml, reportToYaml } from './serialize.js';
 
 export class StoreError extends Error {}
 
@@ -34,6 +34,8 @@ export interface Store {
   writeEval(ev: Eval): Promise<void>;
   deleteEval(id: string): Promise<void>;
   listReports(): Promise<Report[]>;
+  /** Atomic; the run id becomes the file name, so it must be a valid id. */
+  writeReport(report: Report): Promise<void>;
   readValidation(): Promise<ValidationFile>;
 }
 
@@ -200,6 +202,15 @@ export function createStore(fs: FileSystem, dataDir: string): Store {
         }
       }
       return reports.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    },
+
+    async writeReport(report) {
+      const result = parseReport(report);
+      if (!result.ok)
+        throw new StoreError(`Refusing to save invalid report: ${formatErrors(result.errors)}`);
+      assertId(result.value.runId);
+      await fs.mkdir(reportsDir);
+      await atomicWrite(join(reportsDir, `${result.value.runId}.yaml`), reportToYaml(result.value));
     },
 
     async readValidation() {
