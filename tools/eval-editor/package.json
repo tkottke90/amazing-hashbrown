@@ -10,6 +10,7 @@
     "test": "npm run typecheck && mocha"
   },
   "dependencies": {
+    "@tkottke90/evaluations": "*",
     "express": "4.19.0",
     "nunjucks": "^3.0.0",
     "yaml": "2.9.0",
