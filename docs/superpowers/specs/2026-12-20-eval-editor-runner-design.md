@@ -33,11 +33,15 @@ the existing editor mockups for the Run form's look.
 ## Keeping evals and the app in lock-step
 
 An eval is only worth running if it measures what the app really does. So the
-runner does not reimplement anything: it calls the existing `runEval`
-(`lib/evaluations/src/runner.ts`) with the same provider factory, tool list
+runner does not reimplement anything: it calls the existing `executeScenario`
+(`lib/evaluations/src/runner.ts`) once per scenario with the same provider factory, tool list
 (`evalTools`) and system prompt (`buildEvalSystemPrompt`) that `bin/eval.ts`
 uses. A fix to prompt or tool setup reaches the legacy CLI and the new runner
-together.
+together. `runEval` itself is not used: it loads a suite by id from disk, has no
+progress callback or abort, and writes legacy YAML, HTML and SQLite output.
+`executeScenario` is the per-scenario core it loops over, so the runner builds
+the `Suite` and `RunConfig` in memory, loops itself, and gets per-trial progress
+and cancel between trials. `lib/evaluations` is not changed.
 
 Known limit: `evalTools` in `bin/eval-setup.ts` is a hand-maintained mirror of
 the app's tools, not the live registry. That is a pre-existing weakness this
@@ -78,9 +82,11 @@ placeholder and the report records `judge: none`.
 - `input` turns become the scenario's turns: one user turn maps to a
   `tool-call` scenario, anything with seeded tool turns maps to `tool-sequence`
   (the same rule the API's eval export uses, `allowedExportTypes`)
-- `expect.shouldCall: false` maps to the `'!tool'` form the runner already
-  supports; `argChecks` map one to one (`exists`, `equals`, `contains`,
-  `oneOf`)
+- `expect.shouldCall: false` always maps to a `tool-sequence` scenario with the
+  `'!tool'` form (negation exists only there), even with a single user turn. The
+  legacy zod schema requires two turns, but the adapter builds scenario objects
+  directly and never parses them, and the executors accept one turn.
+  `argChecks` map one to one (`exists`, `equals`, `contains`, `oneOf`)
 - each eval becomes `trials` scenarios with ids `<evalId>#1 … #k`, where `k` is
   its capability's `trials` (3 when the eval is unassigned). One `runEval`
   call runs them all
