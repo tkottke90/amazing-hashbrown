@@ -8,9 +8,12 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const DOCS_SITE_SPEC = '**/011-DocsSite.spec.ts';
 
 // Runs only in the `eval-editor` project below, against tools/eval-editor on its own port and data folder.
-const EVAL_EDITOR_SPEC = '**/eval-editor.spec.ts';
+const EVAL_EDITOR_SPEC = '**/eval-editor*.spec.ts';
 const EVAL_EDITOR_PORT = 4311;
 const EVAL_EDITOR_DATA_DIR = path.join(repoRoot, 'tools/eval-editor/.cache/e2e-data');
+const EVAL_EDITOR_CACHE_DIR = path.join(repoRoot, 'tools/eval-editor/.cache/e2e-cache');
+// A stand-in for the harness threads API, so the import page is tested without a real server.
+const STUB_THREADS_PORT = 4312;
 
 export default defineConfig({
   testDir: './tests',
@@ -55,13 +58,25 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
+      command: 'npx tsx e2e/lib/stub-threads-api.ts',
+      url: `http://127.0.0.1:${STUB_THREADS_PORT}/api/v1/threads?type=all`,
+      cwd: repoRoot,
+      reuseExistingServer: !process.env['CI'],
+      timeout: 60_000,
+      env: { STUB_THREADS_PORT: String(STUB_THREADS_PORT) },
+    },
+    {
       // The eval editor developer tool, with a throwaway data folder so tests never touch real evals.
       command: 'npm run tool:eval',
       url: `http://127.0.0.1:${EVAL_EDITOR_PORT}/capabilities`,
       cwd: repoRoot,
       reuseExistingServer: !process.env['CI'],
       timeout: 120_000,
-      env: { EVAL_EDITOR_PORT: String(EVAL_EDITOR_PORT), EVAL_EDITOR_DATA_DIR },
+      env: {
+        EVAL_EDITOR_PORT: String(EVAL_EDITOR_PORT),
+        EVAL_EDITOR_DATA_DIR,
+        EVAL_EDITOR_CACHE_DIR,
+      },
     },
     {
       command: 'npm run dev:ui',

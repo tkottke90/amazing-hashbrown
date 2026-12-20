@@ -319,3 +319,61 @@
     overflow: hidden;
   }
 }
+
+@layer components {
+  .item {
+    display: block;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--color-grid);
+    color: inherit;
+    text-decoration: none;
+  }
+  .item:hover {
+    background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  }
+  .item[aria-current='true'] {
+    background: var(--color-sel);
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+  .msg {
+    margin: 8px 0;
+    max-width: 88%;
+  }
+  .msg-user {
+    margin-left: auto;
+  }
+  .bubble {
+    border: 1px solid var(--color-grid);
+    border-radius: 10px;
+    padding: 8px 11px;
+    background: var(--color-surface);
+    white-space: pre-wrap;
+  }
+  .msg-user .bubble {
+    background: var(--color-sel);
+    border-color: transparent;
+  }
+  .msg-superseded .bubble {
+    opacity: 0.8;
+    border-style: dashed;
+  }
+  .who {
+    font-size: 11px;
+    color: var(--color-ink-2);
+    margin-bottom: 2px;
+    display: flex;
+    gap: 8px;
+  }
+  .toolcall {
+    margin: 6px 0;
+    font: 12px var(--font-mono);
+    color: var(--color-ink-2);
+    border-left: 2px solid var(--color-axis);
+    padding: 2px 0 2px 9px;
+  }
+  .toolcall pre {
+    white-space: pre-wrap;
+    color: var(--color-ink);
+    margin: 3px 0 0;
+  }
+}

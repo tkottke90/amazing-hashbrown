@@ -12,6 +12,7 @@
     <nav aria-label="Main" class="flex gap-4 text-[13px]">
       <a href="/capabilities" {% if section == 'capabilities' %}aria-current="page" class="font-semibold text-ink"{% endif %}>Capabilities</a>
       <a href="/evals" {% if section == 'evals' %}aria-current="page" class="font-semibold text-ink"{% endif %}>Evals</a>
+      <a href="/import" {% if section == 'import' %}aria-current="page" class="font-semibold text-ink"{% endif %}>Import</a>
     </nav>
     <span class="flex-1 text-right text-xs text-ink-2">data: <span class="mono">{{ dataDir }}</span></span>
   </header>

@@ -1,0 +1,114 @@
+{% extends "layout.njk" %}
+{% block body %}
+{% set f = view.filters %}
+<div class="flex flex-1 flex-col">
+  <div class="flex flex-wrap items-center gap-3 border-b border-white/10 bg-surface px-4 py-2.5">
+    <h1 class="text-[15px] font-semibold">Import candidates</h1>
+    <span class="flex-1 text-xs text-ink-2">
+      {% if view.sources.length %}{% for s in view.sources %}{{ s.source }}: last sync {{ s.lastSyncAt }} · {{ s.scanned }} threads{% if not loop.last %} · {% endif %}{% endfor %}{% else %}Nothing synced yet.{% endif %}
+    </span>
+    <span class="chip chip-plain">Pending <b>{{ view.counts.pending }}</b></span>
+    <span class="chip chip-plain">Accepted <b>{{ view.counts.accepted }}</b></span>
+    <span class="chip chip-plain">Dismissed <b>{{ view.counts.dismissed }}</b></span>
+  </div>
+
+  <section class="border-b border-white/10 px-4 py-3" aria-labelledby="h-sync">
+    <h2 id="h-sync" class="sr-only">Sync from a server</h2>
+    <form id="sync-form" method="post" action="/import/sync" class="flex flex-wrap items-end gap-2">
+      <div class="min-w-[280px] flex-1">
+        <label class="label" for="baseUrl">Harness API base URL</label>
+        <input class="input mono" id="baseUrl" name="baseUrl" type="url" required value="{{ baseUrl }}" placeholder="https://harness.example.com">
+      </div>
+      <button class="btn btn-primary" type="submit" id="sync-button">Sync threads</button>
+      <button class="btn" type="button" id="sync-stop" hidden>Stop</button>
+    </form>
+    <p id="sync-progress" class="hint" role="status" aria-live="polite"></p>
+    <p class="hint">Plain HTTP, no credentials are sent. Thread text is fetched when you open a thread and is never saved to disk by the index.</p>
+    {% for s in view.sources %}{% if s.apiVersionNote %}<p class="notice">{{ s.source }}: {{ s.apiVersionNote }}</p>{% endif %}{% endfor %}
+    {% if view.recovered %}<p class="notice" role="alert">The cache file could not be read and was set aside as threads.js.bad. Sync again to rebuild it.</p>{% endif %}
+    {% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+  </section>
+
+  <div class="grid flex-1 grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)_330px]">
+    <section class="border-white/10 bg-surface lg:border-r" aria-label="Threads">
+      <form method="get" action="/import" class="grid gap-2 border-b border-grid p-3" aria-label="Filter threads">
+        <div class="grid grid-cols-4 gap-0.5" role="group" aria-label="Status">
+          {% for s in [['pending','Pending'],['accepted','Accepted'],['dismissed','Dismissed'],['all','All']] %}
+          <label class="btn text-center" style="{% if f.status == s[0] %}border-color: var(--color-accent); background: var(--color-sel);{% endif %}"><input class="sr-only" type="radio" name="status" value="{{ s[0] }}" {% if f.status == s[0] %}checked{% endif %}>{{ s[1] }}</label>
+          {% endfor %}
+        </div>
+        <input class="input" type="search" name="q" value="{{ f.q }}" placeholder="Search titles" aria-label="Search titles">
+        <div class="grid grid-cols-2 gap-2">
+          <select class="input" name="model" aria-label="Model"><option value="">All models</option>{% for m in view.models %}<option {% if f.model == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+          <select class="input" name="provider" aria-label="Provider"><option value="">All providers</option>{% for p in view.providers %}<option {% if f.provider == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select>
+        </div>
+        <button class="btn" type="submit">Apply filters</button>
+      </form>
+      {% for r in view.rows %}
+      <a class="item" href="/import?{{ {status: f.status, q: f.q, model: f.model, provider: f.provider, selected: r.key} | urlencode }}" {% if view.selected and view.selected.key == r.key %}aria-current="true"{% endif %}>
+        <div class="flex justify-between gap-2 text-[13px] font-semibold"><span>{{ r.title or r.id }}</span></div>
+        <div class="hint">{{ r.model or 'model unknown' }} · {{ r.updatedAt }}</div>
+      </a>
+      {% else %}
+      <p class="p-6 text-center text-ink-2">Nothing here. Change the filters, or sync again.</p>
+      {% endfor %}
+    </section>
+
+    <section class="min-w-0 px-5 py-4" aria-label="Thread">
+      {% if reader and reader.ok %}
+        <h2 class="mb-2 text-base font-semibold">{{ reader.entry.title or reader.entry.id }}</h2>
+        {% if reader.redactions %}<p class="notice">{{ reader.redactions }} credential-like value(s) hidden in this view.</p>{% endif %}
+        {% for m in reader.messages %}
+          {% if m.kind == 'user' %}
+          <div class="msg msg-user"><div class="who"><span>User</span><span class="mono">#{{ m.seq }}</span></div><div class="bubble">{{ m.text }}</div></div>
+          {% elif m.kind == 'assistant' %}
+          <div class="msg {% if m.superseded %}msg-superseded{% endif %}">
+            <div class="who"><span>Assistant</span>{% if m.model %}<span class="mono">{{ m.model }}</span>{% endif %}<span class="mono">#{{ m.seq }}</span>{% if m.status == 'error' %}<span class="err">error</span>{% endif %}{% if m.superseded %}<span>retried over</span>{% endif %}</div>
+            <div class="bubble">{{ m.text or '(no text)' }}</div>
+            {% if view.selected.review.status == 'pending' %}
+            <form method="post" action="/import/thread/{{ reader.entry.key | urlencode }}/accept" class="mt-1">
+              <input type="hidden" name="seq" value="{{ m.seq }}">
+              <button class="btn" type="submit">Make an eval from this reply</button>
+            </form>
+            {% endif %}
+          </div>
+          {% elif m.kind == 'tool_call' %}
+          <details class="toolcall"><summary>{{ m.tool.name }}</summary><pre>{{ m.tool.args }}
+→ {{ m.tool.result }}</pre></details>
+          {% endif %}
+        {% endfor %}
+      {% elif reader %}
+        <p class="err" role="alert">{{ reader.message }}</p>
+      {% else %}
+        <p class="p-10 text-center text-ink-2">Pick a thread from the list.</p>
+      {% endif %}
+    </section>
+
+    <aside class="border-white/10 bg-surface p-4 lg:border-l" aria-label="Review">
+      {% if view.selected %}
+        <h3 class="side-title">Thread</h3>
+        <dl class="text-[13px]">
+          <dt class="hint">Source</dt><dd class="mono">{{ view.selected.source }}</dd>
+          <dt class="hint mt-2">Id</dt><dd class="mono break-all">{{ view.selected.id }}</dd>
+          <dt class="hint mt-2">Model</dt><dd>{{ view.selected.model or 'unknown' }}</dd>
+          <dt class="hint mt-2">Status</dt><dd>{{ view.selected.review.status }}{% if view.selected.review.acceptedEvalId %} → <a href="/evals/{{ view.selected.review.acceptedEvalId }}">{{ view.selected.review.acceptedEvalId }}</a>{% endif %}{% if view.selected.review.dismissReason %} ({{ view.selected.review.dismissReason }}){% endif %}</dd>
+        </dl>
+        {% if view.selected.review.status == 'pending' %}
+        <h3 class="side-title mt-4">Dismiss</h3>
+        <form method="post" action="/import/thread/{{ view.selected.key | urlencode }}/dismiss" class="grid gap-2">
+          <label class="label" for="reason">Reason</label>
+          <select class="input" id="reason" name="reason">
+            <option>Not interesting</option><option>Duplicate</option><option>Contains private content</option><option>Can't be expressed as a tool-call eval</option>
+          </select>
+          <button class="btn btn-danger" type="submit">Dismiss</button>
+        </form>
+        {% endif %}
+      {% else %}
+        <p class="hint">Select a thread to review it.</p>
+      {% endif %}
+      <form method="post" action="/import/undo" class="mt-4"><button class="btn" type="submit">Undo last change</button></form>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="/js/import.page.js"></script>{% endblock %}

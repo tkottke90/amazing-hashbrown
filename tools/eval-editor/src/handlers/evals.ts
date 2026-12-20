@@ -100,6 +100,8 @@ export interface EvalEditorView {
   validation: ValidationState | null;
   /** Set when the file on disk does not load: its error and its text, so it can be fixed. */
   loadError: { message: string; text: string } | null;
+  /** Credential-like text removed from an imported thread draft (kind and location only). */
+  redactions: { kind: string; path: string }[];
   tab: 'checks' | 'yaml' | 'runs' | 'validation';
   clientData: {
     capabilities: { id: string; name: string; required: boolean }[];
@@ -121,6 +123,9 @@ export async function evalEditor(
     action?: string;
     errors?: Record<string, string>;
     tab?: string;
+    /** A ready-made draft (an imported thread) shown unsaved, with what redaction removed. */
+    draft?: EvalDraft;
+    redactions?: { kind: string; path: string }[];
   } = {},
 ): Promise<EvalEditorResult> {
   const ws = await loadWorkspace(store);
@@ -138,6 +143,8 @@ export async function evalEditor(
   if (opts.entries) {
     draft = evalDraftFromEntries(opts.entries);
     if (opts.action) draft = applyDraftAction(draft, opts.action);
+  } else if (opts.draft) {
+    draft = opts.draft;
   } else if (stored) {
     draft = evalToDraft(stored);
   } else {
@@ -178,6 +185,7 @@ export async function evalEditor(
     pastRuns: id ? resultsForEval(ws.reports, id) : [],
     validation: stored ? validationStatus(stored, ws.ledger) : null,
     loadError,
+    redactions: opts.redactions ?? [],
     tab: requested,
     clientData: {
       capabilities: ws.capabilities.map((c) => ({ id: c.id, name: c.name, required: c.required })),

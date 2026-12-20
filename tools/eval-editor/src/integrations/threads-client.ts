@@ -61,6 +61,23 @@ async function getJson(fetchFn: typeof fetch, url: string, signal?: AbortSignal)
   }
 }
 
+/** One thread's full detail, for the reader and for accept. Held in memory only, never cached. */
+export async function fetchThreadDetail(
+  fetchFn: typeof fetch,
+  baseUrl: string,
+  id: string,
+  signal?: AbortSignal,
+): Promise<ThreadDetail> {
+  const body = await getJson(
+    fetchFn,
+    `${normalizeBaseUrl(baseUrl)}/api/v1/threads/${encodeURIComponent(id)}`,
+    signal,
+  );
+  const parsed = ThreadDetailSchema.safeParse(body);
+  if (!parsed.success) throw new SyncError(`Thread ${id} came back in an unexpected shape.`);
+  return parsed.data;
+}
+
 /**
  * Pulls thread summaries once, then thread details `batchSize` at a time, yielding after each
  * batch so a page can show progress. A failed detail is reported, never fatal. An unreachable host

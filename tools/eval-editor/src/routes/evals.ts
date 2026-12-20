@@ -8,9 +8,10 @@ import {
   saveEval,
 } from '../handlers/evals.js';
 import { bodyEntries, firstOf, type RawBody } from '../handlers/forms.js';
+import type { ImportService } from '../handlers/import.js';
 import { flashFrom, wrap } from './async.js';
 
-export function evalRoutes(store: Store): Router {
+export function evalRoutes(store: Store, imports?: ImportService): Router {
   const router = Router();
 
   router.get(
@@ -38,12 +39,18 @@ export function evalRoutes(store: Store): Router {
   router.get(
     '/evals/new',
     wrap(async (req, res) => {
-      const editor = await evalEditor(store, null);
+      // An imported thread arrives as a one-time token (the draft can be large and holds text).
+      const token = firstOf(req.query['from'] as string | string[] | undefined);
+      const held = token && imports ? imports.consumeDraft(token) : null;
+      const editor = await evalEditor(store, null, held ?? {});
       res.render('evals/editor', {
         title: 'New eval',
         section: 'evals',
         editor,
-        flash: flashFrom(req.query),
+        flash:
+          token && !held
+            ? 'That import link expired. Start again from Import.'
+            : flashFrom(req.query),
       });
     }),
   );
@@ -71,7 +78,13 @@ export function evalRoutes(store: Store): Router {
         });
       }
       const result = await saveEval(store, id, entries);
-      if (result.ok) return void res.redirect(`/evals/${result.id}?flash=saved`);
+      if (result.ok) {
+        const origin = entries.find(([key]) => key === 'originRef')?.[1] ?? '';
+        const kind = entries.find(([key]) => key === 'originKind')?.[1];
+        if (imports && kind === 'thread-export')
+          await imports.markAcceptedFromOrigin(origin, result.id);
+        return void res.redirect(`/evals/${result.id}?flash=saved`);
+      }
       if (result.view.state === 'missing')
         return void res.status(404).render('error', {
           title: 'Not found',

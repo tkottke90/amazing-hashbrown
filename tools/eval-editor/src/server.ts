@@ -7,6 +7,9 @@ import { checkLocalRequest } from './handlers/local-guard.js';
 import { configureViews } from './views.js';
 import { capabilityRoutes } from './routes/capabilities.js';
 import { evalRoutes } from './routes/evals.js';
+import { importRoutes } from './routes/import.js';
+import { createThreadCache } from './domain/thread-cache.js';
+import { createImportService, type ImportService } from './handlers/import.js';
 
 const TOOL_DIR = fileURLToPath(new URL('..', import.meta.url));
 
@@ -15,12 +18,14 @@ export interface AppOptions {
   port: number;
   dataDir: string;
   publicDir?: string;
+  imports: ImportService;
 }
 
 export function createApp({
   store,
   port,
   dataDir,
+  imports,
   publicDir = resolve(TOOL_DIR, 'public'),
 }: AppOptions): Express {
   const app = express();
@@ -43,7 +48,8 @@ export function createApp({
 
   app.get('/', (_req, res) => res.redirect('/capabilities'));
   app.use(capabilityRoutes(store));
-  app.use(evalRoutes(store));
+  app.use(evalRoutes(store, imports));
+  app.use(importRoutes(imports));
 
   app.use((_req, res) => {
     res.status(404).render('error', {
@@ -70,7 +76,13 @@ async function main(): Promise<void> {
   const store = createStore(nodeFileSystem, dataDir);
   await store.ensureDataDir();
   // 127.0.0.1, not 0.0.0.0: this tool writes files and has no login.
-  createApp({ store, port, dataDir }).listen(port, '127.0.0.1', () => {
+  // The thread index is a local cache (gitignored), never part of data/.
+  const cacheDir = resolve(process.env['EVAL_EDITOR_CACHE_DIR'] ?? resolve(TOOL_DIR, '.cache'));
+  const imports = createImportService({
+    cache: createThreadCache(nodeFileSystem, resolve(cacheDir, 'threads.js')),
+    fetch: globalThis.fetch,
+  });
+  createApp({ store, port, dataDir, imports }).listen(port, '127.0.0.1', () => {
     console.log(`Eval editor: http://localhost:${port}  (data: ${dataDir})`);
   });
 }

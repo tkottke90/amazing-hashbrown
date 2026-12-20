@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { deleteEvalById, emptyFilters, evalEditor, listEvals, saveEval } from './evals.js';
-import { evalToDraft, type EvalDraft } from '../domain/draft.js';
+import { emptyEvalDraft, evalToDraft, type EvalDraft } from '../domain/draft.js';
 import { contentHash } from '../domain/hash.js';
 import { seedStore } from '../test-support/seed.js';
 import { makeCapability, makeEval, makeUnassignedEval } from '../test-support/fixtures.js';
@@ -117,6 +117,35 @@ describe('evalEditor', () => {
     expect(view.draft.id).to.equal('c-rec');
     expect(view.yaml).to.contain('id: c-rec');
     expect(view.level).to.equal('recommended');
+  });
+
+  it(`shows an imported draft unsaved, with the redactions that were applied ${TestTypes.UNIT}`, async () => {
+    const draft = {
+      ...emptyEvalDraft(),
+      id: 'thread-abc-2',
+      name: 'Imported',
+      originKind: 'thread-export',
+      originRef: 'p/abc#2',
+    };
+    const view = await evalEditor(await seed(), null, {
+      draft,
+      redactions: [{ kind: 'api-key', path: 'turns[0].text' }],
+    });
+    if (view.state !== 'ok') throw new Error('expected ok');
+    expect(view.isNew).to.equal(true);
+    expect(view.draft.originRef).to.equal('p/abc#2');
+    expect(view.redactions).to.deep.equal([{ kind: 'api-key', path: 'turns[0].text' }]);
+  });
+
+  it(`still blocks saving an imported draft until it passes lint ${TestTypes.UNIT}`, async () => {
+    const draft = {
+      ...emptyEvalDraft(),
+      id: 'thread-abc-2',
+      originKind: 'thread-export',
+      originRef: 'p/abc#2',
+    };
+    const view = await evalEditor(await seed(), null, { draft });
+    expect(view.state === 'ok' && view.lint.blocksSave).to.equal(true);
   });
 
   it(`lists the other evals in the same capability as siblings ${TestTypes.UNIT}`, async () => {

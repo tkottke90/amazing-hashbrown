@@ -13,6 +13,10 @@ const FLASH: Record<string, (n: string) => string> = {
   renamed: (n) => `Saved. The new id was written to ${n} eval file(s).`,
   assigned: (n) => `Moved ${n} eval(s) into this capability.`,
   unassigned: () => 'Eval unassigned.',
+  synced: (n) => `Synced. ${n} thread(s) fetched or refreshed.`,
+  dismissed: () => 'Thread dismissed. Undo is available below.',
+  undone: () => 'Undone.',
+  'nothing-to-undo': () => 'Nothing to undo.',
   accepted: (n) => `Assigned ${n} eval(s) from suggestions.`,
 };
 
