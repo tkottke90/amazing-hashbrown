@@ -48,6 +48,7 @@ import { nodeFileSystem } from '../tools/eval-editor/src/domain/fs.js';
 import { contentHash } from '../tools/eval-editor/src/domain/hash.js';
 import {
   buildSuite,
+  describeNothingToRun,
   toScenarios,
   trialsFor,
   type AdaptedScenario,
@@ -109,7 +110,16 @@ const allEvals = entries.flatMap((e) => (e.state === 'ok' ? [e.eval] : []));
 const evals = values.capability
   ? allEvals.filter((e) => e.capability === values.capability)
   : allEvals;
-if (evals.length === 0) fail('There are no evals to run.', 2);
+if (evals.length === 0)
+  fail(
+    describeNothingToRun({
+      dataDir,
+      loadable: allEvals.length,
+      invalid: entries.flatMap((e) => (e.state === 'invalid' ? [e.id] : [])),
+      ...(values.capability ? { capability: values.capability } : {}),
+    }),
+    2,
+  );
 
 // An eval that expects a tool the harness never offers cannot test the model.
 const catalog = evalTools.map((t) => (t as { name: string }).name);

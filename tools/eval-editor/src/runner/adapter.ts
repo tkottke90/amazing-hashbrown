@@ -136,3 +136,20 @@ export function buildSuite(scenarios: AdaptedScenario[]): AdaptedSuite {
     scenarios,
   };
 }
+
+/** Why a run has nothing to run, in words that say what to do next. */
+export function describeNothingToRun(input: {
+  dataDir: string;
+  /** How many evals loaded. */
+  loadable: number;
+  /** Ids of eval files that failed to load. */
+  invalid: string[];
+  capability?: string;
+}): string {
+  const folder = `${input.dataDir}/evals`;
+  if (input.loadable > 0 && input.capability)
+    return `Capability "${input.capability}" has no evals.`;
+  if (input.invalid.length > 0)
+    return `${input.invalid.length} eval file(s) in ${folder} failed to load (${input.invalid.join(', ')}). Open /evals in the eval editor to see why.`;
+  return `No evals found in ${folder}. Create some in the eval editor (npm run tool:eval), or check --data-dir.`;
+}

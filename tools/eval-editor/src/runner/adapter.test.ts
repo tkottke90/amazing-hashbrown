@@ -1,5 +1,6 @@
 import { expect } from 'chai';
 import {
+  describeNothingToRun,
   buildSuite,
   parseCheckValue,
   toScenarios,
@@ -168,5 +169,29 @@ describe('buildSuite', () => {
     const suite = buildSuite(ok(makeEval()));
     expect(suite.suite).to.deep.include({ id: 'eval-editor', appliesHarnessSystemPrompt: true });
     expect(suite.scenarios).to.have.length(1);
+  });
+});
+
+describe('describeNothingToRun', () => {
+  const base = { dataDir: 'data', loadable: 0, invalid: [] as string[] };
+
+  it(`points at the eval editor when the folder has no evals ${TestTypes.UNIT}`, () => {
+    expect(describeNothingToRun(base)).to.contain('No evals found in data/evals');
+  });
+
+  it(`names the files that failed to load instead of saying there are none ${TestTypes.UNIT}`, () => {
+    const message = describeNothingToRun({ ...base, invalid: ['a', 'b'] });
+    expect(message).to.contain('2 eval file(s)');
+    expect(message).to.contain('a, b');
+  });
+
+  it(`says the capability is empty when other evals exist ${TestTypes.UNIT}`, () => {
+    expect(describeNothingToRun({ ...base, loadable: 3, capability: 'c' })).to.equal(
+      'Capability "c" has no evals.',
+    );
+  });
+
+  it(`does not blame the capability when nothing loaded at all ${TestTypes.UNIT}`, () => {
+    expect(describeNothingToRun({ ...base, capability: 'c' })).to.contain('No evals found');
   });
 });

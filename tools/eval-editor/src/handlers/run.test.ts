@@ -117,7 +117,18 @@ describe('startRun', () => {
   it(`refuses when there is nothing to run ${TestTypes.UNIT}`, async () => {
     const d = await deps({ capabilities: [makeCapability({ id: 'empty' })], evals: [] });
     const result = await startRun(d, { provider: 'ollama', capability: 'empty' });
-    expect(result).to.deep.equal({ ok: false, error: 'There are no evals to run.' });
+    expect(result.ok).to.equal(false);
+    if (!result.ok) expect(result.error).to.contain('No evals found in /data/evals');
+  });
+
+  it(`names eval files that failed to load rather than saying there are none ${TestTypes.UNIT}`, async () => {
+    const d = await deps({
+      capabilities: [makeCapability({ id: 'c' })],
+      files: { '/data/evals/broken.yaml': 'id: [unclosed' },
+    });
+    const result = await startRun(d, { provider: 'ollama', capability: '' });
+    expect(result.ok).to.equal(false);
+    if (!result.ok) expect(result.error).to.contain('failed to load (broken)');
   });
 
   it(`refuses a second run while one is active ${TestTypes.UNIT}`, async () => {

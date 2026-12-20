@@ -1,7 +1,7 @@
 import { isValidId, type Capability, type Eval } from '../domain/schemas.js';
 import type { Store } from '../domain/store.js';
 import type { RunManager, RunRecord, SpawnSpec } from '../integrations/run-process.js';
-import { toScenarios, trialsFor } from '../runner/adapter.js';
+import { describeNothingToRun, toScenarios, trialsFor } from '../runner/adapter.js';
 import { loadWorkspace } from './shared.js';
 
 // The Run page's logic. Providers come from the runner script itself, so the page only ever offers
@@ -106,7 +106,16 @@ export async function startRun(
       return { ok: false, error: 'That capability does not exist.' };
     evals = evals.filter((e) => e.capability === form.capability);
   }
-  if (evals.length === 0) return { ok: false, error: 'There are no evals to run.' };
+  if (evals.length === 0)
+    return {
+      ok: false,
+      error: describeNothingToRun({
+        dataDir: deps.dataDir,
+        loadable: ws.evals.length,
+        invalid: ws.invalid.map((i) => i.id),
+        ...(form.capability ? { capability: form.capability } : {}),
+      }),
+    };
   for (const ev of evals) {
     const adapted = toScenarios(ev, trialsFor(ev, ws.capabilities));
     if (!adapted.ok) return { ok: false, error: adapted.message };
