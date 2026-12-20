@@ -9,7 +9,7 @@ import { SqliteSaver } from '@langchain/langgraph-checkpoint-sqlite';
 import { emptyCheckpoint } from '@langchain/langgraph-checkpoint';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { HumanMessage } from '@langchain/core/messages';
-import { ThreadStore } from '../../services/thread-store.js';
+import { ThreadStore, type ThreadMessageRecord } from '../../services/thread-store.js';
 import { WakeupStore } from '../../services/wakeup-store.js';
 import { ToolSettingsStore } from '../../services/tool-settings-store.js';
 import type { CatalogEntry } from '../../agents/tool-catalog.js';
@@ -19,6 +19,7 @@ import { getEvalExportHandler, postEvalExportHandler } from './threads.handlers.
 import { SuiteSchema } from '@tkottke90/evaluations';
 import { parse as parseYaml } from 'yaml';
 import {
+  toClientMessage,
   listThreadsHandler,
   getThreadHandler,
   renameThreadHandler,
@@ -120,6 +121,64 @@ function makeToolsStores(): {
 }
 
 describe('routes/v1/threads.handlers', () => {
+  describe('toClientMessage', () => {
+    // Only the fields a test cares about are overridden; everything else is a
+    // neutral default so each test states exactly what it is checking.
+    function record(overrides: Partial<ThreadMessageRecord> = {}): ThreadMessageRecord {
+      return {
+        id: 'm1',
+        threadId: 't1',
+        seq: 1,
+        kind: 'assistant',
+        status: null,
+        retryOf: null,
+        checkpointId: null,
+        payload: { content: 'hi' },
+        provider: null,
+        model: null,
+        createdAt: '2026-12-20T00:00:00.000Z',
+        updatedAt: '2026-12-20T00:00:00.000Z',
+        ...overrides,
+      };
+    }
+
+    it(`includes provider and model when the row has them, so a reader can attribute a reply to a model [unit]`, () => {
+      const out = toClientMessage(record({ provider: 'lemonade', model: 'glm-4.7-flash' }));
+      expect(out.provider).to.equal('lemonade');
+      expect(out.model).to.equal('glm-4.7-flash');
+    });
+
+    it(`omits provider and model when null, so absent means unknown rather than a null claim [unit]`, () => {
+      const out = toClientMessage(record());
+      expect(out).to.not.have.property('provider');
+      expect(out).to.not.have.property('model');
+    });
+
+    it(`includes retryOf on a retry row so the replacement can be linked to the failed attempt [unit]`, () => {
+      const out = toClientMessage(record({ retryOf: 'failed-1' }));
+      expect(out.retryOf).to.equal('failed-1');
+    });
+
+    it(`omits retryOf when the row is not a retry [unit]`, () => {
+      expect(toClientMessage(record())).to.not.have.property('retryOf');
+    });
+
+    it(`lets the column win over a payload key of the same name [unit]`, () => {
+      const out = toClientMessage(
+        record({ model: 'column-model', payload: { content: 'x', model: 'payload-model' } }),
+      );
+      expect(out.model).to.equal('column-model');
+    });
+
+    it(`keeps status and superseded behaviour unchanged [unit]`, () => {
+      const out = toClientMessage(record({ status: 'error', superseded: true }));
+      expect(out.status).to.equal('error');
+      expect(out.superseded).to.equal(true);
+      expect(out.id).to.equal('m1');
+      expect(out.seq).to.equal(1);
+    });
+  });
+
   describe('listThreadsHandler', () => {
     let store: ThreadStore;
     let dir: string;

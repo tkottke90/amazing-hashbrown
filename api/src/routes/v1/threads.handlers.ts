@@ -57,6 +57,13 @@ export function toClientMessage(record: ThreadMessageRecord): Record<string, unk
     kind: record.kind,
     seq: record.seq,
     ...(record.status !== null ? { status: record.status } : {}),
+    // Mirror the row's provider/model/retry_of columns (never stored in the
+    // payload). Omitted when null: absent means unknown or not applicable —
+    // only assistant rows carry a model, only a retry row carries retryOf.
+    // After the payload spread so the column wins over a same-named key.
+    ...(record.provider !== null ? { provider: record.provider } : {}),
+    ...(record.model !== null ? { model: record.model } : {}),
+    ...(record.retryOf !== null ? { retryOf: record.retryOf } : {}),
     ...(record.superseded ? { superseded: true } : {}),
   };
 }
