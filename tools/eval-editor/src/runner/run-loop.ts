@@ -37,6 +37,32 @@ export interface RunTrialsOptions {
   execute: (scenario: AdaptedScenario) => Promise<TrialOutcome>;
   signal?: AbortSignal;
   onEvent?: (event: RunEvent) => void;
+  /**
+   * How many times to try again when a trial errors (a dropped request, a timeout, a thrown
+   * exception). An error says nothing about the model, so it should not decide a verdict. A
+   * trial that fails the check is never retried. Default 2.
+   */
+  retries?: number;
+}
+
+const ERROR_CATEGORY = 'model-error';
+
+const isError = (outcome: TrialOutcome): boolean =>
+  !outcome.passed && outcome.failureCategory === ERROR_CATEGORY;
+
+async function attempt(
+  execute: RunTrialsOptions['execute'],
+  scenario: AdaptedScenario,
+): Promise<TrialOutcome> {
+  try {
+    return await execute(scenario);
+  } catch (error) {
+    return {
+      passed: false,
+      failureCategory: ERROR_CATEGORY,
+      transcript: error instanceof Error ? error.message : String(error),
+    };
+  }
 }
 
 export async function runTrials(
@@ -53,15 +79,10 @@ export async function runTrials(
     if (signal?.aborted) return { trials, cancelled: true };
     const { evalId, trial } = splitScenarioId(scenario.id);
     const startedAt = new Date().toISOString();
-    let outcome: TrialOutcome;
-    try {
-      outcome = await options.execute(scenario);
-    } catch (error) {
-      outcome = {
-        passed: false,
-        failureCategory: 'model-error',
-        transcript: error instanceof Error ? error.message : String(error),
-      };
+    let outcome = await attempt(options.execute, scenario);
+    for (let retry = 0; retry < (options.retries ?? 2) && isError(outcome); retry++) {
+      if (signal?.aborted) break;
+      outcome = await attempt(options.execute, scenario);
     }
     trials.push({ evalId, trial, startedAt, ...outcome });
     emit({

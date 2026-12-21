@@ -20,6 +20,8 @@ const HEADER = [
   'verdict: the overall answer. Required capabilities failing = "Not compatible".',
   'An eval passes only if every trial passed. evals[].lastFailingTrial is what the model did.',
   'evals[].expect says what a pass looks like; evals[].input is what the model was given.',
+  'outcome: passed, flaky (some trials passed, some failed: a prompt or sampling problem) or failing',
+  '(no trial passed: a capability gap). A trial with failureCategory model-error is a transport error.',
   'editedSinceRun: true means the eval was changed after this run, so its result may be stale.',
 ]
   .map((line) => `# ${line}`)
@@ -42,6 +44,7 @@ export function reportToAgentYaml(input: ReportExportInput): string {
       ...(ev ? { purpose: ev.purpose } : {}),
       capability: capabilityOf.get(cell.evalId) ?? null,
       passed: cell.passed,
+      outcome: cell.passed ? 'passed' : cell.passedTrials > 0 ? 'flaky' : 'failing',
       trials: { passed: cell.passedTrials, total: cell.trials.length, each: cell.trials },
       ...(cell.failureCategory ? { failureCategory: cell.failureCategory } : {}),
       editedSinceRun: cell.changed,

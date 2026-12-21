@@ -123,4 +123,93 @@ describe('runTrials', () => {
       transcript: 'Which wiki?',
     });
   });
+
+  describe('errored trials', () => {
+    const error = (message = '[scenario error] Request was aborted.') => ({
+      passed: false,
+      failureCategory: 'model-error',
+      transcript: message,
+    });
+
+    it(`retries an errored trial and records the retry's result ${TestTypes.UNIT}`, async () => {
+      let calls = 0;
+      const out = await runTrials({
+        runId: 'r',
+        scenarios: [scenario('a#1')],
+        execute: async () => (++calls === 1 ? error() : { passed: true }),
+      });
+      expect(calls).to.equal(2);
+      expect(out.trials[0]?.passed).to.equal(true);
+    });
+
+    it(`gives up after the retries and keeps the error visible ${TestTypes.UNIT}`, async () => {
+      let calls = 0;
+      const out = await runTrials({
+        runId: 'r',
+        scenarios: [scenario('a#1')],
+        execute: async () => {
+          calls++;
+          return error();
+        },
+      });
+      expect(calls).to.equal(3);
+      expect(out.trials[0]).to.include({ passed: false, failureCategory: 'model-error' });
+    });
+
+    it(`retries a thrown exception the same way ${TestTypes.UNIT}`, async () => {
+      let calls = 0;
+      const out = await runTrials({
+        runId: 'r',
+        scenarios: [scenario('a#1')],
+        execute: async () => {
+          if (++calls === 1) throw new Error('socket hang up');
+          return { passed: true };
+        },
+      });
+      expect(out.trials[0]?.passed).to.equal(true);
+    });
+
+    it(`never retries a trial that simply failed its check ${TestTypes.UNIT}`, async () => {
+      let calls = 0;
+      await runTrials({
+        runId: 'r',
+        scenarios: [scenario('a#1')],
+        execute: async () => {
+          calls++;
+          return { passed: false, failureCategory: 'no_tool_call' };
+        },
+      });
+      expect(calls).to.equal(1);
+    });
+
+    it(`does not retry once the run has been cancelled ${TestTypes.UNIT}`, async () => {
+      const abort = new AbortController();
+      let calls = 0;
+      await runTrials({
+        runId: 'r',
+        scenarios: [scenario('a#1')],
+        signal: abort.signal,
+        execute: async () => {
+          calls++;
+          abort.abort();
+          return error();
+        },
+      });
+      expect(calls).to.equal(1);
+    });
+
+    it(`honours a retries option of zero ${TestTypes.UNIT}`, async () => {
+      let calls = 0;
+      await runTrials({
+        runId: 'r',
+        scenarios: [scenario('a#1')],
+        retries: 0,
+        execute: async () => {
+          calls++;
+          return error();
+        },
+      });
+      expect(calls).to.equal(1);
+    });
+  });
 });

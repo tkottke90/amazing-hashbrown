@@ -144,6 +144,24 @@ describe('reportExport', () => {
     expect(doc['evals'].map((e: { id: string }) => e.id)).to.deep.equal(['b', 'a']);
   });
 
+  it(`labels each eval passed, flaky or failing so a reader can tell noise from a gap ${TestTypes.UNIT}`, async () => {
+    const three = ['a', 'b', 'c'].map((id) => makeEval({ id, capability: 'c' }));
+    const store = await seedStore({ capabilities, evals: three });
+    await store.writeReport({
+      runId: 'r3',
+      model: 'm',
+      startedAt: '2026-02-01T00:00:00Z',
+      results: [
+        { evalId: 'a', trials: [true, true] },
+        { evalId: 'b', trials: [true, false] },
+        { evalId: 'c', trials: [false, false] },
+      ],
+    });
+    const doc = parse((await reportExport(store, 'r3'))?.yaml ?? '') as Doc;
+    const outcomes = Object.fromEntries(doc['evals'].map((e: Doc) => [e['id'], e['outcome']]));
+    expect(outcomes).to.deep.equal({ a: 'passed', b: 'flaky', c: 'failing' });
+  });
+
   it(`returns null for an unknown run or a path-escaping id ${TestTypes.UNIT}`, async () => {
     const store = await seeded(report('r1', true));
     expect(await reportExport(store, 'nope')).to.equal(null);

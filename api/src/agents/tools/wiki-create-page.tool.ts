@@ -33,13 +33,7 @@ const WikiCreatePageSchema = z.object({
         '"comparison" for content contrasting two or more things, "query" for a captured ' +
         'question-and-answer, "summary" for a higher-level rollup.',
     ),
-  tags: z
-    .array(z.string())
-    .optional()
-    .describe(
-      "Tags for the new page, as an array of short strings, e.g. ['groceries', 'weekly']. " +
-        'Include it whenever the user names tags for the page.',
-    ),
+  tags: z.array(z.string()).optional().describe('Tags for the new page.'),
   confidence: z
     .enum(['high', 'medium', 'low'])
     .optional()
