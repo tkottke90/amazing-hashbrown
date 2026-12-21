@@ -6,7 +6,8 @@
 {% block body %}
 <main class="mx-auto w-full max-w-[1180px] flex-1 p-5">
   <p class="hint"><a href="/reports">← Reports</a></p>
-  <h1 class="text-lg font-semibold">{{ view.report.model }} <span class="text-sm font-normal text-ink-2">{% if view.report.provider %}{{ view.report.provider }} · {% endif %}<span class="mono">{{ view.report.runId }}</span></span></h1>
+  <h1 class="text-lg font-semibold">{{ view.report.model }} <span class="text-sm font-normal text-ink-2">{% if view.report.provider %}{{ view.report.provider }} · {% endif %}<span class="mono">{{ view.report.runId }}</span></span>
+    <a class="btn ml-3 text-sm" href="/reports/{{ view.report.runId }}/export.yaml" download>Export YAML</a></h1>
 
   <section class="card mt-3" aria-labelledby="h-verdict">
     <h2 id="h-verdict" class="sr-only">Verdict</h2>

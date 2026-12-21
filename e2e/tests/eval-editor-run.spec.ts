@@ -151,6 +151,14 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
     await page.getByRole('link', { name: 'Open report' }).click();
     await expect(page.getByTestId('verdict')).toContainText('Not compatible');
     await expect(page.getByText('Required, failing:')).toContainText('req-tools');
+    // The YAML export is one document an agent can read: verdict, failing eval, its transcript.
+    const exported = await page.request.get(`/reports/${runIds[1]}/export.yaml`);
+    expect(exported.status()).toBe(200);
+    expect(exported.headers()['content-disposition']).toContain(`${runIds[1]}.yaml`);
+    const yamlText = await exported.text();
+    expect(yamlText).toContain('label: Not compatible');
+    expect(yamlText).toContain('lastFailingTrial');
+    await expect(page.getByRole('link', { name: 'Export YAML' })).toBeVisible();
     await expect(page.getByText('prose_question').first()).toBeVisible();
 
     // 2b. A second model of the same provider: the list follows the provider.

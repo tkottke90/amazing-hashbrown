@@ -1,5 +1,6 @@
 import { expect } from 'chai';
-import { compareView, reportList, reportView } from './reports.js';
+import { parse } from 'yaml';
+import { compareView, reportExport, reportList, reportView } from './reports.js';
 import { computeDataHash } from '../runner/report.js';
 import { seedStore } from '../test-support/seed.js';
 import { makeCapability, makeEval } from '../test-support/fixtures.js';
@@ -83,5 +84,69 @@ describe('compareView', () => {
   it(`refuses to compare a run with itself ${TestTypes.UNIT}`, async () => {
     const result = await compareView(await seeded(report('old', true)), 'old', 'old');
     expect(result.ok).to.equal(false);
+  });
+});
+
+// The exported document, read back loosely: the test asserts on the fields it cares about.
+type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+describe('reportExport', () => {
+  it(`puts the verdict, the failing eval's definition and its transcript in one document ${TestTypes.UNIT}`, async () => {
+    const store = await seeded(
+      report('r1', false, {
+        provider: 'p',
+        results: [
+          {
+            evalId: 'a',
+            trials: [true, false],
+            failureCategory: 'wrong_tool',
+            transcript: 'Called: x',
+          },
+        ],
+      }),
+    );
+    const out = await reportExport(store, 'r1');
+    expect(out?.filename).to.equal('r1.yaml');
+    const doc = parse(out?.yaml ?? '') as Doc;
+    expect(doc['run']).to.include({ id: 'r1', provider: 'p', model: 'm', status: 'complete' });
+    expect(doc['verdict']).to.include({ label: 'Not compatible', provisional: false });
+    expect(doc['capabilities'][0]).to.include({
+      id: 'c',
+      level: 'required',
+      scorePercent: 0,
+      passes: false,
+    });
+    const entry = doc['evals'][0];
+    expect(entry).to.include({
+      id: 'a',
+      passed: false,
+      failureCategory: 'wrong_tool',
+      lastFailingTrial: 'Called: x',
+    });
+    expect(entry.trials).to.deep.equal({ passed: 1, total: 2, each: [true, false] });
+    expect(entry.input[0]).to.include({ kind: 'user' });
+    expect(entry.expect).to.have.property('tool');
+  });
+
+  it(`lists failing evals before passing ones ${TestTypes.UNIT}`, async () => {
+    const two = [makeEval({ id: 'a', capability: 'c' }), makeEval({ id: 'b', capability: 'c' })];
+    const store = await seedStore({ capabilities, evals: two });
+    await store.writeReport({
+      runId: 'r2',
+      model: 'm',
+      startedAt: '2026-02-01T00:00:00Z',
+      results: [
+        { evalId: 'a', trials: [true] },
+        { evalId: 'b', trials: [false] },
+      ],
+    });
+    const doc = parse((await reportExport(store, 'r2'))?.yaml ?? '') as Doc;
+    expect(doc['evals'].map((e: { id: string }) => e.id)).to.deep.equal(['b', 'a']);
+  });
+
+  it(`returns null for an unknown run or a path-escaping id ${TestTypes.UNIT}`, async () => {
+    const store = await seeded(report('r1', true));
+    expect(await reportExport(store, 'nope')).to.equal(null);
+    expect(await reportExport(store, '../x')).to.equal(null);
   });
 });

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { firstOf } from '../handlers/forms.js';
-import { compareView, reportList, reportView } from '../handlers/reports.js';
+import { compareView, reportExport, reportList, reportView } from '../handlers/reports.js';
 import type { Store } from '../domain/store.js';
 import { wrap } from './async.js';
 
@@ -31,6 +31,22 @@ export function reportRoutes(store: Store): Router {
         picked: { a, b },
         asked: Boolean(a || b),
       });
+    }),
+  );
+
+  // Registered before /reports/:runId so ".yaml" is never read as part of a run id.
+  router.get(
+    '/reports/:runId/export.yaml',
+    wrap(async (req, res) => {
+      const out = await reportExport(store, firstOf(req.params['runId']));
+      if (!out) {
+        res.status(404).type('text/plain').send('There is no report with that id.');
+        return;
+      }
+      res
+        .type('text/yaml; charset=utf-8')
+        .set('Content-Disposition', `attachment; filename="${out.filename}"`)
+        .send(out.yaml);
     }),
   );
 

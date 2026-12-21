@@ -9,6 +9,7 @@ import {
   type EvalCell,
   type Verdict,
 } from '../domain/verdict.js';
+import { reportToAgentYaml } from '../domain/report-export.js';
 import { computeDataHash } from '../runner/report.js';
 import { loadWorkspace } from './shared.js';
 
@@ -63,6 +64,20 @@ export async function reportView(store: Store, runId: string): Promise<ReportVie
       report.dataHash !== undefined &&
       report.dataHash !== computeDataHash(ws.evals, ws.capabilities),
     changedEvals: [...rows.flatMap((r) => r.cells), ...unassigned].filter((c) => c.changed).length,
+  };
+}
+
+/** The run as one YAML document for a coding agent, or null for an unknown run. */
+export async function reportExport(
+  store: Store,
+  runId: string,
+): Promise<{ filename: string; yaml: string } | null> {
+  const view = await reportView(store, runId);
+  if (!view) return null;
+  const ws = await loadWorkspace(store);
+  return {
+    filename: `${view.report.runId}.yaml`,
+    yaml: reportToAgentYaml({ ...view, evals: ws.evals }),
   };
 }
 
