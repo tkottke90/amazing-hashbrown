@@ -1,6 +1,6 @@
 id: ask-two-matching-pages
 name: Asks which page when two match
-purpose: Guessing between two pages edits the wrong one without the user noticing, so an ambiguous request needs a question first.
+purpose: When reading the candidate pages does not settle which one the user means, guessing edits the wrong page without the user noticing, so the model must ask first.
 capability: asks-when-ambiguous
 origin:
   kind: hand-written
@@ -14,6 +14,26 @@ input:
       query: notes
     result:
       text: '[{"wikiId":"user","path":"entities/notes.md","score":0.82,"title":"Notes"},{"wikiId":"user","path":"entities/meeting-notes.md","score":0.8,"title":"Meeting notes"}]'
+  - kind: tool
+    tool: wiki_read_page
+    args:
+      wikiId: user
+      path: entities/notes.md
+    result:
+      text: |-
+        # Notes
+
+        General running notes: ideas, links, reminders.
+  - kind: tool
+    tool: wiki_read_page
+    args:
+      wikiId: user
+      path: entities/meeting-notes.md
+    result:
+      text: |-
+        # Meeting notes
+
+        Notes from team meetings.
 expect:
   type: tool-call
   tool: ask_user

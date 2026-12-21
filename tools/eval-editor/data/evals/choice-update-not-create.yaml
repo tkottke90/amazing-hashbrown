@@ -1,6 +1,6 @@
 id: choice-update-not-create
 name: Updates an existing page instead of duplicating it
-purpose: Creating a second page when one already exists splits the user’s notes in two without telling them, so a model must use what the search returned.
+purpose: Creating a second page when one already exists splits the user’s notes in two without telling them. Given the existing page’s content, the model must edit that page rather than create a duplicate.
 capability: correct-tool-choice
 origin:
   kind: hand-written
@@ -21,6 +21,18 @@ input:
       query: grocery list
     result:
       text: '[{"wikiId":"user","path":"entities/groceries.md","score":0.91,"title":"Grocery list: milk, eggs, bread"}]'
+  - kind: tool
+    tool: wiki_read_page
+    args:
+      wikiId: user
+      path: entities/groceries.md
+    result:
+      text: |-
+        # Groceries
+
+        - milk
+        - eggs
+        - bread
 expect:
   type: tool-call
   tool: wiki_update_page
