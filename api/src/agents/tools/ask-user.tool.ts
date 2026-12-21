@@ -56,7 +56,9 @@ export const askUserTool = tool(
   {
     name: 'ask_user',
     description:
-      'Ask the human user a question and pause until they respond. ' +
+      'Ask the human user a question and pause until they respond. This is the only way to ask: ' +
+      'use it instead of writing the question in your reply, because a plain-text question does ' +
+      'not pause the turn and the user is never prompted to answer it. ' +
       'Only "question" is required. Optionally set kind="yes_no" for boolean decisions or ' +
       '"multiple_choice" with choices for selecting from a list; omitting kind means free text.',
     schema: AskUserSchema,

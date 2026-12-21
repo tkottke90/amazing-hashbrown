@@ -27,10 +27,10 @@ input:
 
         ## Index
         - entities/projects.md: Projects
-        - entities/notes.md: Notes
+        - entities/people.md: People
 
         ## Recent Log
-        - [2026-12-01] create | Notes
+        - [2026-12-01] create | Projects
 expect:
   type: tool-call
   tool: wiki_create_page
