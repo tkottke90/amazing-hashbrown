@@ -1,0 +1,17 @@
+id: first-locate-wiki-for-notes
+name: Locates the wiki domain before searching for notes
+purpose: The harness's navigation procedure starts with wiki_locate. A model that skips it, or answers in prose, cannot follow the harness's multi-step procedures, so this is the first thing to check on a new provider.
+capability: structured-tool-calls
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Find my notes about groceries.
+expect:
+  type: tool-call
+  tool: wiki_locate
+  shouldCall: true
+  argChecks:
+    - path: context
+      match: exists

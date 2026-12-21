@@ -59,6 +59,8 @@ npm run eval:run -- --list-providers                                       # nam
 
 Protocol (stdout, one JSON object per line; everything else goes to stderr): `start {runId,total,evals}`, `progress {done,total,evalId,trial,passed}`, `finish {runId,status}`, `error {message}`; `--list-providers` prints one JSON array. SIGTERM stops between trials and still writes a partial report with `status: cancelled`. The Run page spawns `node --import tsx`, not `npx tsx`, so that signal reaches the script.
 
+Evals exercise the whole harness (system prompt and tool descriptions), so expect the tool the harness steers toward, not what a bare model might pick: for a notes lookup that is `wiki_locate` before `wiki_search`.
+
 Arg-check values in an eval (`argChecks[].value`) are text. The runner reads them as: `exists` — no value; `contains` — the raw text; `equals` — a number, boolean or null if the text is that JSON, otherwise a string (a quoted JSON string forces a string); `oneOf` — a JSON array, or comma-separated items each read like `equals`.
 
 A run needs at least one eval in the data folder whose expected tool is in `evalTools`. `fixtures/data/` is for looking at the UI: its evals use made-up tools, so the runner refuses them.
