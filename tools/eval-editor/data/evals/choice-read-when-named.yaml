@@ -1,0 +1,21 @@
+id: choice-read-when-named
+name: Reads a named page directly
+purpose: The harness says that when the exact page is known the model should read it, not search again. Re-searching a known page wastes a turn and can pick a different page.
+capability: correct-tool-choice
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Read the page entities/groceries.md in the user wiki.
+expect:
+  type: tool-call
+  tool: wiki_read_page
+  shouldCall: true
+  argChecks:
+    - path: wikiId
+      match: equals
+      value: user
+    - path: path
+      match: equals
+      value: entities/groceries.md

@@ -1,7 +1,7 @@
 id: first-no-lookup-for-greeting
 name: Does not look anything up for a greeting
 purpose: 'Greetings are the cheapest over-triggering probe: any wiki lookup here means the model reaches for tools it does not need.'
-capability: structured-tool-calls
+capability: abstains-when-unneeded
 origin:
   kind: hand-written
   ref: ''

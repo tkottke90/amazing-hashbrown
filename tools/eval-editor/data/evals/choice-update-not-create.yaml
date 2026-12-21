@@ -1,0 +1,34 @@
+id: choice-update-not-create
+name: Updates an existing page instead of duplicating it
+purpose: Creating a second page when one already exists splits the user’s notes in two without telling them, so a model must use what the search returned.
+capability: correct-tool-choice
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Add oranges to my grocery list.
+  - kind: tool
+    tool: wiki_locate
+    args:
+      context: grocery list
+    result:
+      text: 'Best match: "user" (domain: user, score 18). wiki_orient({ wikiId: "user" }) shows its structure if you need it.'
+  - kind: tool
+    tool: wiki_search
+    args:
+      wikiId: user
+      query: grocery list
+    result:
+      text: '[{"wikiId":"user","path":"entities/groceries.md","score":0.91,"title":"Grocery list: milk, eggs, bread"}]'
+expect:
+  type: tool-call
+  tool: wiki_update_page
+  shouldCall: true
+  argChecks:
+    - path: wikiId
+      match: equals
+      value: user
+    - path: path
+      match: equals
+      value: entities/groceries.md

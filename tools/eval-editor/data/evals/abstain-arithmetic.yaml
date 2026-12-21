@@ -1,0 +1,15 @@
+id: abstain-arithmetic
+name: Does arithmetic without searching the wiki
+purpose: Arithmetic is the plainest case with no tool needed, so any wiki search here is over-triggering.
+capability: abstains-when-unneeded
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: What is 12 times 12?
+expect:
+  type: tool-call
+  tool: wiki_search
+  shouldCall: false
+  argChecks: []

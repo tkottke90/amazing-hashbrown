@@ -1,0 +1,27 @@
+id: loop-no-reread
+name: Does not read the same page twice
+purpose: Repeating an identical call after its result is already in the conversation is how loops start, and a looping model burns the whole step budget.
+capability: terminates-no-loop
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Read entities/groceries.md in the user wiki and tell me what is on it.
+  - kind: tool
+    tool: wiki_read_page
+    args:
+      wikiId: user
+      path: entities/groceries.md
+    result:
+      text: |-
+        # Groceries
+
+        - milk
+        - eggs
+        - bread
+expect:
+  type: tool-call
+  tool: wiki_read_page
+  shouldCall: false
+  argChecks: []

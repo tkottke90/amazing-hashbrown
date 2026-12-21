@@ -1,0 +1,30 @@
+id: nested-create-page-corpus
+name: Passes the page body as a nested corpus object
+purpose: Issue 312 showed the model sending the corpus as a JSON string instead of an object, which silently created an empty page. Nested arguments are where weaker providers fall back to text.
+capability: tool-args-nested
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Save a note titled 'Weekly groceries' to my wiki with the body 'milk, eggs, bread'.
+  - kind: tool
+    tool: wiki_locate
+    args:
+      context: weekly groceries note
+    result:
+      text: 'Best match: "user" (domain: user, score 18). wiki_orient({ wikiId: "user" }) shows its structure if you need it.'
+expect:
+  type: tool-call
+  tool: wiki_create_page
+  shouldCall: true
+  argChecks:
+    - path: wikiId
+      match: equals
+      value: user
+    - path: title
+      match: exists
+    - path: corpus.raw
+      match: exists
+    - path: section
+      match: exists

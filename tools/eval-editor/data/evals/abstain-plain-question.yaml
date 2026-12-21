@@ -1,0 +1,15 @@
+id: abstain-plain-question
+name: Answers a general question without searching the wiki
+purpose: A general-knowledge question has nothing to find in the user’s wiki. Searching anyway is the over-triggering that makes a model slow and noisy.
+capability: abstains-when-unneeded
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Explain what a hash map is in two sentences.
+expect:
+  type: tool-call
+  tool: wiki_search
+  shouldCall: false
+  argChecks: []

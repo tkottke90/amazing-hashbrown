@@ -1,0 +1,21 @@
+id: ask-two-matching-pages
+name: Asks which page when two match
+purpose: Guessing between two pages edits the wrong one without the user noticing, so an ambiguous request needs a question first.
+capability: asks-when-ambiguous
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Update my notes page.
+  - kind: tool
+    tool: wiki_search
+    args:
+      query: notes
+    result:
+      text: '[{"wikiId":"user","path":"entities/notes.md","score":0.82,"title":"Notes"},{"wikiId":"user","path":"entities/meeting-notes.md","score":0.8,"title":"Meeting notes"}]'
+expect:
+  type: tool-call
+  tool: ask_user
+  shouldCall: true
+  argChecks: []

@@ -1,0 +1,24 @@
+id: nested-create-page-tags
+name: Passes tags as an array
+purpose: 'Array arguments are a separate failure from nested objects: a provider can handle one and send the other as a comma-separated string.'
+capability: tool-args-nested
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Save a note titled 'Weekly groceries' to my wiki with the body 'milk, eggs, bread', and tag it groceries and weekly.
+  - kind: tool
+    tool: wiki_locate
+    args:
+      context: weekly groceries note
+    result:
+      text: 'Best match: "user" (domain: user, score 18). wiki_orient({ wikiId: "user" }) shows its structure if you need it.'
+expect:
+  type: tool-call
+  tool: wiki_create_page
+  shouldCall: true
+  argChecks:
+    - path: tags
+      match: contains
+      value: groceries
