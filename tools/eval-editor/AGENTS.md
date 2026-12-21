@@ -59,6 +59,8 @@ npm run eval:run -- --list-providers                                            
 
 Protocol (stdout, one JSON object per line; everything else goes to stderr): `start {runId,total,evals}`, `progress {done,total,evalId,trial,passed}`, `finish {runId,status}`, `error {message}`; `--list-providers` prints one JSON array of `{name, defaultModel, models}`: configured models first, then the provider's live `/models` list (best-effort, 5s per provider; a failure leaves the configured ones). The Run page's Model dropdown filters that list by provider and the handler refuses a model the provider did not list. SIGTERM stops between trials and still writes a partial report with `status: cancelled`. The Run page spawns `node --import tsx`, not `npx tsx`, so that signal reaches the script.
 
+A failed trial's transcript (`runner/transcript.ts`) shows what was called, the matched call's arguments and any failed check; a failure with no tool call is categorised `no_tool_call`. Seed the step an eval is not about (e.g. a `wiki_orient` result before a `wiki_create_page` eval) so one eval measures one thing.
+
 Evals exercise the whole harness (system prompt and tool descriptions), so expect the tool the harness steers toward, not what a bare model might pick: for a notes lookup that is `wiki_locate` before `wiki_search`.
 
 Arg-check values in an eval (`argChecks[].value`) are text. The runner reads them as: `exists` — no value; `contains` — the raw text; `equals` — a number, boolean or null if the text is that JSON, otherwise a string (a quoted JSON string forces a string); `oneOf` — a JSON array, or comma-separated items each read like `equals`.

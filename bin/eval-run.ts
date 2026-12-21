@@ -60,6 +60,11 @@ import {
   type TrialOutcome,
 } from '../tools/eval-editor/src/runner/run-loop.js';
 import { buildReport, computeDataHash } from '../tools/eval-editor/src/runner/report.js';
+import {
+  categoryFor,
+  describeTrial,
+  type TrialDetails,
+} from '../tools/eval-editor/src/runner/transcript.js';
 
 // Azure providers name a deployment instead of a default model.
 const modelNameOf = (p: { type?: string; defaultModel?: string; deploymentName?: string }) =>
@@ -166,6 +171,11 @@ for (const ev of evals) {
   evalHashes.set(ev.id, contentHash(ev));
 }
 const suite = buildSuite(scenarios);
+// Whether each scenario's eval wanted a tool call, for naming a missing one.
+const shouldCallByEval = new Map(evals.map((e) => [e.id, e.expect.shouldCall]));
+const expectedToCall = new Map(
+  scenarios.map((s) => [s.id, shouldCallByEval.get(s.id.slice(0, s.id.lastIndexOf('#'))) ?? true]),
+);
 
 let model: ReturnType<typeof createProviderFromConfig>;
 let modelName: string;
@@ -226,22 +236,6 @@ const config: RunConfig = {
     createSkillGatedMcpToolsMiddleware as unknown as SkillGatedMcpToolsMiddlewareFactoryLike,
 };
 
-function transcriptOf(result: Awaited<ReturnType<typeof executeScenario>>): string {
-  const d = result.details;
-  const lines: string[] = [];
-  if (d.type === 'tool-call' || d.type === 'tool-sequence') {
-    const called = d.calledTools?.length ? d.calledTools.join(', ') : 'no tool call';
-    lines.push(`Expected: ${d.expectedTool}`, `Called: ${called}`);
-    for (const f of d.fieldResults ?? [])
-      if (!f.passed)
-        lines.push(
-          `Check failed: ${f.path} ${f.match} ${JSON.stringify(f.expected)} (got ${JSON.stringify(f.actual)})`,
-        );
-  }
-  if (result.actualOutput) lines.push('', result.actualOutput);
-  return lines.join('\n').trim();
-}
-
 async function execute(scenario: AdaptedScenario): Promise<TrialOutcome> {
   const result = await executeScenario(scenario as unknown as Scenario, libSuite, runId, config, {
     count: 0,
@@ -249,12 +243,17 @@ async function execute(scenario: AdaptedScenario): Promise<TrialOutcome> {
   });
   if (result.actualOutput.startsWith('[scenario error]'))
     return { passed: false, failureCategory: 'model-error', transcript: result.actualOutput };
-  const category = getFailureCategory(result.details);
+  if (result.passed) return { passed: true };
+  const details = result.details as TrialDetails;
+  const category = categoryFor(
+    getFailureCategory(result.details),
+    details,
+    expectedToCall.get(scenario.id) ?? true,
+  );
   return {
-    passed: result.passed,
-    ...(!result.passed
-      ? { ...(category ? { failureCategory: category } : {}), transcript: transcriptOf(result) }
-      : {}),
+    passed: false,
+    ...(category ? { failureCategory: category } : {}),
+    transcript: describeTrial(details, result.actualOutput),
   };
 }
 

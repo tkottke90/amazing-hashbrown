@@ -1,0 +1,24 @@
+id: create-no-orient-detour
+name: Creates the page straight after locating the domain
+purpose: The harness says orienting before wiki_create_page is a wasted round trip, because the tool derives the path itself and wiki_locate's orient pointer is only a browsing hint. A model that detours through wiki_orient on a plain save is not following that guidance. Kept separate from the argument-shape evals so the two signals are not mixed.
+capability: multi-step-tool-chains
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: Save a note titled 'Weekly groceries' to my wiki with the body 'milk, eggs, bread'.
+  - kind: tool
+    tool: wiki_locate
+    args:
+      context: weekly groceries note
+    result:
+      text: 'Best match: "user" (domain: user, score 18). wiki_orient({ wikiId: "user" }) shows its structure if you need it.'
+expect:
+  type: tool-call
+  tool: wiki_create_page
+  shouldCall: true
+  argChecks:
+    - path: wikiId
+      match: equals
+      value: user

@@ -1,6 +1,6 @@
 id: nested-create-page-tags
 name: Passes tags as an array
-purpose: 'Array arguments are a separate failure from nested objects: a provider can handle one and send the other as a comma-separated string.'
+purpose: 'Array arguments are a separate failure from nested objects: a provider can handle one and send the other as a comma-separated string. The wiki_orient result is seeded so this eval tests argument shape only, not whether the model orients first.'
 capability: tool-args-nested
 origin:
   kind: hand-written
@@ -14,6 +14,23 @@ input:
       context: weekly groceries note
     result:
       text: 'Best match: "user" (domain: user, score 18). wiki_orient({ wikiId: "user" }) shows its structure if you need it.'
+  - kind: tool
+    tool: wiki_orient
+    args:
+      wikiId: user
+    result:
+      text: |-
+        # Wiki Orientation: user
+
+        ## Schema
+        Sections: entity, concept, comparison, query, summary.
+
+        ## Index
+        - entities/projects.md: Projects
+        - entities/notes.md: Notes
+
+        ## Recent Log
+        - [2026-12-01] create | Notes
 expect:
   type: tool-call
   tool: wiki_create_page
