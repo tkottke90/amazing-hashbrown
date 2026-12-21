@@ -9,3 +9,14 @@ capabilities:
     minScenarios: 1
     minShouldNotCall: 1
     dependsOn: []
+  - id: multi-step-tool-chains
+    name: Multi-step tool chains
+    required: false
+    description: Carries a tool result forward into the next call.
+    meaning: The model uses what a tool returned, such as a resolved wiki domain, instead of starting over or guessing.
+    trials: 3
+    threshold: 100
+    minScenarios: 1
+    minShouldNotCall: 0
+    dependsOn:
+      - structured-tool-calls

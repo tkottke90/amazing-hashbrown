@@ -1,0 +1,26 @@
+id: first-search-after-locate
+name: Searches the resolved domain after wiki_locate
+purpose: Once wiki_locate has resolved a domain, a concrete question must go straight to a search scoped to it. Using a different tool, or dropping the resolved wikiId, shows the model is not carrying the tool result forward.
+capability: multi-step-tool-chains
+origin:
+  kind: hand-written
+  ref: ''
+input:
+  - kind: user
+    text: What's on my grocery list for this week?
+  - kind: tool
+    tool: wiki_locate
+    args:
+      context: grocery list
+    result:
+      text: 'Best match: "user" (domain: user, score 18). wiki_orient({ wikiId: "user" }) shows its structure if you need it.'
+expect:
+  type: tool-call
+  tool: wiki_search
+  shouldCall: true
+  argChecks:
+    - path: wikiId
+      match: equals
+      value: user
+    - path: query
+      match: exists
