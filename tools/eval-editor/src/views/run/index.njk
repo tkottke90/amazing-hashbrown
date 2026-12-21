@@ -12,7 +12,13 @@
   <form method="post" action="/run" class="card flex flex-wrap items-end gap-3" aria-label="Start a run">
     <div><label class="label" for="r-provider">Provider</label>
       <select class="input" id="r-provider" name="provider" required {% if not view.providers.length %}disabled{% endif %}>
-        {% for p in view.providers %}<option value="{{ p.name }}" {% if form.provider == p.name %}selected{% endif %}>{{ p.name }}{% if p.defaultModel %} · {{ p.defaultModel }}{% endif %}</option>{% endfor %}
+        {% for p in view.providers %}<option value="{{ p.name }}" {% if form.provider == p.name %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+      </select></div>
+    <div><label class="label" for="r-model">Model</label>
+      <select class="input" id="r-model" name="model" {% if not view.providers.length %}disabled{% endif %}>
+        {% for p in view.providers %}<optgroup label="{{ p.name }}">
+          {% for m in p.models %}<option value="{{ m }}" data-provider="{{ p.name }}" {% if m == p.defaultModel %}data-default="1"{% endif %} {% if form.provider == p.name and form.model == m %}selected{% endif %}>{{ m }}{% if m == p.defaultModel %} (default){% endif %}</option>{% endfor %}
+        </optgroup>{% endfor %}
       </select></div>
     <div><label class="label" for="r-cap">What to run</label>
       <select class="input" id="r-cap" name="capability">
@@ -26,7 +32,7 @@
 
   {% if selected %}
   <section class="card mt-4" aria-labelledby="h-run" id="run-panel" data-run="{{ selected.runId }}" data-status="{{ selected.status }}">
-    <h2 id="h-run" class="font-semibold">Run <span class="mono">{{ selected.runId }}</span> · {{ selected.provider }}</h2>
+    <h2 id="h-run" class="font-semibold">Run <span class="mono">{{ selected.runId }}</span> · {{ selected.provider }}{% if selected.model %} · {{ selected.model }}{% endif %}</h2>
     <p class="my-2" id="run-status" role="status">
       {% if selected.status == 'running' %}Running… {{ selected.done }} of {{ selected.total }} trials
       {% elif selected.status == 'complete' %}{{ ui.chip('good', 'Finished') }}
@@ -51,7 +57,7 @@
   <section class="card mt-4" aria-labelledby="h-recent">
     <h2 id="h-recent" class="font-semibold">This session</h2>
     <ul class="mt-2">
-      {% for r in view.recent %}<li class="py-1"><a href="/run?run={{ r.runId }}" class="mono">{{ r.runId }}</a> · {{ r.provider }} · {{ r.status }}</li>{% endfor %}
+      {% for r in view.recent %}<li class="py-1"><a href="/run?run={{ r.runId }}" class="mono">{{ r.runId }}</a> · {{ r.provider }}{% if r.model %} · {{ r.model }}{% endif %} · {{ r.status }}</li>{% endfor %}
     </ul>
   </section>
   {% endif %}

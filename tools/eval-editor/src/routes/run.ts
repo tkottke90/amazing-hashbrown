@@ -20,7 +20,13 @@ export function runRoutes(deps: RunRouteDeps): Router {
   async function page(
     runId: string,
     res: import('express').Response,
-    extra: { error?: string; status?: number; provider?: string; capability?: string } = {},
+    extra: {
+      error?: string;
+      status?: number;
+      provider?: string;
+      model?: string;
+      capability?: string;
+    } = {},
   ) {
     const view = await runForm(deps.store, deps.runs, deps.listProviders);
     const selected = (isValidId(runId) ? deps.runs.get(runId) : null) ?? view.active;
@@ -34,7 +40,11 @@ export function runRoutes(deps: RunRouteDeps): Router {
       selected,
       reportReady,
       error: extra.error ?? null,
-      form: { provider: extra.provider ?? '', capability: extra.capability ?? '' },
+      form: {
+        provider: extra.provider ?? '',
+        model: extra.model ?? '',
+        capability: extra.capability ?? '',
+      },
     });
   }
 
@@ -49,6 +59,7 @@ export function runRoutes(deps: RunRouteDeps): Router {
       const body = req.body as RawBody;
       const form = {
         provider: firstOf(body?.['provider']),
+        model: firstOf(body?.['model']),
         capability: firstOf(body?.['capability']),
       };
       const result = await startRun({ ...deps, manager: deps.runs }, form);

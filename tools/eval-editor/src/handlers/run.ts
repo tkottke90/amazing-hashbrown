@@ -10,6 +10,8 @@ import { loadWorkspace } from './shared.js';
 export interface ProviderInfo {
   name: string;
   defaultModel: string;
+  /** Every model the form may offer for this provider: configured first, then live. */
+  models: string[];
 }
 export type ListProviders = () => Promise<ProviderInfo[]>;
 
@@ -84,7 +86,7 @@ export type StartRunResult = { ok: true; runId: string } | { ok: false; error: s
 
 export async function startRun(
   deps: StartRunDeps,
-  form: { provider: string; capability: string },
+  form: { provider: string; model?: string; capability: string },
 ): Promise<StartRunResult> {
   const active = deps.manager.active();
   if (active) return { ok: false, error: `Run ${active.runId} is still in progress.` };
@@ -96,8 +98,12 @@ export async function startRun(
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
   // Only a listed name is passed on, so the form cannot smuggle arbitrary text into the command.
-  if (!providers.some((p) => p.name === form.provider))
-    return { ok: false, error: `"${form.provider}" is not a configured provider.` };
+  const provider = providers.find((p) => p.name === form.provider);
+  if (!provider) return { ok: false, error: `"${form.provider}" is not a configured provider.` };
+  // An empty model means the provider's own default. Anything else must be one the provider offers.
+  const model = form.model ?? '';
+  if (model && !provider.models.includes(model))
+    return { ok: false, error: `"${model}" is not a model of provider "${provider.name}".` };
 
   const ws = await loadWorkspace(deps.store);
   let evals = ws.evals;
@@ -126,6 +132,7 @@ export async function startRun(
     ...deps.runner.args,
     '--provider',
     form.provider,
+    ...(model ? ['--model', model] : []),
     '--data-dir',
     deps.dataDir,
     '--run-id',
@@ -135,6 +142,7 @@ export async function startRun(
   const started = deps.manager.start({
     runId,
     provider: form.provider,
+    model: model || provider.defaultModel,
     spec: { command: deps.runner.command, args },
   });
   return started.ok

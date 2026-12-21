@@ -21,7 +21,21 @@ describe('parseRunnerCommand', () => {
 describe('parseProviderList', () => {
   it(`reads the last line, ignoring anything printed before it ${TestTypes.UNIT}`, () => {
     const out = `warming up\n${JSON.stringify([{ name: 'ollama', defaultModel: 'qwen3' }])}\n`;
-    expect(parseProviderList(out)).to.deep.equal([{ name: 'ollama', defaultModel: 'qwen3' }]);
+    expect(parseProviderList(out)).to.deep.equal([
+      { name: 'ollama', defaultModel: 'qwen3', models: ['qwen3'] },
+    ]);
+  });
+
+  it(`keeps the listed models and always offers the default first ${TestTypes.UNIT}`, () => {
+    const out = JSON.stringify([{ name: 'p', defaultModel: 'b', models: ['a', 'b', 'c'] }]);
+    expect(parseProviderList(out)[0]?.models).to.deep.equal(['a', 'b', 'c']);
+    const missing = JSON.stringify([{ name: 'p', defaultModel: 'z', models: ['a'] }]);
+    expect(parseProviderList(missing)[0]?.models).to.deep.equal(['z', 'a']);
+  });
+
+  it(`rejects a models field that is not a list of names ${TestTypes.UNIT}`, () => {
+    const out = JSON.stringify([{ name: 'p', defaultModel: 'a', models: [1] }]);
+    expect(() => parseProviderList(out)).to.throw('provider list');
   });
 
   it(`rejects empty output, non-JSON and the wrong shape with a plain message ${TestTypes.UNIT}`, () => {

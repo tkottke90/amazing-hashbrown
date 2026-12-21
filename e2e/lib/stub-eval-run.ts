@@ -12,8 +12,12 @@ import { runTrials } from '../../tools/eval-editor/src/runner/run-loop.js';
 import { buildReport, computeDataHash } from '../../tools/eval-editor/src/runner/report.js';
 
 const PROVIDERS = [
-  { name: 'stub-good', defaultModel: 'stub-model-good' },
-  { name: 'stub-weak', defaultModel: 'stub-model-weak' },
+  {
+    name: 'stub-good',
+    defaultModel: 'stub-model-good',
+    models: ['stub-model-good', 'stub-model-good-mini'],
+  },
+  { name: 'stub-weak', defaultModel: 'stub-model-weak', models: ['stub-model-weak'] },
 ];
 const send = (message: object) => process.stdout.write(`${JSON.stringify(message)}\n`);
 
@@ -21,6 +25,7 @@ const { values } = parseArgs({
   args: process.argv.slice(2),
   options: {
     provider: { type: 'string' },
+    model: { type: 'string' },
     capability: { type: 'string' },
     'data-dir': { type: 'string' },
     'run-id': { type: 'string' },
@@ -39,6 +44,7 @@ if (!provider) {
   send({ type: 'error', message: `Provider "${String(values.provider)}" is not configured.` });
   process.exit(2);
 }
+const modelName = typeof values.model === 'string' ? values.model : provider.defaultModel;
 const runId = String(values['run-id']);
 const store = createStore(nodeFileSystem, resolve(String(values['data-dir'])));
 const capabilities = await store.loadCapabilities();
@@ -90,7 +96,7 @@ await store.writeReport(
   buildReport({
     runId,
     provider: provider.name,
-    model: provider.defaultModel,
+    model: modelName,
     startedAt,
     finishedAt: new Date().toISOString(),
     status,

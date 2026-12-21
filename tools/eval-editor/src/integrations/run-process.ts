@@ -61,6 +61,8 @@ export interface SpawnSpec {
 export interface RunRecord {
   runId: string;
   provider: string;
+  /** The model the run was asked for; empty when the provider's default was used and unknown. */
+  model: string;
   startedAt: string;
   status: 'running' | RunStatus;
   total: number;
@@ -100,13 +102,19 @@ export function createRunManager(options: RunManagerOptions) {
     /** Newest first. */
     recent: () => [...runs.values()].reverse(),
 
-    start(input: { runId: string; provider: string; spec: SpawnSpec }): StartResult {
+    start(input: {
+      runId: string;
+      provider: string;
+      model?: string;
+      spec: SpawnSpec;
+    }): StartResult {
       const existing = activeRun();
       if (existing) return { ok: false, active: existing };
 
       const run: RunRecord = {
         runId: input.runId,
         provider: input.provider,
+        model: input.model ?? '',
         startedAt: options.now().toISOString(),
         status: 'running',
         total: 0,

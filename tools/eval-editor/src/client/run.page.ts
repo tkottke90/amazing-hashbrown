@@ -2,6 +2,25 @@ import { byId } from './dom.js';
 
 // Live progress for a run. The page works without this script (it refreshes itself); the script
 // replaces that refresh with a stream.
+
+// The model list follows the provider. The server renders every provider's models, grouped; this
+// keeps only the chosen provider's. Without the script the server rejects a mismatched pair.
+const providerSelect = document.getElementById('r-provider') as HTMLSelectElement | null;
+const modelSelect = document.getElementById('r-model') as HTMLSelectElement | null;
+if (providerSelect && modelSelect) {
+  const all = [...modelSelect.querySelectorAll<HTMLOptionElement>('option')];
+  const chosen = modelSelect.value;
+  const show = (keepChoice: boolean) => {
+    const mine = all.filter((o) => o.dataset['provider'] === providerSelect.value);
+    modelSelect.replaceChildren(...mine);
+    const keep = keepChoice ? mine.find((o) => o.value === chosen) : undefined;
+    const pick = keep ?? mine.find((o) => o.dataset['default']) ?? mine[0];
+    if (pick) modelSelect.value = pick.value;
+  };
+  show(true);
+  providerSelect.addEventListener('change', () => show(false));
+}
+
 const panel = document.getElementById('run-panel');
 if (panel && panel.dataset['status'] === 'running') {
   const status = byId('run-status');

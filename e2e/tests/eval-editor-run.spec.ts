@@ -83,6 +83,12 @@ const suite: TestSuite = {
     },
     {
       tags: ['@user-workflow'],
+      action: 'Pick a second model of the same provider and run it',
+      expectedOutcome: 'The model list follows the provider and the report names the chosen model',
+      test: () => {},
+    },
+    {
+      tags: ['@user-workflow'],
       action: 'Compare the two runs',
       expectedOutcome: 'The eval that passed in the first run and fails in the second is listed',
       test: () => {},
@@ -146,6 +152,25 @@ test.describe('@user-workflow', { annotation: suiteAnnotations(suite) }, () => {
     await expect(page.getByTestId('verdict')).toContainText('Not compatible');
     await expect(page.getByText('Required, failing:')).toContainText('req-tools');
     await expect(page.getByText('prose_question').first()).toBeVisible();
+
+    // 2b. A second model of the same provider: the list follows the provider.
+    await page.goto('/run');
+    await page.getByLabel('Provider').selectOption('stub-weak');
+    await expect(page.getByLabel('Model').locator('option')).toHaveText([
+      'stub-model-weak (default)',
+    ]);
+    await page.getByLabel('Provider').selectOption('stub-good');
+    await expect(page.getByLabel('Model').locator('option')).toHaveText([
+      'stub-model-good (default)',
+      'stub-model-good-mini',
+    ]);
+    await page.getByLabel('Model').selectOption('stub-model-good-mini');
+    await page.getByRole('button', { name: 'Start run' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Finished' })).toBeVisible({
+      timeout: 60_000,
+    });
+    await page.getByRole('link', { name: 'Open report' }).click();
+    await expect(page.getByRole('heading', { name: /stub-model-good-mini/ })).toBeVisible();
 
     // 3. Compare good (A) with weak (B).
     await page.goto('/reports');

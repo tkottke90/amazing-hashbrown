@@ -53,11 +53,11 @@ Pulls threads from a harness API (base URL only, plain HTTP, no credentials) so 
 `bin/eval-run.ts` is wiring only. It calls the harness's own `executeScenario` once per scenario (the code path every other eval uses) with the same `RunConfig` as `bin/eval.ts`. It refuses to run if an eval expects a tool that `bin/eval-setup.ts`'s `evalTools` does not offer. That list is a manual mirror of the app's tools: when you add a tool to the app, add it there too.
 
 ```sh
-npm run eval:run -- --provider <name> --data-dir tools/eval-editor/data   # flags: --capability --run-id --seed --temperature
-npm run eval:run -- --list-providers                                       # names and default model only
+npm run eval:run -- --provider <name> --model <id> --data-dir tools/eval-editor/data   # flags: --model (default: the provider's own) --capability --run-id --seed --temperature
+npm run eval:run -- --list-providers                                                    # names, default model and model ids only
 ```
 
-Protocol (stdout, one JSON object per line; everything else goes to stderr): `start {runId,total,evals}`, `progress {done,total,evalId,trial,passed}`, `finish {runId,status}`, `error {message}`; `--list-providers` prints one JSON array. SIGTERM stops between trials and still writes a partial report with `status: cancelled`. The Run page spawns `node --import tsx`, not `npx tsx`, so that signal reaches the script.
+Protocol (stdout, one JSON object per line; everything else goes to stderr): `start {runId,total,evals}`, `progress {done,total,evalId,trial,passed}`, `finish {runId,status}`, `error {message}`; `--list-providers` prints one JSON array of `{name, defaultModel, models}`: configured models first, then the provider's live `/models` list (best-effort, 5s per provider; a failure leaves the configured ones). The Run page's Model dropdown filters that list by provider and the handler refuses a model the provider did not list. SIGTERM stops between trials and still writes a partial report with `status: cancelled`. The Run page spawns `node --import tsx`, not `npx tsx`, so that signal reaches the script.
 
 Evals exercise the whole harness (system prompt and tool descriptions), so expect the tool the harness steers toward, not what a bare model might pick: for a notes lookup that is `wiki_locate` before `wiki_search`.
 

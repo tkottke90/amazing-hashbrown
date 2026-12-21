@@ -12,7 +12,13 @@ export function parseRunnerCommand(value: string | undefined, fallback: SpawnSpe
   return command ? { command, args } : fallback;
 }
 
-const ProvidersSchema = z.array(z.object({ name: z.string().min(1), defaultModel: z.string() }));
+const ProvidersSchema = z.array(
+  z.object({
+    name: z.string().min(1),
+    defaultModel: z.string(),
+    models: z.array(z.string()).default([]),
+  }),
+);
 
 /** The runner prints one JSON array line; anything printed before it is ignored. */
 export function parseProviderList(stdout: string): ProviderInfo[] {
@@ -30,7 +36,14 @@ export function parseProviderList(stdout: string): ProviderInfo[] {
   }
   const parsed = ProvidersSchema.safeParse(json);
   if (!parsed.success) throw new Error('The runner printed something that is not a provider list.');
-  return parsed.data;
+  // The default model is always selectable, even from a runner that does not list models.
+  return parsed.data.map((p) => ({
+    ...p,
+    models:
+      p.defaultModel && !p.models.includes(p.defaultModel)
+        ? [p.defaultModel, ...p.models]
+        : p.models,
+  }));
 }
 
 export interface ProviderListerOptions {

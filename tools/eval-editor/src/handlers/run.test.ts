@@ -6,7 +6,10 @@ import { seedStore } from '../test-support/seed.js';
 import { makeCapability, makeEval, makeUnassignedEval } from '../test-support/fixtures.js';
 import { TestTypes } from '../test-support/tags.js';
 
-const providers: ListProviders = async () => [{ name: 'ollama', defaultModel: 'qwen3' }];
+const providers: ListProviders = async () => [
+  { name: 'ollama', defaultModel: 'qwen3', models: ['qwen3', 'qwen3:1.7b'] },
+  { name: 'other', defaultModel: 'big', models: ['big'] },
+];
 
 async function deps(
   data: Parameters<typeof seedStore>[0],
@@ -90,6 +93,30 @@ describe('startRun', () => {
         'c',
       ],
     });
+  });
+
+  it(`passes the chosen model as --model and records it on the run ${TestTypes.ORCHESTRATION}`, async () => {
+    const d = await deps(data);
+    const result = await startRun(d, { provider: 'ollama', model: 'qwen3:1.7b', capability: '' });
+    expect(result.ok).to.equal(true);
+    expect(d.spawned[0]?.args).to.include.members(['--model', 'qwen3:1.7b']);
+    expect(d.manager.active()?.model).to.equal('qwen3:1.7b');
+  });
+
+  it(`omits --model when none is chosen, so the provider's default is used ${TestTypes.UNIT}`, async () => {
+    const d = await deps(data);
+    await startRun(d, { provider: 'ollama', model: '', capability: '' });
+    expect(d.spawned[0]?.args).to.not.include('--model');
+    expect(d.manager.active()?.model).to.equal('qwen3');
+  });
+
+  it(`refuses a model the provider does not offer, including another provider's model ${TestTypes.UNIT}`, async () => {
+    const d = await deps(data);
+    for (const model of ['nope', 'big', '--flag']) {
+      const result = await startRun(d, { provider: 'ollama', model, capability: '' });
+      expect(result.ok, model).to.equal(false);
+    }
+    expect(d.spawned).to.deep.equal([]);
   });
 
   it(`omits --capability when running everything ${TestTypes.UNIT}`, async () => {

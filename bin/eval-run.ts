@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 // Runs the evals authored in tools/eval-editor against one provider and writes a report into that
 // tool's data folder. Spawned by the tool's Run page; also runnable by hand:
-//   npm run eval:run -- --provider <name> --data-dir tools/eval-editor/data
+//   npm run eval:run -- --provider <name> [--model <id>] --data-dir tools/eval-editor/data
 //
 // This file is wiring only. The mapping from authored evals to scenarios, the trial loop and the
 // report builder live (and are tested) in tools/eval-editor/src/runner; the model call itself is the
@@ -30,6 +30,7 @@ import { findUnknownExpectedTools } from '../lib/evaluations/src/unregistered-to
 import {
   applyEvalDeterminism,
   createProviderFromConfig,
+  listModels,
   resolveEffectiveSampling,
   resolveProviderConfig,
 } from '../api/src/services/provider-factory.js';
@@ -77,6 +78,7 @@ const { values } = parseArgs({
   args: process.argv.slice(2),
   options: {
     provider: { type: 'string' },
+    model: { type: 'string' },
     capability: { type: 'string' },
     'data-dir': { type: 'string' },
     'run-id': { type: 'string' },
@@ -88,8 +90,28 @@ const { values } = parseArgs({
 });
 
 if (values['list-providers']) {
-  // Names and default model only: never keys or URLs.
-  send(env.providers.map((p) => ({ name: p.name, defaultModel: modelNameOf(p) })));
+  // Names and model ids only: never keys or URLs. Configured models come first, then whatever the
+  // provider itself lists. The live call is best-effort: a slow or failing provider keeps its
+  // configured models and loses nothing else.
+  const LIVE_LIST_TIMEOUT_MS = 5000;
+  const withTimeout = (work: Promise<string[]>) =>
+    Promise.race([
+      work,
+      new Promise<string[]>((done) => setTimeout(() => done([]), LIVE_LIST_TIMEOUT_MS).unref()),
+    ]);
+  const listing = await Promise.all(
+    env.providers.map(async (p) => {
+      const defaultModel = modelNameOf(p);
+      const configured = [
+        defaultModel,
+        ...((p as { models?: { id: string }[] }).models ?? []).map((m) => m.id),
+      ];
+      const live = p.type === 'azure-openai' ? [] : await withTimeout(listModels(p));
+      const models = [...new Set([...configured, ...live].filter(Boolean))];
+      return { name: p.name, defaultModel, models };
+    }),
+  );
+  send(listing);
   process.exit(0);
 }
 
@@ -150,9 +172,14 @@ let modelName: string;
 let sampling: { temperature?: number; seed?: number } = {};
 try {
   const raw = resolveProviderConfig(providerName);
-  modelName = modelNameOf(raw) || providerName;
+  // An Azure provider's one model is its deployment, so --model cannot name another.
+  if (values.model && raw.type === 'azure-openai' && values.model !== modelNameOf(raw))
+    throw new Error(
+      `Azure provider "${providerName}" only serves its deployment "${modelNameOf(raw)}".`,
+    );
+  modelName = values.model || modelNameOf(raw) || providerName;
   const config = applyEvalDeterminism(raw, seed, { temperature });
-  model = createProviderFromConfig(config);
+  model = createProviderFromConfig(config, values.model || undefined);
   const effective = resolveEffectiveSampling(config, modelName);
   sampling = {
     ...(effective.temperature !== undefined ? { temperature: effective.temperature } : {}),

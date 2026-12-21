@@ -106,6 +106,17 @@ describe('createRunManager', () => {
     if (!second.ok) expect(second.active.runId).to.equal(first.runId);
   });
 
+  it(`records the model a run was started with ${TestTypes.UNIT}`, () => {
+    const { manager } = setup();
+    const result = manager.start({
+      runId: 'm',
+      provider: 'p',
+      model: 'small',
+      spec: { command: 'x', args: [] },
+    });
+    expect(result.ok && result.run.model).to.equal('small');
+  });
+
   it(`allows a new run once the last one ended ${TestTypes.UNIT}`, () => {
     const { manager, begin } = setup();
     const first = begin();
