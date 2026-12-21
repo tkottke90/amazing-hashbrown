@@ -1,1 +1,11 @@
-capabilities: []
+capabilities:
+  - id: structured-tool-calls
+    name: Structured tool calls
+    required: true
+    description: 'Transport-level: a tool call arrives as structured data for the simplest cases.'
+    meaning: The model emits real tool calls the harness can run, not text that looks like one.
+    trials: 3
+    threshold: 100
+    minScenarios: 1
+    minShouldNotCall: 1
+    dependsOn: []
