@@ -12,7 +12,7 @@ The practical ways to put knowledge in the wiki and get it back out. For the ide
 
 - **Ask the Wiki Chat.** Tell it what to remember. See [The Wiki Chat](/docs/wiki/wiki-chat/).
 - **Add a document.** Run the `/ingest-document` skill in the Wiki Chat to break a document, such as meeting notes, into pages filed in a domain you choose.
-- **Add or edit a page.** See [Add and edit pages](/docs/wiki/edit-a-page/).
+- **Add or edit a page.** See [Add, edit and delete pages](/docs/wiki/edit-a-page/).
 - **Upload a whole wiki.** See [Upload a wiki](/docs/wiki/upload-a-wiki/).
 - **Edit the files.** Pages are Markdown in your wiki folder.
 
