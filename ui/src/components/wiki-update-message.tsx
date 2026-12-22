@@ -30,6 +30,8 @@ export function WikiUpdateMessage({
   // field was a created/updated enum — renders as "Created" rather than
   // an unmapped or blank badge.
   const isUpdate = message.pageKind === 'updated';
+  // A deleted page has nothing to open or reference.
+  const isDelete = message.pageKind === 'deleted';
 
   return (
     <ThreadCardShell>
@@ -37,14 +39,14 @@ export function WikiUpdateMessage({
         <div className="flex items-center gap-2">
           <BookOpen className="size-3.5 shrink-0 text-muted-foreground" />
           <CardBadge variant="blue">{message.wikiName}</CardBadge>
-          <CardBadge variant={isUpdate ? 'amber' : 'green'}>
-            {isUpdate ? 'Updated' : 'Created'}
+          <CardBadge variant={isDelete ? 'muted' : isUpdate ? 'amber' : 'green'}>
+            {isDelete ? 'Deleted' : isUpdate ? 'Updated' : 'Created'}
           </CardBadge>
         </div>
 
         <span className="text-sm font-medium text-foreground">{message.pageTitle}</span>
 
-        {message.path && (
+        {message.path && !isDelete && (
           <div className="flex items-center gap-3">
             <button
               type="button"

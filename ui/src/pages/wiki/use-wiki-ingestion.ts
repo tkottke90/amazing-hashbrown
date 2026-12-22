@@ -7,6 +7,7 @@ import {
 } from '@/hooks/use-thread';
 import type { StagedAttachment, StagedWikiReference } from '@/components/chat-input';
 import {
+  closePage,
   activeDomainId,
   refreshDomains,
   refreshGraph,
@@ -57,7 +58,8 @@ function wikiThreadOpts(id: string): ThreadInstanceOptions {
   return {
     endpointBase: '/api/v1/wiki/chat',
     readUrl: `/api/v1/threads/${id}`,
-    onWikiUpdated: () => {
+    onWikiUpdated: (evt) => {
+      if (evt.pageKind === 'deleted') closePage(evt.wikiName, evt.path);
       // Refresh the graph and page list on any wiki update, reloading the
       // active page if it was the one just modified.
       void refreshGraph();
