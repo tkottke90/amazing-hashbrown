@@ -39,6 +39,8 @@ describe('agents/system-prompt', () => {
       expect(result).to.include('</search_conversation>');
       expect(result).to.include('<wiki_navigation>');
       expect(result).to.include('</wiki_navigation>');
+      expect(result).to.include('<wiki_delete>');
+      expect(result).to.include('</wiki_delete>');
       expect(result).to.include('<web_fetch>');
       expect(result).to.include('</web_fetch>');
       expect(result).to.include('<attachment>');
@@ -69,8 +71,8 @@ describe('agents/system-prompt', () => {
       expect(result).to.include('</block_on_user_action_routing>');
       const opens = (result.match(/<[a-z_]+>/g) ?? []).length;
       const closes = (result.match(/<\/[a-z_]+>/g) ?? []).length;
-      expect(opens).to.equal(21);
-      expect(closes).to.equal(21);
+      expect(opens).to.equal(22);
+      expect(closes).to.equal(22);
     });
 
     it('orders section tags matching HARNESS_SECTIONS order — identity, memory, notation, mcp tool discovery, search harness docs, search_conversation, wiki navigation, web fetch, attachment, mcp tool cache, wiki ingest, rlm, shell execution, waiting, image, search_skills, create_tasks, spawn_sub_agent, ask_user routing, hand_off_task routing, block_on_user_action routing', () => {

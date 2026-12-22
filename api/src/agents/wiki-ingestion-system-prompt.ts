@@ -20,7 +20,10 @@ After a batch of writes (multiple creates or updates in one turn), call wiki_lin
 domain to check for quality issues and fix any it finds before finishing.
 
 Use dryRun on both wiki_create_page and wiki_update_page when you want to preview the change
-before committing it.`;
+before committing it.
+
+When a page should not exist (obsolete, duplicate, wrong), remove it with wiki_delete_page. Never
+leave a tombstone: do not empty a page or rewrite it to say it was removed.`;
 
 // First tightening, added after a real eval run (suites/wiki-ingestion-agent.yaml's
 // wia-001 and wia-003) across local, Lemonade, Ornith, and Digital Ocean showed this

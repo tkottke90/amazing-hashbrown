@@ -3,11 +3,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, it, before, after } from 'mocha';
+import { describe, it, before, after, beforeEach, afterEach } from 'mocha';
 import { expect } from 'chai';
 import { openDatabase } from '@tkottke90/llm-common-types/db';
 import { createWikiRegistry, type WikiRegistry } from '@tkottke90/llm-wiki';
-import { createWikiPage, updateWikiPage } from './wiki-write.js';
+import { createWikiPage, deleteWikiPage, previewWikiDelete, updateWikiPage } from './wiki-write.js';
 import { WorkspaceStore } from './workspace-store.js';
 
 describe('services/wiki-write', () => {
@@ -715,5 +715,76 @@ describe('services/wiki-write', () => {
       expect(after.git).to.deep.equal(before.git);
       expect(after.supersedes).to.deep.equal([older.result.path]);
     });
+  });
+});
+
+describe('services/wiki-write delete', () => {
+  let dir: string;
+  let registry: WikiRegistry;
+  let store: WorkspaceStore;
+
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'wiki-delete-service-test-'));
+    registry = await createWikiRegistry({ wikiRoot: join(dir, 'wikiroot') });
+    await registry.create({ id: 'lab', domain: 'lab', tags: [] });
+    await registry.create({ id: 'other', domain: 'other', tags: [] });
+    store = new WorkspaceStore(openDatabase(join(dir, 'test.db')));
+    const write = (wikiId: string, title: string, content: string) =>
+      createWikiPage(
+        { wikiId, title, content, section: 'entity', force: true },
+        registry,
+        undefined,
+        store,
+      );
+    await write('lab', 'Old NAS', 'Retired.');
+    await write('other', 'Notes', 'See [[lab:entities/old-nas]].');
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const target = { wikiId: 'lab', path: 'entities/old-nas.md' };
+
+  it('deletes and reports, without editing, links from other wikis [orchestration]', async () => {
+    const outcome = await deleteWikiPage(target, registry, undefined, store);
+
+    expect(outcome.status).to.equal('deleted');
+    if (outcome.status !== 'deleted') return;
+    expect(outcome.result.externalLinks).to.deep.equal([
+      { wikiId: 'other', path: 'entities/notes.md' },
+    ]);
+    const notes = await (await registry.load('other')).readPage('entities/notes.md');
+    expect(notes.content).to.include('[[lab:entities/old-nas]]');
+  });
+
+  for (const [name, params, status] of [
+    ['a missing page', { wikiId: 'lab', path: 'entities/nope.md' }, 'not_found'],
+    ['a metadata file', { wikiId: 'lab', path: 'index.md' }, 'invalid_path'],
+    ['a path escape', { wikiId: 'lab', path: '../other/entities/notes.md' }, 'invalid_path'],
+    ['an unknown wiki', { wikiId: 'ghost', path: 'entities/x.md' }, 'unknown_wiki'],
+  ] as const) {
+    it(`returns ${status} for ${name} [unit]`, async () => {
+      const outcome = await deleteWikiPage(params, registry, undefined, store);
+      expect(outcome.status).to.equal(status);
+    });
+  }
+
+  it('refuses a wiki outside the write scope [unit]', async () => {
+    const outcome = await deleteWikiPage(
+      target,
+      registry,
+      { kind: 'locked', wikiId: 'other' },
+      store,
+    );
+    expect(outcome.status).to.equal('wiki_forbidden');
+  });
+
+  it('previews without deleting [orchestration]', async () => {
+    const outcome = await previewWikiDelete(target, registry, undefined, store);
+
+    expect(outcome.status).to.equal('ok');
+    const lab = await registry.load('lab');
+    expect((await lab.listPages()).map((p) => p.filename)).to.include(target.path);
   });
 });

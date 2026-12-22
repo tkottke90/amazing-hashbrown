@@ -9,6 +9,7 @@ import { wikiOrientTool } from '../api/src/agents/tools/wiki-orient.tool.js';
 import { makeWikiCreatePageTool } from '../api/src/agents/tools/wiki-create-page.tool.js';
 import { wikiLintTool } from '../api/src/agents/tools/wiki-lint.tool.js';
 import { makeWikiUpdatePageTool } from '../api/src/agents/tools/wiki-update-page.tool.js';
+import { makeWikiDeletePageTool } from '../api/src/agents/tools/wiki-delete-page.tool.js';
 import { makeWikiAddCrossLinkTool } from '../api/src/agents/tools/wiki-add-cross-link.tool.js';
 import { makeWikiRebaselineSourceTool } from '../api/src/agents/tools/wiki-rebaseline-source.tool.js';
 import { wikiRegisterDomainTool } from '../api/src/agents/tools/wiki-register-domain.tool.js';
@@ -92,6 +93,7 @@ export const evalTools = [
   // results are for).
   makeWikiCreatePageTool(),
   makeWikiUpdatePageTool(),
+  makeWikiDeletePageTool(),
   makeWikiAddCrossLinkTool(),
   makeWikiRebaselineSourceTool(),
   wikiRegisterDomainTool,

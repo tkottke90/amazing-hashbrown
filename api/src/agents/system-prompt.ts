@@ -2197,7 +2197,12 @@ interface HarnessSection {
   requiresAllOf?: string[];
 }
 
+const WIKI_DELETE_SECTION = `When a wiki page should not exist (obsolete, duplicate, wrong), remove it with
+wiki_delete_page. Never leave a tombstone: do not empty a page or rewrite it to say it was removed.
+If wiki_delete_page is not among your tools, tell the user which page should be removed and why.`;
+
 const WIKI_TOOL_IDS = [
+  'wiki_delete_page',
   'wiki_search',
   'wiki_read_page',
   'wiki_locate',
@@ -2225,6 +2230,7 @@ const HARNESS_SECTIONS: HarnessSection[] = [
     requiresAnyOf: ['search_conversation'],
   },
   { tag: 'wiki_navigation', content: WIKI_NAVIGATION_SECTION, requiresAnyOf: WIKI_TOOL_IDS },
+  { tag: 'wiki_delete', content: WIKI_DELETE_SECTION, requiresAnyOf: WIKI_TOOL_IDS },
   { tag: 'web_fetch', content: WEB_FETCH_SECTION, requiresAnyOf: ['web_fetch'] },
   { tag: 'attachment', content: ATTACHMENT_SECTION, requiresAnyOf: ['get_tool_key'] },
   { tag: 'mcp_tool_cache', content: MCP_TOOL_CACHE_SECTION },

@@ -16,6 +16,8 @@ import { getThreadStore } from '../../services/thread-store.js';
 import { getWorkspaceStore, type WorkspaceStore } from '../../services/workspace-store.js';
 import { serializeError } from '../../config/logger.js';
 import { wikiUploadRouter } from './wiki-upload.route.js';
+import { deleteWikiPage } from '../../services/wiki-write.js';
+import { wikiArchivedMessage } from '../../services/wiki-archive-guard.js';
 
 export const wikiRouter = Router();
 
@@ -88,6 +90,51 @@ wikiRouter.delete('/domains/:id', async (req, res) => {
   }
   try {
     const result = await deleteWikiDomain(registry, getWorkspaceStore(), req.params.id);
+    res.status(result.status).json(result.body);
+  } catch (err) {
+    res.status(500).json({ error: String(err) });
+  }
+});
+
+/** A user's delete: not bound to any workspace's write scope. */
+export async function deleteWikiPageResponse(
+  registry: WikiRegistry,
+  store: WorkspaceStore,
+  wikiId: string,
+  pagePath: string,
+) {
+  const outcome = await deleteWikiPage({ wikiId, path: pagePath }, registry, undefined, store);
+  switch (outcome.status) {
+    case 'deleted':
+      return { status: 200, body: outcome.result };
+    case 'invalid_path':
+      return { status: 400, body: { error: 'Invalid path' } };
+    case 'not_found':
+      return { status: 404, body: { error: `Page "${pagePath}" not found` } };
+    case 'unknown_wiki':
+      return { status: 404, body: { error: `Domain "${wikiId}" not found` } };
+    case 'wiki_archived':
+      return { status: 409, body: { error: wikiArchivedMessage(wikiId) } };
+    default:
+      return { status: 503, body: { error: 'Wiki registry unavailable' } };
+  }
+}
+
+// DELETE /api/v1/wiki/domains/:id/pages/* — wildcard path
+wikiRouter.delete('/domains/:id/pages/*', async (req, res) => {
+  const { id } = req.params as { id: string };
+  const rawSegment = (req.params as unknown as Record<string, string | string[]>)[0];
+  const pagePath = Array.isArray(rawSegment) ? rawSegment.join('/') : (rawSegment ?? '');
+
+  let registry: WikiRegistry;
+  try {
+    registry = await getWikiRegistry();
+  } catch (err) {
+    res.status(503).json({ error: 'Wiki registry unavailable', detail: String(err) });
+    return;
+  }
+  try {
+    const result = await deleteWikiPageResponse(registry, getWorkspaceStore(), id, pagePath);
     res.status(result.status).json(result.body);
   } catch (err) {
     res.status(500).json({ error: String(err) });
