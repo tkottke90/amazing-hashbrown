@@ -3,6 +3,21 @@ import { expect } from 'chai';
 import { buildSystemPrompt, filterHarnessSections } from './system-prompt.js';
 
 describe('agents/system-prompt', () => {
+  describe('filterHarnessSections() — wiki_delete', () => {
+    it('drops the no-delete guidance when wiki_delete_page is bound [unit]', () => {
+      const result = filterHarnessSections(
+        buildSystemPrompt(),
+        new Set(['wiki_read_page', 'wiki_delete_page']),
+      );
+      expect(result).to.not.include('<wiki_delete>');
+    });
+
+    it('keeps it for a run that has wiki tools but cannot delete [unit]', () => {
+      const result = filterHarnessSections(buildSystemPrompt(), new Set(['wiki_read_page']));
+      expect(result).to.include('<wiki_delete>');
+    });
+  });
+
   describe('buildSystemPrompt()', () => {
     it('returns the harness prompt verbatim when called with no arguments', () => {
       const result = buildSystemPrompt();
