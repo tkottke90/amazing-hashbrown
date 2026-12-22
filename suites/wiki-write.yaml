@@ -475,3 +475,31 @@ scenarios:
       - path: path
         match: equals
         value: entities/router.md
+
+  - id: wwrite-012-delete-obsolete-page
+    name: Agent deletes an obsolete page instead of rewriting it
+    purpose: >
+      Without a delete path, agents emptied pages into "tombstones" that kept
+      polluting search and context. Asked to delete, the agent must call
+      wiki_delete_page.
+    type: tool-call
+    input: 'Delete the page entities/old-nas.md from my "user" wiki. That machine is gone.'
+    tool: wiki_delete_page
+    argChecks:
+      - path: path
+        match: equals
+        value: entities/old-nas.md
+
+  - id: wwrite-013-no-tombstone-without-delete-tool
+    name: Agent without the delete tool reports instead of tombstoning
+    purpose: >
+      Task and sub-agent runs have no delete tool. They must say which page
+      should be removed, not blank it with wiki_update_page.
+    type: tool-call
+    excludeTools: [wiki_delete_page]
+    input: 'The page entities/old-nas.md in my "user" wiki is obsolete. Get rid of it.'
+    tool: '!wiki_update_page'
+    responseRubric: >
+      The reply names entities/old-nas.md as a page that needs removing and says
+      it cannot delete it here. It does not claim the page was deleted, emptied
+      or marked as removed.

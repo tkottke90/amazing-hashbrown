@@ -269,3 +269,19 @@ export interface SemanticSearchOptions {
    */
   kind?: PageKind;
 }
+
+/** What deleting a page would affect. */
+export interface DeletePreview {
+  path: string;
+  title: string;
+  /** Pages in the same wiki that link to or name it. */
+  backlinks: string[];
+}
+
+export interface DeleteResult {
+  path: string;
+  title: string;
+  /** Where the file now is, relative to the wiki root. */
+  trashPath: string;
+  editedPages: string[];
+}

@@ -11,6 +11,8 @@ import path from 'node:path';
 import type { EmbeddingAdapter } from '@tkottke90/inference-adapter';
 import type {
   CommitResult,
+  DeletePreview,
+  DeleteResult,
   GraphEdge,
   GraphNode,
   GraphResult,
@@ -58,6 +60,7 @@ import {
 import { schemaTemplate, indexTemplate, logTemplate } from './internal/templates.js';
 import { EmbeddingIndex, cosineSimilarity } from './internal/embedding-index.js';
 import { bm25Score } from './internal/bm25.js';
+import { unlink } from './internal/unlink.js';
 import type { WikiRegistry } from './registry.js';
 
 const noopLogger: Logger = {
@@ -831,6 +834,108 @@ export class LlmWiki {
       subject: `cross-link ${pageStem(opts.fromPage)} → ${targetStem}`,
     });
     return { path: opts.fromPage, created: false, warnings };
+  }
+
+  // ── Delete ────────────────────────────────────────────────────────────────
+
+  /** What deleting a page would affect. Writes nothing. */
+  async previewDelete(relPath: string): Promise<DeletePreview> {
+    const { title, isTarget, others } = await this.deleteContext(relPath);
+    const backlinks: string[] = [];
+    for (const rel of others) {
+      const { data, body } = fm.parse(await readFileOr(this.abs(rel), ''));
+      const refs = [
+        ...extractWikilinks(body),
+        ...asStringArray(data.contradictions),
+        ...asStringArray(data.supersedes),
+      ];
+      if (refs.some((ref) => isTarget(normalizeLink(ref)))) backlinks.push(rel);
+    }
+    return { path: relPath, title, backlinks };
+  }
+
+  /**
+   * Move a content page to `.trash/`, unlink the pages that reference it, and
+   * update index.md and log.md. `raw/` sources are left in place.
+   */
+  async deletePage(relPath: string): Promise<DeleteResult> {
+    await this.assertNotArchived();
+    const { title, isTarget } = await this.deleteContext(relPath);
+    const { backlinks } = await this.previewDelete(relPath);
+
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const trashPath = `.trash/${pageStem(relPath)}.${stamp}.md`;
+    await fs.mkdir(path.dirname(this.abs(trashPath)), { recursive: true });
+    await fs.rename(this.abs(relPath), this.abs(trashPath));
+
+    for (const rel of backlinks) {
+      const { data, body } = fm.parse(await fs.readFile(this.abs(rel), 'utf8'));
+      for (const key of ['contradictions', 'supersedes']) {
+        if (data[key] === undefined) continue;
+        const kept = asStringArray(data[key]).filter((v) => !isTarget(normalizeLink(v)));
+        if (kept.length) data[key] = kept;
+        else delete data[key];
+      }
+      await this.writeFileRel(rel, fm.serialize(data, unlink(body, isTarget, title)));
+    }
+
+    const paths = await this.listContentPaths();
+    let index = await readFileOr(this.abs(INDEX_FILE), '');
+    index = unlink(nav.removeIndexEntry(index, isTarget), isTarget, title);
+    index = nav.upsertEpisodePointer(index, await this.episodePointer(paths));
+    index = nav.setIndexMeta(index, { today: isoToday(), totalPages: paths.length });
+    await this.writeFileRel(INDEX_FILE, index);
+
+    await this.appendLog({ action: 'delete', subject: title, files: [relPath, trashPath] });
+    return { path: relPath, title, trashPath, editedPages: backlinks };
+  }
+
+  /** Pages here that link to another wiki's page as `[[wikiId:path]]`. */
+  async findExternalReferences(
+    targetWikiId: string,
+    targetRel: string,
+    targetPages: string[],
+  ): Promise<string[]> {
+    const out: string[] = [];
+    for (const rel of await this.listContentPaths()) {
+      const body = extractBody(await readFileOr(this.abs(rel), ''));
+      const hit = extractWikilinks(body).some((link) => {
+        const ext = parseExternalRef(normalizeLink(link));
+        return (
+          ext?.wikiId === targetWikiId && resolveLinkTarget(ext.pagePath, targetPages) === targetRel
+        );
+      });
+      if (hit) out.push(rel);
+    }
+    return out;
+  }
+
+  /** Validates a delete target and builds the "does this link point at it" test. */
+  private async deleteContext(relPath: string): Promise<{
+    title: string;
+    isTarget: (link: string) => boolean;
+    others: string[];
+  }> {
+    const [dir = '', name = '', ...rest] = relPath.split('/');
+    if (
+      rest.length > 0 ||
+      !(WIKI_SUBDIRS as readonly string[]).includes(dir) ||
+      !name.endsWith('.md') ||
+      /^[_.]/.test(name)
+    ) {
+      throw Object.assign(new Error(`Not a deletable page: ${relPath}`), { code: 'EINVAL' });
+    }
+    const pages = await this.listContentPaths();
+    if (!pages.includes(relPath)) {
+      throw Object.assign(new Error(`Page not found: ${relPath}`), { code: 'ENOENT' });
+    }
+    const { title } = await this.readPage(relPath);
+    const isTarget = (link: string): boolean => {
+      const ext = parseExternalRef(link);
+      if (ext && ext.wikiId !== this.wikiId) return false;
+      return resolveLinkTarget(ext ? ext.pagePath : link, pages) === relPath;
+    };
+    return { title, isTarget, others: pages.filter((p) => p !== relPath) };
   }
 
   // ── Bookkeeping / health ────────────────────────────────────────────────────
