@@ -347,9 +347,8 @@ export const SuiteSchema = z.object({
     // since it builds the prompt directly rather than through one of the 5
     // createAgent() sites that carry it) so a suite can assert an exact
     // expected date instead of only "a date was stated." Omitted means the
-    // real current time, same as buildAmbientContext()'s own `now?: Date`
-    // default — most suites don't care about pinning a date and shouldn't
-    // have to. Rides the same appliesHarnessSystemPrompt gate as ambient
+    // harness's fixed default (EVAL_DEFAULT_NOW in bin/eval-setup.ts), never
+    // the live clock, so seeded runs stay comparable. Rides the same appliesHarnessSystemPrompt gate as ambient
     // context itself (see bin/eval.ts) — irrelevant when that's false.
     simulatedNow: z.string().datetime().optional(),
     // Suite-level simulated automated-task run. When set, bin/eval.ts renders

@@ -979,7 +979,7 @@ describe('SuiteSchema', () => {
     assert.equal(result.suite.simulatedNow, '2026-06-15T12:00:00.000Z');
   });
 
-  it('omits simulatedNow by default, leaving ambient context on the real current time', () => {
+  it('leaves simulatedNow unset by default, so the harness default applies', () => {
     const result = SuiteSchema.parse({
       suite: { id: 's1', name: 'Suite 1', purpose: 'Purpose' },
       scenarios: [minimalScenario],
