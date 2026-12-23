@@ -102,7 +102,7 @@ Start a run, get the open run and its items, set a decision (single and bulk), a
 
 ## UI
 
-- A full page for the open run: Findings listed by Wiki Domain with type and status filters, detail on the right, footer with counts and the two closing actions. A visible banner says it is still collecting.
+- A full page for the open run: Findings listed by Wiki Domain with type and status filters, detail on the right, footer with counts and the two closing actions. The page fills the window: the header, filters, bulk buttons and footer stay put, and the list and the detail column scroll independently (`overflow-y: auto`). A visible banner says it is still collecting.
 - One Inbox row for the open run: "Collecting" with progress, then "Needs you".
 - The Threads page lists the run. Its view is a read-only activity log with a link to the run.
 
