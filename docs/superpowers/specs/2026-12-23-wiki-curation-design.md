@@ -48,7 +48,7 @@ Excluded: the `stale` check, `page_size` over 200 lines, low-confidence `quality
 
 ## Flow
 
-1. The user selects **Curate wikis** on the Wiki page. The action is hidden while a run is open, and the API answers 409.
+1. The user selects **Curate wikis** in the Wiki page toolbar. While a run is open there is no way to start another, and the API answers 409.
 2. A background job creates the run and its Thread (type `curation`), then lints in code. The run can be opened from here on.
 3. Findings that need judgment each get one model call with structured output. The call sees only that page and the candidates retrieved for it. Recommendations appear as they arrive. A failed call leaves the Finding decidable by hand.
 4. The user decides, per page. Nothing is written.
@@ -103,7 +103,8 @@ Start a run, get the open run and its items, set a decision (single and bulk), a
 ## UI
 
 - A full page for the open run: Findings listed by Wiki Domain with type and status filters, detail on the right, footer with counts and the two closing actions. The page fills the window: the header, filters, bulk buttons and footer stay put, and the list and the detail column scroll independently (`overflow-y: auto`). A visible banner says it is still collecting.
-- One Inbox row for the open run: "Collecting" with progress, then "Needs you".
+- The Wiki page toolbar (beside the layout reset button, in both Graph and Document views) holds the only entry point. One button, three states: **Curate wikis**; "Collecting 34 of 112", which opens the run; **Review curation**, until the run is applied or discarded.
+- The Inbox lists the run only while it is collecting. It is not a Needs-You item and does not add to the Inbox badge.
 - The Threads page lists the run. Its view is a read-only activity log with a link to the run.
 
 ## Work the current code needs

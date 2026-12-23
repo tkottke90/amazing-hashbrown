@@ -345,7 +345,7 @@ The one place a user goes to see everything that is waiting on them, across ever
 ## Language
 
 **Inbox**:
-A derived, cross-workspace view of tasks — never a stored collection a task is "put into". A task is in the Inbox exactly while it matches one of two rules: it belongs to no Workspace (any status, as before), or it belongs to a Workspace and is either assigned to the user or in the board's Attention lane. It leaves the moment the rule stops matching, with no dismiss or snooze. An open Curation Run is also listed, though it is not a task.
+A derived, cross-workspace view of tasks — never a stored collection a task is "put into". A task is in the Inbox exactly while it matches one of two rules: it belongs to no Workspace (any status, as before), or it belongs to a Workspace and is either assigned to the user or in the board's Attention lane. It leaves the moment the rule stops matching, with no dismiss or snooze. A Curation Run is also listed while it is collecting, though it is not a task and needs nothing from the user.
 _Avoid_: Queue (see Task Queue Monitor), notifications, to-do list
 
 **Needs-You Item**:
