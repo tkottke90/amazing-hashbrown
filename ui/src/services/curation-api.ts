@@ -1,0 +1,103 @@
+// REST wrappers for /api/v1/curation. Types mirror api/src/services/curation-*.
+
+export type RunStatus = 'collecting' | 'ready' | 'applying' | 'applied' | 'discarded' | 'failed';
+
+export interface PageRef {
+  wikiId: string;
+  path: string;
+}
+
+export interface PageOption extends PageRef {
+  title: string;
+}
+
+export type CurationAction =
+  | { type: 'add_link'; from: PageRef; to: PageRef }
+  | { type: 'retarget_link'; link: string; to: PageRef | null }
+  | { type: 'delete'; replacement?: PageRef }
+  | { type: 'set_metadata'; metadata: Record<string, unknown> }
+  | {
+      type: 'taxonomy';
+      change:
+        | { op: 'add'; tag: string }
+        | { op: 'rename'; from: string; to: string }
+        | { op: 'remove'; tag: string };
+    }
+  | { type: 'replace_content'; body: string }
+  | { type: 'add_to_index' }
+  | { type: 'accept_source' }
+  | { type: 'register_domain' };
+
+export type Decision = { kind: 'accept'; actions: CurationAction[] } | { kind: 'keep' };
+
+export interface Finding {
+  check: string;
+  message: string;
+  detail?: { kind: string; link?: string; tag?: string; page?: string };
+}
+
+export interface CurationItem {
+  id: string;
+  wikiId: string;
+  targetKind: 'page' | 'source' | 'wiki';
+  path: string;
+  findings: Finding[];
+  recommendation: CurationAction[] | null;
+  decision: Decision | null;
+  result: { status: 'applied' | 'skipped' | 'failed'; message?: string } | null;
+}
+
+export interface CurationRun {
+  id: string;
+  status: RunStatus;
+  error: string | null;
+  createdAt: string;
+}
+
+export interface RunView {
+  run: CurationRun | null;
+  items: CurationItem[];
+}
+
+export interface ItemDetail {
+  content: string;
+  frontmatter: Record<string, unknown>;
+  taxonomy: string[];
+}
+
+export class CurationError extends Error {
+  constructor(
+    message: string,
+    readonly conflicts: string[] = [],
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const res = await fetch(`/api/v1/curation${path}`, {
+    method,
+    ...(body === undefined
+      ? {}
+      : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    conflicts?: string[];
+  };
+  if (!res.ok) {
+    throw new CurationError(data.error ?? `Request failed (${res.status})`, data.conflicts);
+  }
+  return data as T;
+}
+
+export const fetchOpenRun = () => request<RunView>('/runs/open');
+export const startRun = () => request<CurationRun>('/runs', 'POST', {});
+export const fetchItemDetail = (id: string) => request<ItemDetail>(`/items/${id}`);
+export const fetchPageOptions = () => request<PageOption[]>('/pages');
+export const putDecision = (id: string, decision: Decision | null) =>
+  request<CurationItem>(`/items/${id}/decision`, 'PUT', { decision });
+export const postDecisions = (itemIds: string[], decision: 'accept' | 'keep' | 'clear') =>
+  request<RunView>('/decisions', 'POST', { itemIds, decision });
+export const applyRun = () => request<RunView>('/apply', 'POST');
+export const discardRun = () => request<RunView>('/discard', 'POST');

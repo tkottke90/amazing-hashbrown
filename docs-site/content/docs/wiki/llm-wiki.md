@@ -65,6 +65,6 @@ Ask the agent to lint a wiki domain. It reports problems such as these:
 - episodes that a newer page replaced, or that are over 90 days old with nothing linking to them
 - pages that look like duplicates of each other
 
-The check only reports. It does not change anything.
+The check only reports. It does not change anything. To act on what it finds, [curate the wiki](/docs/wiki/curate-the-wiki/).
 
 Next: [Use the wiki](/docs/wiki/use-the-wiki/).

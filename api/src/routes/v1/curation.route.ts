@@ -7,6 +7,8 @@ import {
   decideHandler,
   discardHandler,
   getOpenRunHandler,
+  itemDetailHandler,
+  listPagesHandler,
   startRunHandler,
   type HandlerResult,
 } from './curation.handlers.js';
@@ -46,4 +48,13 @@ curationRouter.post('/apply', async (_req: Request, res: Response) => {
 
 curationRouter.post('/discard', async (_req: Request, res: Response) => {
   send(res, discardHandler(await getCurationDeps()));
+});
+
+curationRouter.get('/items/:itemId', async (req: Request, res: Response) => {
+  const { itemId } = req.params as { itemId: string };
+  send(res, await itemDetailHandler(await getCurationDeps(), itemId));
+});
+
+curationRouter.get('/pages', async (_req: Request, res: Response) => {
+  send(res, await listPagesHandler(await getCurationDeps()));
 });

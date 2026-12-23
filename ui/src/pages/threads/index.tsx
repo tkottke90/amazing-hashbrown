@@ -23,8 +23,15 @@ import { cn, formatRelativeTime } from '@/lib/utils';
 // non-null archivedAt (see GLOSSARY.md "Archived Thread").
 type FilterTab = 'all' | ThreadType | 'archived';
 
-// No 'curation' tab yet: nothing in the UI can start a run.
-const FILTER_TABS: FilterTab[] = ['all', 'chat', 'wiki', 'workspace-chat', 'task', 'archived'];
+const FILTER_TABS: FilterTab[] = [
+  'all',
+  'chat',
+  'wiki',
+  'workspace-chat',
+  'task',
+  'curation',
+  'archived',
+];
 
 const TYPE_LABEL: Record<FilterTab, string> = {
   all: 'All',
@@ -156,7 +163,10 @@ export function ThreadsView(_props: { path?: string }) {
                       </span>
                     </td>
                     <td class="px-4 py-3">
-                      <a href={`/chat/${t.id}`} class="font-medium hover:underline">
+                      <a
+                        href={t.type === 'curation' ? '/wiki/curation' : `/chat/${t.id}`}
+                        class="font-medium hover:underline"
+                      >
                         {t.title}
                       </a>
                       {/* Shown regardless of the active filter tab, so

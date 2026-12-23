@@ -11,6 +11,8 @@ import {
   decideHandler,
   discardHandler,
   getOpenRunHandler,
+  itemDetailHandler,
+  listPagesHandler,
   recoverRuns,
   startRunHandler,
   type CurationDeps,
@@ -259,6 +261,22 @@ describe('routes/v1/curation.handlers', () => {
     expect(await applyHandler(deps)).to.include({ ok: false, status: 409 });
     expect(deps.store.getOpenRun()?.status).to.equal('ready');
     expect(deps.store.getItem(gone.id)?.decision?.kind).to.equal('accept');
+  });
+
+  it('returns the page and the taxonomy for an item [orchestration]', async () => {
+    await page(homelab, 'Router', 'the box');
+    const router = item(await start(), 'entities/router.md');
+    const result = await itemDetailHandler(deps, router.id);
+    expect(result.ok && result.data.content.trim()).to.equal('the box');
+    expect(result.ok && result.data.taxonomy).to.deep.equal(['dns']);
+  });
+
+  it('lists pages from every wiki that is not archived [orchestration]', async () => {
+    await page(homelab, 'Router');
+    await page(other, 'Remote');
+    archived.add('other');
+    const result = await listPagesHandler(deps);
+    expect(result.ok && result.data.map((p) => p.path)).to.deep.equal(['entities/router.md']);
   });
 
   it('accepts a drifted source [orchestration]', async () => {

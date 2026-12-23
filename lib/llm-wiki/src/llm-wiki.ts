@@ -217,6 +217,11 @@ export class LlmWiki {
     return new LlmWiki(base, wikiId, fm.parseTaxonomy(schema), logger, opts.embeddingProvider);
   }
 
+  /** The tag taxonomy from SCHEMA.md, lowercased. */
+  tags(): string[] {
+    return [...this.taxonomy];
+  }
+
   // ── Read / orient ───────────────────────────────────────────────────────────
 
   /** Load the wiki's current state: schema, index, and recent log entries. */

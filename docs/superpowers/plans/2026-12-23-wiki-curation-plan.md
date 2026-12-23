@@ -180,8 +180,11 @@ Where it differs from the above:
   and the other be deleted.
 - A failed backup returns the run to `ready`, keeping the decisions.
 
-Still to do with 2.6: the Threads activity log (the thread has no messages), and
-the **Curation** tab on the Threads page.
+2.6 is built: the Wiki button, the Inbox row, the review page at
+`/wiki/curation` and the Threads tab. Not yet: the activity log (the thread has
+no messages), directions, added
+pages and splits. Source files are listed under their wiki and unregistered
+wikis in their own group. Confirmations are inline rather than dialogs.
 
 ## Slice 3: analyzer and model choice
 

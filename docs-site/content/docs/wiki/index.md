@@ -1,7 +1,7 @@
 ---
 title: Wiki
 order: 1
-updated: 2026-12-14
+updated: 2026-12-23
 ---
 
 The wiki is the knowledge base the agent reads and writes. These pages explain how it works and how to use it.
@@ -24,3 +24,4 @@ The wiki is the knowledge base the agent reads and writes. These pages explain h
 - [Create a domain](/docs/wiki/create-a-domain/)
 - [Upload a wiki](/docs/wiki/upload-a-wiki/)
 - [Control what the agent writes](/docs/wiki/control-what-it-writes/)
+- [Curate the wiki](/docs/wiki/curate-the-wiki/)

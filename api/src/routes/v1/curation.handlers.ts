@@ -181,3 +181,45 @@ export function discardHandler(deps: CurationDeps): HandlerResult<RunView> {
   announce(deps, run.id);
   return ok(view(deps, run.id));
 }
+
+export interface ItemDetail {
+  /** The page or source file as it is now; empty for an unregistered wiki. */
+  content: string;
+  frontmatter: Record<string, unknown>;
+  taxonomy: string[];
+}
+
+export async function itemDetailHandler(
+  deps: CurationDeps,
+  itemId: string,
+): Promise<HandlerResult<ItemDetail>> {
+  const item = deps.store.getItem(itemId);
+  if (!item) return fail(404, `Item "${itemId}" not found.`);
+  if (item.targetKind === 'wiki') return ok({ content: '', frontmatter: {}, taxonomy: [] });
+  try {
+    const wiki = await deps.registry.load(item.wikiId);
+    const { content, frontmatter } = await wiki.readPage(item.path);
+    return ok({ content, frontmatter, taxonomy: wiki.tags() });
+  } catch {
+    return fail(404, `${item.path} is no longer there.`);
+  }
+}
+
+export interface PageOption {
+  wikiId: string;
+  path: string;
+  title: string;
+}
+
+/** Every page a link or a replacement can point at. */
+export async function listPagesHandler(deps: CurationDeps): Promise<HandlerResult<PageOption[]>> {
+  const out: PageOption[] = [];
+  for (const { id } of deps.registry.list()) {
+    if (deps.isArchived(id)) continue;
+    const wiki = await deps.registry.load(id);
+    for (const page of await wiki.listPages()) {
+      out.push({ wikiId: id, path: page.filename, title: page.frontmatter.title || page.filename });
+    }
+  }
+  return ok(out);
+}
