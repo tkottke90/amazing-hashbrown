@@ -870,3 +870,25 @@ _Avoid_: Category, chapter
 **Harness Docs**:
 The corpus behind the agent's `search_harness_docs` tool, built at release time. Distinct from the Docs Pages a person reads on the site, though Docs Pages are one of its sources.
 _Avoid_: Help docs, agent docs
+
+# Wiki Curation
+
+The user and agent working together to clean up what has accumulated across every Wiki Domain.
+
+## Language
+
+**Curation Run**:
+One pass over every Wiki Domain that collects Findings, proposes what to do about each, and records what the user chose. It is open from the moment it starts until the user applies or discards it, and only one can be open at a time.
+_Avoid_: Curation session, review queue, lint run
+
+**Finding**:
+One problem the wiki linter detected, naming the page it concerns. A Finding the user leaves unresolved or rejects is found again by the next Curation Run.
+_Avoid_: Issue, concern, violation
+
+**Orphan**:
+A page that no other page links to, in its own Wiki Domain or any other. Episodes are never Orphans.
+_Avoid_: Unlinked page, island
+
+**Stale Episode**:
+An Episode that has been superseded, or is more than 90 days old with nothing linking to it. It is still true, only no longer worth keeping in view, so it is suggested for removal and never removed automatically.
+_Avoid_: Outdated episode, expired episode
