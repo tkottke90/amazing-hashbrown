@@ -107,8 +107,8 @@ export interface LoadOptions {
 export interface SaveRawOptions {
   content: string;
   sourceUrl: string;
-  sha256: string;
-  /** Explicit path relative to the wiki root; defaults to a suggested raw path. */
+  /** Preferred path relative to the wiki root; defaults to a suggested raw path.
+   *  A different source already saved there is kept: this one gets a suffix. */
   path?: string;
 }
 
@@ -130,6 +130,31 @@ export interface BuildGraphOptions {
    *  real cross-wiki edges via a lookup through this registry. Omitted:
    *  external references are left unresolved (no edge, no throw). */
   registry?: WikiRegistry;
+}
+
+/** The hash lint will compute once `content` is written to a raw source file:
+ *  serialization normalizes newlines, so hashing `content` itself would differ. */
+function rawSourceSha(content: string): string {
+  return sha256Body(fm.serialize({ sha256: '' }, content));
+}
+
+function serializeRawSource(sourceUrl: string, content: string): string {
+  const today = isoToday();
+  return fm.serialize(
+    {
+      source_url: sourceUrl || `conversation:${today}`,
+      ingested: today,
+      sha256: rawSourceSha(content),
+    },
+    content,
+  );
+}
+
+/** Same origin and same text; the ingest date alone does not make a new source. */
+function isSameRawSource(a: string, b: string): boolean {
+  const left = fm.parse(a);
+  const right = fm.parse(b);
+  return left.data.source_url === right.data.source_url && left.body === right.body;
 }
 
 export class LlmWiki {
@@ -617,7 +642,7 @@ export class LlmWiki {
   /** Pre-flight checks before ingesting a source: hash, drift, existing pages. */
   async ingestPrep(input: IngestPrepInput): Promise<IngestPrep> {
     const today = isoToday();
-    const sha256 = sha256Body(input.content);
+    const sha256 = rawSourceSha(input.content);
     const url = input.url?.trim() ?? '';
 
     let existingRaw: string | null = null;
@@ -625,7 +650,9 @@ export class LlmWiki {
     let drift = false;
 
     if (url) {
-      existingRaw = await this.findRawByUrl(url);
+      const versions = await this.findRawsByUrl(url);
+      existingRaw =
+        versions.find((v) => v.sha256 === sha256)?.path ?? versions.at(-1)?.path ?? null;
       if (existingRaw) {
         const raw = await readFileOr(this.abs(existingRaw), '');
         const stored = String(fm.parse(raw).data.sha256 ?? '').trim();
@@ -663,27 +690,35 @@ export class LlmWiki {
     if (raw === null)
       throw Object.assign(new Error(`Raw file not found: ${relPath}`), { code: 'ENOENT' });
     const { data, body } = fm.parse(raw);
-    const newSha = sha256Body(raw);
-    return this.saveRawSource({
-      path: relPath,
-      sourceUrl: String(data.source_url ?? ''),
-      sha256: newSha,
-      content: body,
-    });
+    await this.writeFileRel(relPath, serializeRawSource(String(data.source_url ?? ''), body));
+    this.logger.debug(`Rebaselined raw source ${relPath}`);
+    return { path: relPath };
   }
 
-  /** Write an immutable raw source file with provenance frontmatter. */
+  /**
+   * Write an immutable raw source file with provenance frontmatter. An existing
+   * file is never replaced: the same source is reused, a different one is saved
+   * beside it. Returns the path actually used.
+   */
   async saveRawSource(opts: SaveRawOptions): Promise<{ path: string }> {
-    const today = isoToday();
-    const rel = opts.path ?? suggestRawPath({ url: opts.sourceUrl, today });
-    const frontmatter = {
-      source_url: opts.sourceUrl || `conversation:${today}`,
-      ingested: today,
-      sha256: opts.sha256,
-    };
-    await this.writeFileRel(rel, fm.serialize(frontmatter, opts.content));
-    this.logger.debug(`Saved raw source ${rel}`);
-    return { path: rel };
+    await this.assertNotArchived();
+    const preferred = opts.path ?? suggestRawPath({ url: opts.sourceUrl, today: isoToday() });
+    const content = serializeRawSource(opts.sourceUrl, opts.content);
+
+    for (let attempt = 1; ; attempt++) {
+      const rel = attempt === 1 ? preferred : preferred.replace(/(\.md)?$/, `-${attempt}$1`);
+      const target = this.abs(rel);
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      try {
+        // `wx` fails if the file exists, so two concurrent saves cannot collide.
+        await fs.writeFile(target, content, { encoding: 'utf8', flag: 'wx' });
+        this.logger.debug(`Saved raw source ${rel}`);
+        return { path: rel };
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      }
+      if (isSameRawSource(await readFileOr(target, ''), content)) return { path: rel };
+    }
   }
 
   // ── Write ─────────────────────────────────────────────────────────────────
@@ -1062,9 +1097,10 @@ export class LlmWiki {
     return out;
   }
 
-  private async findRawByUrl(url: string): Promise<string | null> {
-    const rawDir = this.abs('raw');
-    const stack = [rawDir];
+  /** Every saved version of a URL, oldest path name first. */
+  private async findRawsByUrl(url: string): Promise<{ path: string; sha256: string }[]> {
+    const found: { path: string; sha256: string }[] = [];
+    const stack = [this.abs('raw')];
     while (stack.length) {
       const dir = stack.pop()!;
       let entries;
@@ -1078,14 +1114,17 @@ export class LlmWiki {
         if (entry.isDirectory()) {
           stack.push(full);
         } else if (entry.name.endsWith('.md')) {
-          const raw = await readFileOr(full, '');
-          if (String(fm.parse(raw).data.source_url ?? '').trim() === url) {
-            return path.relative(this.basePath, full);
+          const { data } = fm.parse(await readFileOr(full, ''));
+          if (String(data.source_url ?? '').trim() === url) {
+            found.push({
+              path: path.relative(this.basePath, full),
+              sha256: String(data.sha256 ?? '').trim(),
+            });
           }
         }
       }
     }
-    return null;
+    return found.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
   }
 
   private pageWarnings(page: PageInput, paths: string[]): Warning[] {

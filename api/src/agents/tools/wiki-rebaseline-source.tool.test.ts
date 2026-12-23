@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, before, after } from 'mocha';
@@ -26,6 +26,14 @@ async function rawSha256(registry: WikiRegistry, wikiId: string, relPath: string
   const wiki = await registry.load(wikiId);
   const raw = readFileSync(join(wiki.basePath, relPath), 'utf8');
   return String(matter(raw).data.sha256 ?? '');
+}
+
+// Makes a saved source look modified, so a test can tell whether it was rebaselined.
+async function plantStaleSha(registry: WikiRegistry, wikiId: string, relPath: string) {
+  const wiki = await registry.load(wikiId);
+  const file = join(wiki.basePath, relPath);
+  const { data, content } = matter(readFileSync(file, 'utf8'));
+  writeFileSync(file, matter.stringify(content, { ...data, sha256: 'stale-placeholder' }));
 }
 
 describe('agents/tools/wiki-rebaseline-source', () => {
@@ -55,17 +63,17 @@ describe('agents/tools/wiki-rebaseline-source', () => {
     await wiki.saveRawSource({
       path: 'raw/note.md',
       sourceUrl: 'https://example.com/note',
-      sha256: 'stale-placeholder',
       content: 'raw body',
     });
+    await plantStaleSha(registry, 'test-wiki', 'raw/note.md');
 
     const archivedWiki = await registry.load('archived-wiki');
     await archivedWiki.saveRawSource({
       path: 'raw/note.md',
       sourceUrl: 'https://example.com/note',
-      sha256: 'stale-placeholder',
       content: 'raw body',
     });
+    await plantStaleSha(registry, 'archived-wiki', 'raw/note.md');
     const archivedId = randomUUID();
     store.createProject({
       id: archivedId,
@@ -107,7 +115,6 @@ describe('agents/tools/wiki-rebaseline-source', () => {
     await wiki.saveRawSource({
       path: 'raw/other-note.md',
       sourceUrl: 'https://example.com/other',
-      sha256: 'stale-placeholder-2',
       content: 'raw body two',
     });
 

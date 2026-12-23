@@ -114,7 +114,7 @@ Start a run, get the open run and its items, set a decision (single and bulk), a
 - `wiki_read_page` and `addCrossLink` have no path traversal guard. Curation endpoints must validate paths.
 - Write scope fails closed for unknown thread types, so `curation` needs a case.
 
-- Raw source handling must be fixed before `source_drift` is offered: the stored hash is of the page body while the file holds the source text, so it reports unchanged files, and same-day sources overwrite one file.
+- Raw sources written before the hashing fix still report `source_drift`. Accepting the current file clears them. A source that an earlier same-day save overwrote cannot be recovered, so the view-before-accept step matters.
 
 ## Testing
 

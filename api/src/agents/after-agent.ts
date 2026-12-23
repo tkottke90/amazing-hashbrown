@@ -576,7 +576,6 @@ export async function runAfterAgentPipeline(params: RunAfterAgentPipelineParams)
       content: turnText,
       sourceUrl: `conversation:${threadId}`,
       path: prep.suggestedRawPath,
-      sha256: prep.sha256,
     });
 
     const existingMatch = prep.existingPages[0];
