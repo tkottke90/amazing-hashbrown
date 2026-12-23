@@ -27,11 +27,24 @@ These rules belong to the linter, so `wiki_lint` reports them too.
 
 ## Which lint results become Findings
 
-Included: `broken_links`, `cross_wiki_links`, `frontmatter`, `orphans`, `tag_audit`, `contradictions`, `quality` (`contested` only), `page_size` (over 8,000 characters only), and the three new rules.
+| Lint result                               | Action that resolves it                                  |
+| ----------------------------------------- | -------------------------------------------------------- |
+| `orphans`                                 | Add link                                                 |
+| `broken_links`, `cross_wiki_links`        | Retarget or remove link                                  |
+| `tag_audit`                               | Set metadata, or a taxonomy change                       |
+| `contradictions`, `quality` (`contested`) | Replace content and set metadata, which clears the flags |
+| `frontmatter`                             | Set metadata                                             |
+| `superseded` (target is not a page)       | Set metadata                                             |
+| `page_size` (over 8,000 characters)       | Split                                                    |
+| `index`                                   | Add to index                                             |
+| `source_drift`                            | Accept the current source file, after viewing it         |
+| `registry_sync`                           | Register the Wiki Domain                                 |
+| Tombstone, Stale Episode                  | Delete                                                   |
+| Possible duplicate                        | Replace content, then delete with a replacement          |
 
-Excluded: the `stale` check, `page_size` over 200 lines, low-confidence `quality`, `log_rotation`, and informational `superseded`.
+Excluded: the `stale` check, `page_size` over 200 lines, low-confidence `quality`, informational `superseded`, and `log_rotation` (housekeeping, not a decision).
 
-Not yet decided: `index`, `source_drift`, `registry_sync` and bad `supersedes` targets. They are maintenance with no matching action below. The default is to leave them to `wiki_lint`.
+`index`, `source_drift` and `registry_sync` need no model call. A Finding may name a page, a source file or a Wiki Domain.
 
 ## Flow
 
@@ -50,11 +63,16 @@ After a restart, collection resumes and only unanalysed Findings are sent to the
 | Add, remove, retarget link   | source page, target page, either domain               |
 | Delete                       | page, optional replacement that inbound links move to |
 | Split                        | line ranges, each with title, type, tags; or dropped  |
-| Set tags or type             | page, new values                                      |
+| Set metadata                 | page, new values for any frontmatter field            |
 | Taxonomy add, rename, remove | domain, tag                                           |
 | Replace content              | page, full new body                                   |
+| Add to index                 | page                                                  |
+| Accept current source        | source file                                           |
+| Register Wiki Domain         | domain                                                |
 | Keep                         | none                                                  |
 
+- A recommendation is a list of actions, accepted or rejected together.
+- Set metadata covers title, type, tags, dates, sources, confidence, `contested`, `contradictions` and `supersedes`. A new title does not rename the file. A new type moves it and rewrites inbound links.
 - Nothing is accepted until the user selects it. **Accept all** and **Reject all** act on the listed Findings and only set selections. Reject means Keep.
 - The user can add any page to a run and choose an action for it.
 - A **direction** (free text on one item) produces a new structured proposal. It is never executed itself.
@@ -67,14 +85,14 @@ After a restart, collection resumes and only unanalysed Findings are sent to the
 1. Block if decisions conflict (for example a new link to a page being deleted). The user fixes them first.
 2. For each page, compare its content hash with the one recorded at analysis. If it differs, skip that page's decisions and report them.
 3. Back up every page about to be touched, under the domain's `.trash/`, keyed by run.
-4. Apply in this order: taxonomy, content, split, links, tags and type, delete.
+4. Apply in this order: register, taxonomy, content, split, links, metadata, source, delete, index.
 5. A failed change does not stop the rest. Failures are listed and the run closes.
 
 This is not atomic: there is no rollback.
 
 ## Data
 
-A run records: id, thread id, status (`collecting`, `ready`, `applying`, `applied`, `discarded`, `failed`), and timestamps. Each item records: Wiki Domain, page, content hash, Findings, recommendation, the user's decision, apply result, and timestamps. `collecting`, `ready` and `applying` count as open, enforced by a unique constraint as well as the 409.
+A run records: id, thread id, status (`collecting`, `ready`, `applying`, `applied`, `discarded`, `failed`), and timestamps. Each item records: Wiki Domain, page or source file (neither for a domain-level item), content hash, Findings, recommendation, the user's decision, apply result, and timestamps. `collecting`, `ready` and `applying` count as open, enforced by a unique constraint as well as the 409.
 
 Tables live in the shared SQLite database. Migration versions are global across stores, so check the next free number when writing them.
 
@@ -95,6 +113,8 @@ Start a run, get the open run and its items, set a decision (single and bulk), a
 - `addCrossLink` does not check the target exists.
 - `wiki_read_page` and `addCrossLink` have no path traversal guard. Curation endpoints must validate paths.
 - Write scope fails closed for unknown thread types, so `curation` needs a case.
+
+- Raw source handling must be fixed before `source_drift` is offered: the stored hash is of the page body while the file holds the source text, so it reports unchanged files, and same-day sources overwrite one file.
 
 ## Testing
 

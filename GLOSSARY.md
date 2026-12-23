@@ -882,7 +882,7 @@ One pass over every Wiki Domain that collects Findings, proposes what to do abou
 _Avoid_: Curation session, review queue, lint run
 
 **Finding**:
-One problem the wiki linter detected, naming the page it concerns. A Finding the user leaves unresolved or rejects is found again by the next Curation Run.
+One problem the wiki linter detected, naming the page, source file or Wiki Domain it concerns. A Finding the user leaves unresolved or rejects is found again by the next Curation Run.
 _Avoid_: Issue, concern, violation
 
 **Orphan**:
