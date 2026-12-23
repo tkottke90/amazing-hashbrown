@@ -48,7 +48,7 @@ Excluded: the `stale` check, `page_size` over 200 lines, low-confidence `quality
 
 ## Flow
 
-1. The user selects **Curate wikis** in the Wiki page toolbar. While a run is open there is no way to start another, and the API answers 409.
+1. The user selects **Curate wikis** in the Wiki page toolbar and picks a model, pre-filled with the default. While a run is open there is no way to start another, and the API answers 409.
 2. A background job creates the run and its Thread (type `curation`), then lints in code. The run can be opened from here on.
 3. Findings that need judgment each get one model call with structured output. The call sees only that page and the candidates retrieved for it. Recommendations appear as they arrive. A failed call leaves the Finding decidable by hand.
 4. The user decides, per page. Nothing is written.
@@ -98,7 +98,13 @@ Tables live in the shared SQLite database. Migration versions are global across 
 
 ## API (`/api/v1/curation`)
 
-Start a run, get the open run and its items, set a decision (single and bulk), add a page, send a direction, apply, discard. Progress is published on the existing `/api/v1/events` stream.
+Start a run (with a provider and model), get the open run and its items, set a decision (single and bulk), add a page, send a direction, apply, discard. Progress is published on the existing `/api/v1/events` stream.
+
+## Model choice
+
+- **Curate wikis** opens a small dialog with one model picker (the existing `useProviderModelPicker`), pre-filled with the default provider and model, and **Start curation**.
+- The run stores the choice and uses it for every model call: collection, resume after a restart, directions and added pages. The review page header shows it.
+- It cannot be changed mid-run. If the model becomes unavailable, those calls fail and the Finding is still decidable by hand. Apply makes no model call.
 
 ## UI
 
