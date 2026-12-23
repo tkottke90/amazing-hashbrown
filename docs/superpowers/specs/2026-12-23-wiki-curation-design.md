@@ -59,6 +59,7 @@ After a restart, collection resumes and only unanalysed Findings are sent to the
 - The user can add any page to a run and choose an action for it.
 - A **direction** (free text on one item) produces a new structured proposal. It is never executed itself.
 - Split: every line is in exactly one range or dropped. Text moves verbatim. The first range keeps the original path and gains links to the new pages. The agent's proposal and the user's edits are the same structure.
+- Split editing: boundaries move a line at a time, a page is cut at any line, and neighbours merge. Each resulting page has an edit dialog for name, type, tags (picked from the Wiki Domain taxonomy), first and last line, drop, and text. Only the user edits text. Once a page's text is edited, its boundaries are locked until the text is reverted.
 - Each run is a fresh analysis. An earlier Keep is not remembered.
 
 ## Apply
