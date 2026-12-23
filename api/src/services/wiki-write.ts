@@ -1,7 +1,15 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { WIKI_SUBDIRS } from '@tkottke90/llm-wiki';
-import type { GitAnchor, PageType, Warning, WikiRegistry } from '@tkottke90/llm-wiki';
+import type {
+  DeletePreview,
+  DeleteResult,
+  GitAnchor,
+  LlmWiki,
+  PageType,
+  Warning,
+  WikiRegistry,
+} from '@tkottke90/llm-wiki';
 import { getWikiRegistry } from './wiki.js';
 import { getWorkspaceStore, type WorkspaceStore } from './workspace-store.js';
 import { isWikiDomainArchived } from './wiki-archive-guard.js';
@@ -401,4 +409,129 @@ export async function updateWikiPage(
   });
 
   return { status: 'written', result: { ...result, title: existing.title }, deletedSections };
+}
+
+export type WikiDeleteFailure =
+  | { status: 'not_found' }
+  | { status: 'invalid_path' }
+  | { status: 'wiki_unavailable' }
+  | { status: 'unknown_wiki'; wikiId: string }
+  | WikiForbiddenResult
+  | { status: 'wiki_archived'; wikiId: string };
+
+export interface ExternalLink {
+  wikiId: string;
+  path: string;
+}
+
+export type PreviewWikiDeleteResult = { status: 'ok'; preview: DeletePreview } | WikiDeleteFailure;
+
+export type DeleteWikiPageResult =
+  | { status: 'deleted'; result: DeleteResult & { externalLinks: ExternalLink[] } }
+  | WikiDeleteFailure;
+
+export interface DeleteWikiPageParams {
+  wikiId: string;
+  path: string;
+}
+
+// The guards both delete entry points share, in updateWikiPage's order. Path
+// safety is the library's: it only accepts a file it lists as a content page.
+async function loadForDelete(
+  wikiId: string,
+  registry?: WikiRegistry,
+  scope?: WikiWriteScope,
+  store?: WorkspaceStore,
+): Promise<{ status: 'ok'; reg: WikiRegistry; wiki: LlmWiki } | WikiDeleteFailure> {
+  let reg = registry;
+  if (!reg) {
+    try {
+      reg = await getWikiRegistry();
+    } catch {
+      return { status: 'wiki_unavailable' };
+    }
+  }
+
+  let wiki;
+  try {
+    wiki = await reg.load(wikiId);
+  } catch {
+    return { status: 'unknown_wiki', wikiId };
+  }
+
+  const forbidden = scope && scopeDenial(scope, wikiId);
+  if (forbidden) return forbidden;
+
+  if (isWikiDomainArchived(wikiId, store ?? getWorkspaceStore())) {
+    return { status: 'wiki_archived', wikiId };
+  }
+  return { status: 'ok', reg, wiki };
+}
+
+function deleteFailure(err: unknown): WikiDeleteFailure {
+  const code = (err as NodeJS.ErrnoException).code;
+  if (code === 'EINVAL') return { status: 'invalid_path' };
+  if (code === 'ENOENT') return { status: 'not_found' };
+  throw err; // unexpected I/O error — not a modeled result variant
+}
+
+// Links from other wikis are reported, never edited: the delete was only
+// authorised for this one. A wiki that cannot be read is skipped.
+async function findExternalLinks(
+  reg: WikiRegistry,
+  wikiId: string,
+  pagePath: string,
+  pages: string[],
+): Promise<ExternalLink[]> {
+  const links: ExternalLink[] = [];
+  for (const domain of reg.list()) {
+    if (domain.id === wikiId) continue;
+    try {
+      const other = await reg.load(domain.id);
+      const found = await other.findExternalReferences(wikiId, pagePath, pages);
+      links.push(...found.map((path) => ({ wikiId: domain.id, path })));
+    } catch {
+      // skip
+    }
+  }
+  return links;
+}
+
+/** What a delete would affect, after the same guards. Writes nothing. */
+export async function previewWikiDelete(
+  params: DeleteWikiPageParams,
+  registry?: WikiRegistry,
+  scope?: WikiWriteScope,
+  store?: WorkspaceStore,
+): Promise<PreviewWikiDeleteResult> {
+  const loaded = await loadForDelete(params.wikiId, registry, scope, store);
+  if (loaded.status !== 'ok') return loaded;
+  try {
+    return { status: 'ok', preview: await loaded.wiki.previewDelete(params.path) };
+  } catch (err) {
+    return deleteFailure(err);
+  }
+}
+
+export async function deleteWikiPage(
+  params: DeleteWikiPageParams,
+  registry?: WikiRegistry,
+  scope?: WikiWriteScope,
+  store?: WorkspaceStore,
+): Promise<DeleteWikiPageResult> {
+  const { wikiId, path: pagePath } = params;
+  const loaded = await loadForDelete(wikiId, registry, scope, store);
+  if (loaded.status !== 'ok') return loaded;
+
+  let pages: string[];
+  let result: DeleteResult;
+  try {
+    // Read before deleting: other wikis' links resolve against this list.
+    pages = (await loaded.wiki.listPages()).map((p) => p.filename);
+    result = await loaded.wiki.deletePage(pagePath);
+  } catch (err) {
+    return deleteFailure(err);
+  }
+  const externalLinks = await findExternalLinks(loaded.reg, wikiId, pagePath, pages);
+  return { status: 'deleted', result: { ...result, externalLinks } };
 }

@@ -298,6 +298,13 @@ export const TOOL_CATALOG: CatalogEntry[] = [
     alwaysOn: true,
   },
   {
+    toolId: 'wiki_delete_page',
+    name: 'Wiki Delete Page',
+    description: 'Delete a wiki page, with your approval.',
+    category: 'wiki',
+    alwaysOn: true,
+  },
+  {
     toolId: 'wiki_add_cross_link',
     name: 'Wiki Add Cross-Link',
     description: 'Add a cross-link between wiki domains.',

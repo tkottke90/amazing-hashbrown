@@ -9,6 +9,7 @@ import { wikiOrientTool } from '../api/src/agents/tools/wiki-orient.tool.js';
 import { makeWikiCreatePageTool } from '../api/src/agents/tools/wiki-create-page.tool.js';
 import { wikiLintTool } from '../api/src/agents/tools/wiki-lint.tool.js';
 import { makeWikiUpdatePageTool } from '../api/src/agents/tools/wiki-update-page.tool.js';
+import { makeWikiDeletePageTool } from '../api/src/agents/tools/wiki-delete-page.tool.js';
 import { makeWikiAddCrossLinkTool } from '../api/src/agents/tools/wiki-add-cross-link.tool.js';
 import { makeWikiRebaselineSourceTool } from '../api/src/agents/tools/wiki-rebaseline-source.tool.js';
 import { wikiRegisterDomainTool } from '../api/src/agents/tools/wiki-register-domain.tool.js';
@@ -92,6 +93,7 @@ export const evalTools = [
   // results are for).
   makeWikiCreatePageTool(),
   makeWikiUpdatePageTool(),
+  makeWikiDeletePageTool(),
   makeWikiAddCrossLinkTool(),
   makeWikiRebaselineSourceTool(),
   wikiRegisterDomainTool,
@@ -277,6 +279,10 @@ export const evalTools = [
   fakeN8nGetWorkflowDetailsTool,
 ];
 
+// "Now" for a suite that pins no simulatedNow. The live clock put a different
+// timestamp in every run's prompt, so seeded runs could not be compared.
+export const EVAL_DEFAULT_NOW = '2026-12-01T12:00:00.000Z';
+
 // Builds the system prompt a suite's scenarios are run under: the harness
 // prompt (plus any task/workspace context the suite simulates) with the
 // ambient-context block spliced on, or undefined when the suite opts out.
@@ -309,6 +315,7 @@ export const evalTools = [
 export function buildEvalSystemPrompt(suite: Suite | null | undefined): string | undefined {
   const simulatedTask = suite?.suite.simulatedTask;
   const simulatedWorkspace = suite?.suite.simulatedWorkspace;
+  const now = suite?.suite.simulatedNow ?? EVAL_DEFAULT_NOW;
   const baseSystemPrompt =
     suite?.suite.id === 'wiki-ingestion-agent'
       ? buildWikiIngestionSystemPrompt()
@@ -336,12 +343,10 @@ export function buildEvalSystemPrompt(suite: Suite | null | undefined): string |
                     location: simulatedWorkspace.location,
                     goal: simulatedWorkspace.goal ?? null,
                     description: simulatedWorkspace.description ?? null,
-                    createdAt:
-                      simulatedWorkspace.createdAt ??
-                      suite?.suite.simulatedNow ??
-                      new Date().toISOString(),
+                    createdAt: simulatedWorkspace.createdAt ?? now,
                     systemPrompt: null,
                     wikiDomain: null,
+                    taskFiles: [],
                     latestSummary: null,
                     olderSummaries: simulatedWorkspace.olderSummaries ?? [],
                   })
@@ -360,7 +365,7 @@ export function buildEvalSystemPrompt(suite: Suite | null | undefined): string |
       ? undefined
       : `${baseSystemPrompt}\n\n<ambient_context>\n${buildAmbientContext({
           timezone: env.timezone,
-          now: suite?.suite.simulatedNow ? new Date(suite.suite.simulatedNow) : undefined,
+          now: new Date(now),
         })}\n</ambient_context>`;
   return systemPrompt;
 }

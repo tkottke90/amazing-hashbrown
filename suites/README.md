@@ -320,7 +320,7 @@ suite:
   passingThreshold: 0.8 # fraction of scored scenarios that must pass; default 1
   appliesHarnessSystemPrompt: true # default true — see below
   simulatedUserInstructions: '...' # optional, see below
-  simulatedNow: '2026-10-22T00:00:00Z' # optional, pins ambient-context's "now"
+  simulatedNow: '2026-10-22T00:00:00Z' # optional, "now" in the prompt; defaults to a fixed date, never the live clock
   simulatedTask: { title: '...', description: '...', outcome: '...', plan: [...] } # optional
   simulatedWorkspace: { name: '...', location: '...', goal: '...', description: '...' } # optional
 ```

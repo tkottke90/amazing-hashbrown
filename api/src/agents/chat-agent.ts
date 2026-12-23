@@ -31,6 +31,7 @@ import { makeWikiRebaselineSourceTool } from './tools/wiki-rebaseline-source.too
 import { wikiRegisterDomainTool } from './tools/wiki-register-domain.tool.js';
 import { wikiSearchTool } from './tools/wiki-search.tool.js';
 import { makeWikiUpdatePageTool } from './tools/wiki-update-page.tool.js';
+import { makeWikiDeletePageTool } from './tools/wiki-delete-page.tool.js';
 import { rlmQueryTool } from './tools/rlm-query.tool.js';
 import { searchHarnessDocsTool } from './tools/search-harness-docs.tool.js';
 import { makeSearchSkillsTool } from './tools/search-skills.tool.js';
@@ -628,6 +629,12 @@ export function buildWikiWriteTools() {
   ];
 }
 
+// Deliberately not part of buildWikiWriteTools(), which tasks and sub-agents
+// also bind: a delete needs a user's approval, so only chat agents get it.
+export function buildWikiDeleteTools() {
+  return [makeWikiDeletePageTool()];
+}
+
 // boundName -> resolved ttlMs for every tool-settings-marked-cacheable MCP
 // tool (category: 'mcp' && cacheable: true — see tool-config.ts's
 // getCacheableToolIds()). Built once per loadMcpTools() call rather than
@@ -704,6 +711,7 @@ async function buildChatAgent(provider?: string, model?: string) {
       ...buildCreateSkillTools(),
       ...buildSkillScopedTools(),
       ...buildWikiWriteTools(),
+      ...buildWikiDeleteTools(),
       ...mcpTools,
     ],
     systemPrompt,
@@ -896,6 +904,7 @@ async function buildWorkspaceChatAgent(
       ...buildSkillScopedTools(),
       ...buildFileConflictTools(),
       ...buildWikiWriteTools(),
+      ...buildWikiDeleteTools(),
       ...mcpTools,
     ],
     systemPrompt,

@@ -8,6 +8,7 @@ import {
   invalidateChatAgent,
   invalidateWorkspaceChatAgent,
   buildWikiWriteTools,
+  buildWikiDeleteTools,
   estimateToolsTokens,
   createContextWindowMiddleware,
   STATIC_CHAT_TOOLS,
@@ -641,6 +642,17 @@ describe('agents/chat-agent', () => {
       const a = buildWikiWriteTools();
       const b = buildWikiWriteTools();
       expect(a[0]).to.not.equal(b[0]);
+    });
+  });
+
+  describe('buildWikiDeleteTools()', () => {
+    it('provides wiki_delete_page to chat agents [unit]', () => {
+      expect(buildWikiDeleteTools().map((t) => t.name)).to.deep.equal(['wiki_delete_page']);
+    });
+
+    it('keeps delete out of the write tools that task agents share [unit]', () => {
+      const names = buildWikiWriteTools().map((t) => t.name);
+      expect(names).to.not.include('wiki_delete_page');
     });
   });
 

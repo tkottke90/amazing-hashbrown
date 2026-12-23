@@ -184,7 +184,7 @@ const StreamErrorSchema = z.object({
 const WikiUpdatedSchema = z.object({
   type: z.literal('wiki_updated'),
   pageTitle: z.string(),
-  pageKind: z.enum(['created', 'updated']),
+  pageKind: z.enum(['created', 'updated', 'deleted']),
   wikiName: z.string(),
   path: z.string(),
   seq: z.number().optional(),

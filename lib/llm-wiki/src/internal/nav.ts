@@ -1,6 +1,7 @@
 /** index.md and log.md manipulation. Pure string transforms. */
 
 import type { LogEntry, PageType } from '../types.js';
+import { normalizeLink } from './wikilinks.js';
 
 /** Index section heading for a page type. */
 const TYPE_SECTION: Record<PageType, string> = {
@@ -49,6 +50,20 @@ export function upsertIndexEntry(indexContent: string, entry: IndexEntry): strin
   // Insert directly after the section heading.
   lines.splice(headingIdx + 1, 0, bullet);
   return lines.join('\n');
+}
+
+/** Drop index bullets whose leading link is a page `isTarget` accepts. */
+export function removeIndexEntry(
+  indexContent: string,
+  isTarget: (normalized: string) => boolean,
+): string {
+  return indexContent
+    .split('\n')
+    .filter((line) => {
+      const lead = /^- \[\[([^\]]+)\]\]/.exec(line);
+      return !(lead && isTarget(normalizeLink(lead[1]!)));
+    })
+    .join('\n');
 }
 
 export interface EpisodePointerEntry {

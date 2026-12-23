@@ -37,6 +37,18 @@ describe('WikiUpdateMessage', () => {
     expect(screen.getByText('Created')).toBeInTheDocument();
   });
 
+  it('offers nothing to open for a deleted page', () => {
+    render(
+      <WikiUpdateMessage
+        message={wikiUpdateMessage({ pageKind: 'deleted' })}
+        onStageWikiReference={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('Deleted')).toBeInTheDocument();
+    expect(screen.queryByTestId('wiki-update-open-link')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('wiki-update-add-to-message')).not.toBeInTheDocument();
+  });
+
   it('renders the Updated/amber badge for pageKind "updated"', () => {
     render(<WikiUpdateMessage message={wikiUpdateMessage({ pageKind: 'updated' })} />);
     expect(screen.getByText('Updated')).toBeInTheDocument();

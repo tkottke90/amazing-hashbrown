@@ -1,7 +1,7 @@
 ---
-title: Add and edit pages
+title: Add, edit and delete pages
 order: 6
-updated: 2026-12-14
+updated: 2026-12-22
 ---
 
 On the Wiki page, adding and editing both go through the agent. When you save, the page's text is not written to disk directly. It is sent as a message in the [Wiki Chat](/docs/wiki/wiki-chat/), and the agent makes the change. You can watch it do so, and answer if it asks a question.
@@ -23,6 +23,28 @@ Select **Preview** to go back to the rendered page without saving.
 3. Optionally add **Initial content (optional)**.
 4. Select **Create**. The request goes to the Wiki Chat.
 
-## Delete or reorganize
+## Delete a page
 
-There is no delete button on this page. Ask the Wiki Chat, for example "remove the page on the old router", or delete the file in your wiki folder.
+#### On the Wiki page
+
+1. In the **Document** view, select a page.
+2. Select the trash icon (**Delete page**) in the page's header.
+3. Select **Delete** to confirm.
+
+This one does not go through the agent. The page is removed right away.
+
+#### By asking the agent
+
+Ask in a chat, a workspace chat or the Wiki Chat, for example "delete the page on the old router". The agent asks you to approve each page before it deletes it: select **Delete** or **Keep**. Task runs and sub-agents cannot delete pages. They tell you which page should be removed.
+
+## What happens to a deleted page
+
+- The file moves to the `.trash` folder inside that domain's wiki folder, with the time of deletion in its name. Search, the graph and the agent no longer see it.
+- Links to it from the same domain become plain text. Links from other domains are left as they are, and you are told about them.
+- Its source files in `raw/` stay where they are. Deleting a page does not remove the original text from disk.
+
+There is no restore button. To bring a page back, move its file from `.trash` to its old folder and remove the time from the name. The links that were turned into text stay as text.
+
+## Reorganize
+
+Ask the Wiki Chat to merge, split or rewrite pages.

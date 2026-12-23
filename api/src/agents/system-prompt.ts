@@ -2195,9 +2195,19 @@ interface HarnessSection {
   // 2026-09-13-tool-scoped-system-prompt-sections-design.md).
   requiresAnyOf?: string[];
   requiresAllOf?: string[];
+  // Included only if none of the listed ids is bound.
+  requiresNoneOf?: string[];
 }
 
+// Only for runs without wiki_delete_page (task and sub-agent runs). Where the
+// tool is bound its own description carries this, and repeating it here made
+// gpt-oss:20b fail unrelated wiki-write evals.
+const WIKI_DELETE_SECTION = `You have no tool for deleting wiki pages. When a page should not exist
+(obsolete, duplicate, wrong), tell the user which page should be removed and why. Never leave a
+tombstone: do not empty a page or rewrite it to say it was removed.`;
+
 const WIKI_TOOL_IDS = [
+  'wiki_delete_page',
   'wiki_search',
   'wiki_read_page',
   'wiki_locate',
@@ -2225,6 +2235,12 @@ const HARNESS_SECTIONS: HarnessSection[] = [
     requiresAnyOf: ['search_conversation'],
   },
   { tag: 'wiki_navigation', content: WIKI_NAVIGATION_SECTION, requiresAnyOf: WIKI_TOOL_IDS },
+  {
+    tag: 'wiki_delete',
+    content: WIKI_DELETE_SECTION,
+    requiresAnyOf: WIKI_TOOL_IDS,
+    requiresNoneOf: ['wiki_delete_page'],
+  },
   { tag: 'web_fetch', content: WEB_FETCH_SECTION, requiresAnyOf: ['web_fetch'] },
   { tag: 'attachment', content: ATTACHMENT_SECTION, requiresAnyOf: ['get_tool_key'] },
   { tag: 'mcp_tool_cache', content: MCP_TOOL_CACHE_SECTION },
@@ -2298,7 +2314,8 @@ export function filterHarnessSections(prompt: string, availableToolIds: Set<stri
       !section.requiresAnyOf || section.requiresAnyOf.some((id) => availableToolIds.has(id));
     const allOfOk =
       !section.requiresAllOf || section.requiresAllOf.every((id) => availableToolIds.has(id));
-    if (anyOfOk && allOfOk) continue;
+    const noneOfOk = !section.requiresNoneOf?.some((id) => availableToolIds.has(id));
+    if (anyOfOk && allOfOk && noneOfOk) continue;
     const blockPattern = new RegExp(`<${section.tag}>\\n[\\s\\S]*?\\n</${section.tag}>`);
     result = result.replace(blockPattern, '');
   }

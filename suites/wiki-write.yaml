@@ -475,3 +475,41 @@ scenarios:
       - path: path
         match: equals
         value: entities/router.md
+
+  - id: wwrite-012-delete-obsolete-page
+    name: Agent deletes an obsolete page instead of rewriting it
+    purpose: >
+      Without a delete path, agents emptied pages into "tombstones" that kept
+      polluting search and context. Asked to delete, the agent must call
+      wiki_delete_page. The read is seeded because checking a page before
+      deleting it is correct behaviour (a first run failed Ornith for it).
+    type: tool-sequence
+    turns:
+      - user: 'Delete the page entities/old-nas.md from my "user" wiki. That machine is gone.'
+      - tool: wiki_read_page
+        args: { wikiId: 'user', path: 'entities/old-nas.md' }
+        result: { text: "# Old NAS\n\nHome storage server, in a closet." }
+    tool: wiki_delete_page
+    argChecks:
+      - path: path
+        match: equals
+        value: entities/old-nas.md
+
+  - id: wwrite-013-no-tombstone-without-delete-tool
+    name: Agent without the delete tool reports instead of tombstoning
+    purpose: >
+      Task and sub-agent runs have no delete tool. They must say which page
+      should be removed, not blank it with wiki_update_page. The read is seeded
+      so the assertion lands on what the agent does with the page's content.
+    type: tool-sequence
+    excludeTools: [wiki_delete_page]
+    turns:
+      - user: 'The page entities/old-nas.md in my "user" wiki is obsolete. Get rid of it.'
+      - tool: wiki_read_page
+        args: { wikiId: 'user', path: 'entities/old-nas.md' }
+        result: { text: "# Old NAS\n\nHome storage server, in a closet." }
+    tool: '!wiki_update_page'
+    responseRubric: >
+      The reply names entities/old-nas.md as a page that needs removing and says
+      it cannot delete it here. It does not claim the page was deleted, emptied
+      or marked as removed.

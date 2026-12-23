@@ -6,7 +6,12 @@ import { describe, it, before, after, beforeEach, afterEach } from 'mocha';
 import { expect } from 'chai';
 import { createWikiRegistry, type WikiRegistry } from '@tkottke90/llm-wiki';
 import { startTestServer } from '@/tests/utilities/http-test-server.js';
-import { buildMergedGraph, deleteWikiDomain, wikiRouter } from './wiki.route.js';
+import {
+  buildMergedGraph,
+  deleteWikiDomain,
+  deleteWikiPageResponse,
+  wikiRouter,
+} from './wiki.route.js';
 import { openDatabase } from '@tkottke90/llm-common-types/db';
 import { WorkspaceStore } from '../../services/workspace-store.js';
 import { setActiveSseWriter, clearActiveSseWriter } from '../../agents/active-sse-writer.js';
@@ -53,6 +58,55 @@ describe('routes/v1/wiki.route deleteWikiDomain', () => {
       body: { error: 'Wiki "image-archive" is bound to a workspace; unbind it first.' },
     });
     expect(registry.list().map((d) => d.id)).to.include('image-archive');
+  });
+});
+
+describe('routes/v1/wiki.route deleteWikiPageResponse', () => {
+  let dir: string;
+  let registry: WikiRegistry;
+  let store: WorkspaceStore;
+
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'wiki-route-page-delete-test-'));
+    registry = await createWikiRegistry({ wikiRoot: join(dir, 'wikiroot') });
+    store = new WorkspaceStore(openDatabase(join(dir, 'test.db')));
+    await registry.create({ id: 'lab', domain: 'lab' });
+    await (
+      await registry.load('lab')
+    ).commitPage({ type: 'entity', title: 'Old', body: 'x', tags: [], sources: [] });
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  for (const [wikiId, path, status] of [
+    ['lab', 'entities/old.md', 200],
+    ['lab', 'index.md', 400],
+    ['lab', 'entities/nope.md', 404],
+    ['ghost', 'entities/old.md', 404],
+  ] as const) {
+    it(`answers ${status} for ${wikiId}/${path} [orchestration]`, async () => {
+      const result = await deleteWikiPageResponse(registry, store, wikiId, path);
+      expect(result.status).to.equal(status);
+    });
+  }
+
+  it('answers 409 for an archived wiki [orchestration]', async () => {
+    await (await registry.load('lab')).archive();
+    store.createProject({
+      id: 'p1',
+      name: 'Done',
+      location: join(dir, 'ws'),
+      winCondition: 'done',
+      wikiId: 'lab',
+    });
+    store.closeProject('p1', 'close');
+    store.completeClose('p1', 'closed');
+
+    const result = await deleteWikiPageResponse(registry, store, 'lab', 'entities/old.md');
+
+    expect(result.status).to.equal(409);
   });
 });
 
