@@ -892,3 +892,7 @@ _Avoid_: Unlinked page, island
 **Stale Episode**:
 An Episode that has been superseded, or is more than 90 days old with nothing linking to it. It is still true, only no longer worth keeping in view, so it is suggested for removal and never removed automatically.
 _Avoid_: Outdated episode, expired episode
+
+**Tombstone**:
+A page left behind after its content was removed: one with an empty body, or one tagged `tombstone`.
+_Avoid_: Dead page, stub
