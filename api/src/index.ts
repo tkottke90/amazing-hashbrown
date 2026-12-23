@@ -1,3 +1,6 @@
+import { bootCurationStore } from './services/curation-store.js';
+import { getCurationDeps } from './services/curation.js';
+import { recoverRuns } from './routes/v1/curation.handlers.js';
 import { createApp } from './app.js';
 import { loadAgentInstructions } from './config/agent-instructions.js';
 import { bootToolsManager } from './services/tools-manager.js';
@@ -55,6 +58,8 @@ bootEvaluations(db);
 app.logger.info('Evaluations booted');
 bootThreadStore(db);
 app.logger.info('Thread store booted');
+bootCurationStore(db);
+app.logger.info('Curation store booted');
 bootWakeupStore(db);
 app.logger.info('Wake-up store booted');
 bootToolSettingsStore(db);
@@ -84,6 +89,10 @@ initChatAgent(db);
 initWikiAgent(db);
 await bootKnowledgeBase();
 app.logger.info('Knowledge base booted');
+// A run a restart interrupted: finish collecting, or close a half-applied one.
+getCurationDeps()
+  .then(recoverRuns)
+  .catch((err: unknown) => app.logger.error('curation recovery failed', { err }));
 await ensureDashboardSeeded(env.dashboardRoot, 'default');
 await migrateDefaultDashboardMetadata(env.dashboardRoot);
 app.logger.info('Dashboard widgets booted');

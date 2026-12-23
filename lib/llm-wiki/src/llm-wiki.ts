@@ -21,6 +21,8 @@ import type {
   Logger,
   OrientResult,
   PageInput,
+  PageRef,
+  TaxonomyChange,
   RankedResult,
   SemanticSearchOptions,
   Warning,
@@ -537,6 +539,7 @@ export class LlmWiki {
 
   /** Read and parse a single page by its path relative to the wiki root. */
   async readPage(relPath: string): Promise<WikiFile> {
+    this.assertInside(relPath);
     const raw = await fs.readFile(this.abs(relPath), 'utf8');
     const stat = await fs.stat(this.abs(relPath));
     const { data, body } = fm.parse(raw);
@@ -985,6 +988,221 @@ export class LlmWiki {
       return resolveLinkTarget(ext ? ext.pagePath : link, pages) === relPath;
     };
     return { title, isTarget, others: pages.filter((p) => p !== relPath) };
+  }
+
+  // ── Curation edits ────────────────────────────────────────────────────────
+  // Mechanical changes a reviewed decision needs. Unlike commitPage() they
+  // keep frontmatter keys they do not know about.
+
+  /** Hash of a file as it is now, or null when it does not exist. */
+  async pageHash(relPath: string): Promise<string | null> {
+    this.assertInside(relPath);
+    const raw = await this.readRawOrNull(relPath);
+    return raw === null ? null : sha256Body(raw);
+  }
+
+  /** Copy the whole wiki, bar dot files, under `.trash/curation-<runId>/`. */
+  async backup(runId: string): Promise<string> {
+    const rel = `.trash/curation-${runId}`;
+    this.assertInside(rel);
+    await fs.mkdir(this.abs(rel), { recursive: true });
+    for (const name of await fs.readdir(this.basePath)) {
+      if (name.startsWith('.')) continue;
+      await fs.cp(this.abs(name), this.abs(`${rel}/${name}`), { recursive: true });
+    }
+    return rel;
+  }
+
+  /** Replace a page's body, frontmatter fields, or both. A `null` metadata
+   *  value removes that field. */
+  async updatePage(
+    relPath: string,
+    change: { body?: string; metadata?: Record<string, unknown> },
+  ): Promise<void> {
+    this.assertContentPath(relPath);
+    const { data, body } = fm.parse(await fs.readFile(this.abs(relPath), 'utf8'));
+    const merged: Record<string, unknown> = { ...data, updated: isoToday(), ...change.metadata };
+    for (const [key, value] of Object.entries(merged)) {
+      if (value === null || value === undefined) delete merged[key];
+    }
+    const missing = fm.missingRequired(merged);
+    if (missing.length) {
+      throw new Error(`updatePage: missing required frontmatter: ${missing.join(', ')}.`);
+    }
+    await this.writeFileRel(relPath, fm.serialize(merged, change.body ?? body));
+
+    const title = String(merged.title);
+    if (title !== String(data.title)) {
+      const stem = pageStem(relPath);
+      const index = await readFileOr(this.abs(INDEX_FILE), '');
+      await this.writeFileRel(
+        INDEX_FILE,
+        index.split(`[[${stem}|${String(data.title)}]]`).join(`[[${stem}|${title}]]`),
+      );
+    }
+    await this.appendLog({ action: 'update', subject: title, files: [relPath] });
+  }
+
+  /**
+   * Point every reference to `target` (body wikilinks, `contradictions`,
+   * `supersedes`) at `replacement`, or turn it into plain text when there is
+   * none. `target` may live in another wiki; `target.pages` is that wiki's page
+   * list, taken before the target is moved or deleted. Returns edited pages.
+   */
+  async rewriteLinks(
+    target: PageRef & { pages: string[] },
+    replacement: PageRef | null,
+  ): Promise<string[]> {
+    const matches = (link: string): boolean => {
+      const ext = parseExternalRef(link);
+      if ((ext?.wikiId ?? this.wikiId) !== target.wikiId) return false;
+      return resolveLinkTarget(ext ? ext.pagePath : link, target.pages) === target.path;
+    };
+    const edited: string[] = [];
+    for (const rel of await this.listContentPaths()) {
+      // The replacement must not end up linking to itself.
+      const self = replacement?.wikiId === this.wikiId && replacement.path === rel;
+      const to = self ? null : replacement;
+      if (await this.rewritePageLinks(rel, matches, to, pageStem(target.path))) edited.push(rel);
+    }
+    return edited;
+  }
+
+  /** Retarget one link, as written in `relPath`, or turn it into plain text. */
+  async retargetLink(relPath: string, link: string, to: PageRef | null): Promise<void> {
+    this.assertContentPath(relPath);
+    const wanted = normalizeLink(link);
+    const changed = await this.rewritePageLinks(relPath, (l) => l === wanted, to, wanted);
+    if (!changed) throw new Error(`retargetLink: ${relPath} has no link to ${link}.`);
+  }
+
+  /** Rename a page and its index entry. Rewrite links with rewriteLinks() first. */
+  async movePage(from: string, to: string): Promise<void> {
+    this.assertContentPath(from);
+    this.assertContentPath(to);
+    await this.assertNotArchived();
+    if ((await this.readRawOrNull(to)) !== null) {
+      throw new Error(`movePage: ${to} already exists.`);
+    }
+    await fs.mkdir(path.dirname(this.abs(to)), { recursive: true });
+    await fs.rename(this.abs(from), this.abs(to));
+
+    const index = await readFileOr(this.abs(INDEX_FILE), '');
+    const oldStem = pageStem(from);
+    await this.writeFileRel(
+      INDEX_FILE,
+      nav.removeIndexEntry(index, (link) => link === oldStem),
+    );
+    await this.addToIndex(to);
+    await this.appendLog({ action: 'update', subject: `move ${from} → ${to}`, files: [to] });
+  }
+
+  /** List a page in index.md under the section for its type. */
+  async addToIndex(relPath: string): Promise<void> {
+    this.assertContentPath(relPath);
+    const { data } = fm.parse(await fs.readFile(this.abs(relPath), 'utf8'));
+    const paths = await this.listContentPaths();
+    const title = String(data.title ?? pageStem(relPath));
+    let index = await readFileOr(this.abs(INDEX_FILE), '');
+    if (kindOfPage(relPath, data.type) === 'episode') {
+      index = nav.upsertEpisodePointer(index, await this.episodePointer(paths));
+    } else {
+      index = nav.upsertIndexEntry(index, {
+        type: fm.toFrontmatter(data).type,
+        stem: pageStem(relPath),
+        title,
+        summary: title,
+      });
+    }
+    await this.writeFileRel(
+      INDEX_FILE,
+      nav.setIndexMeta(index, { today: isoToday(), totalPages: paths.length }),
+    );
+  }
+
+  /** Add, rename or remove a tag in SCHEMA.md. Rename and remove also retag
+   *  every page that carries it. */
+  async editTaxonomy(change: TaxonomyChange): Promise<void> {
+    const schema = await readFileOr(this.abs(SCHEMA_FILE), '');
+    await this.writeFileRel(SCHEMA_FILE, fm.editTaxonomySection(schema, change));
+    this.taxonomy = fm.parseTaxonomy(await readFileOr(this.abs(SCHEMA_FILE), ''));
+
+    if (change.op !== 'add') {
+      const old = (change.op === 'rename' ? change.from : change.tag).toLowerCase();
+      for (const rel of await this.listContentPaths()) {
+        const { data } = fm.parse(await fs.readFile(this.abs(rel), 'utf8'));
+        const tags = asStringArray(data.tags);
+        if (!tags.some((t) => t.toLowerCase() === old)) continue;
+        const next = tags.flatMap((t) => {
+          if (t.toLowerCase() !== old) return [t];
+          return change.op === 'rename' ? [change.to] : [];
+        });
+        await this.updatePage(rel, { metadata: { tags: unique(next) } });
+      }
+    }
+    await this.appendLog({ action: 'update', subject: `taxonomy ${change.op}` });
+  }
+
+  private async rewritePageLinks(
+    rel: string,
+    matches: (normalized: string) => boolean,
+    to: PageRef | null,
+    fallbackLabel: string,
+  ): Promise<boolean> {
+    const { data, body } = fm.parse(await fs.readFile(this.abs(rel), 'utf8'));
+    const next =
+      to === null
+        ? null
+        : `${to.wikiId === this.wikiId ? '' : `${to.wikiId}:`}${pageStem(to.path)}`;
+    let changed = false;
+
+    for (const key of ['contradictions', 'supersedes']) {
+      const values = asStringArray(data[key]);
+      if (!values.some((v) => matches(normalizeLink(v)))) continue;
+      const kept = unique(
+        values.flatMap((v) => (matches(normalizeLink(v)) ? (next ? [next] : []) : [v])),
+      );
+      if (kept.length) data[key] = kept;
+      else delete data[key];
+      changed = true;
+    }
+
+    let newBody = body;
+    if (extractWikilinks(body).some((link) => matches(normalizeLink(link)))) {
+      newBody =
+        next === null
+          ? unlink(body, matches, fallbackLabel)
+          : body.replace(/\[\[([^\]]+)\]\]/g, (whole, inner: string) => {
+              if (!matches(normalizeLink(inner))) return whole;
+              const alias = inner.split('|').slice(1).join('|');
+              return `[[${next}${alias ? `|${alias}` : ''}]]`;
+            });
+      changed = true;
+    }
+
+    if (changed) await this.writeFileRel(rel, fm.serialize(data, newBody));
+    return changed;
+  }
+
+  /** Reject a path that leaves the wiki directory. */
+  private assertInside(relPath: string): void {
+    const full = path.resolve(this.basePath, relPath);
+    if (!full.startsWith(this.basePath + path.sep)) {
+      throw Object.assign(new Error(`Path is outside the wiki: ${relPath}`), { code: 'EINVAL' });
+    }
+  }
+
+  /** Reject anything but `<page dir>/<name>.md`. */
+  private assertContentPath(relPath: string): void {
+    const [dir = '', name = '', ...rest] = relPath.split('/');
+    if (
+      rest.length > 0 ||
+      !(WIKI_SUBDIRS as readonly string[]).includes(dir) ||
+      !name.endsWith('.md') ||
+      /^[_.]/.test(name)
+    ) {
+      throw Object.assign(new Error(`Not a wiki page path: ${relPath}`), { code: 'EINVAL' });
+    }
   }
 
   // ── Bookkeeping / health ────────────────────────────────────────────────────

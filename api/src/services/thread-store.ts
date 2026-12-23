@@ -13,7 +13,8 @@ import {
 // 'task' is a global (no-workspace) automated task's own dedicated thread —
 // minted lazily on its first run (task-execution.ts). Kept out of 'chat' so
 // it never shows up in the main chat sidebar (which filters on type:'chat').
-export type ThreadType = 'chat' | 'wiki' | 'workspace-chat' | 'task';
+// 'curation' is a Curation Run's thread: a read-only record nothing can post to.
+export type ThreadType = 'chat' | 'wiki' | 'workspace-chat' | 'task' | 'curation';
 
 export interface ThreadSummary {
   id: string;

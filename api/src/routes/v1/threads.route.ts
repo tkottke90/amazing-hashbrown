@@ -36,7 +36,7 @@ import {
 
 export const threadsRouter = Router();
 
-const THREAD_TYPES: readonly ThreadType[] = ['chat', 'wiki', 'workspace-chat', 'task'];
+const THREAD_TYPES: readonly ThreadType[] = ['chat', 'wiki', 'workspace-chat', 'task', 'curation'];
 
 function isThreadType(value: string): value is ThreadType {
   return (THREAD_TYPES as readonly string[]).includes(value);

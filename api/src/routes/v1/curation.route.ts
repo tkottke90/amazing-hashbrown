@@ -1,0 +1,49 @@
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { getCurationDeps } from '../../services/curation.js';
+import {
+  applyHandler,
+  bulkDecideHandler,
+  decideHandler,
+  discardHandler,
+  getOpenRunHandler,
+  startRunHandler,
+  type HandlerResult,
+} from './curation.handlers.js';
+
+export const curationRouter = Router();
+
+function send<T>(res: Response, result: HandlerResult<T>, status = 200): void {
+  if (result.ok) {
+    res.status(status).json(result.data);
+    return;
+  }
+  res.status(result.status).json({ error: result.error, conflicts: result.conflicts });
+}
+
+curationRouter.post('/runs', async (req: Request, res: Response) => {
+  const result = startRunHandler(await getCurationDeps(), req.body);
+  // Collection carries on after the response; it records its own failures.
+  send(res, result.ok ? { ok: true, data: result.data.run } : result, 201);
+});
+
+curationRouter.get('/runs/open', async (_req: Request, res: Response) => {
+  send(res, getOpenRunHandler(await getCurationDeps()));
+});
+
+curationRouter.put('/items/:itemId/decision', async (req: Request, res: Response) => {
+  const { itemId } = req.params as { itemId: string };
+  send(res, decideHandler(await getCurationDeps(), itemId, req.body));
+});
+
+curationRouter.post('/decisions', async (req: Request, res: Response) => {
+  send(res, bulkDecideHandler(await getCurationDeps(), req.body));
+});
+
+curationRouter.post('/apply', async (_req: Request, res: Response) => {
+  send(res, await applyHandler(await getCurationDeps()));
+});
+
+curationRouter.post('/discard', async (_req: Request, res: Response) => {
+  send(res, discardHandler(await getCurationDeps()));
+});

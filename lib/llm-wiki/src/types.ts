@@ -197,6 +197,18 @@ export type LintCheckId =
 
 export type LintSeverity = 'error' | 'warn' | 'info';
 
+/** A page in a named wiki. */
+export interface PageRef {
+  wikiId: string;
+  /** Relative to the wiki root, e.g. `entities/foo.md`. */
+  path: string;
+}
+
+export type TaxonomyChange =
+  | { op: 'add'; tag: string }
+  | { op: 'rename'; from: string; to: string }
+  | { op: 'remove'; tag: string };
+
 /** What a finding is about, so a caller can act on it without parsing `message`. */
 export type LintDetail =
   | { kind: 'link'; link: string }

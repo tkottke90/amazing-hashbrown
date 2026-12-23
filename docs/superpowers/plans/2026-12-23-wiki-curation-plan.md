@@ -168,6 +168,21 @@ Tests: each action, the order, each conflict, stale skip, one failure among many
 - Threads view: activity log and a link to the run.
 - E2E: start, decide, apply, discard, no second start. Mock the API.
 
+### Built (2.1 to 2.5)
+
+Where it differs from the above:
+
+- `backup(runId)` copies a whole wiki, not single pages: a delete or a type
+  change can edit any page in any wiki. Old backups are never removed.
+- The missing-target check is in the apply engine, so the agent's
+  `wiki_add_cross_link` behaves as before.
+- A duplicate pair gets an item for each page, so one can take the merged text
+  and the other be deleted.
+- A failed backup returns the run to `ready`, keeping the decisions.
+
+Still to do with 2.6: the Threads activity log (the thread has no messages), and
+the **Curation** tab on the Threads page.
+
 ## Slice 3: analyzer and model choice
 
 1. **Evals first.** New `suites/wiki-curation.yaml`, `structured` scenarios:

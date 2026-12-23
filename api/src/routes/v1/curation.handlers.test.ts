@@ -1,0 +1,301 @@
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it, beforeEach, afterEach } from 'mocha';
+import { expect } from 'chai';
+import { openDatabase } from '@tkottke90/llm-common-types/db';
+import { createWikiRegistry, type LlmWiki, type PageType } from '@tkottke90/llm-wiki';
+import {
+  applyHandler,
+  bulkDecideHandler,
+  decideHandler,
+  discardHandler,
+  getOpenRunHandler,
+  recoverRuns,
+  startRunHandler,
+  type CurationDeps,
+} from './curation.handlers.js';
+import { CurationStore, type CurationItem } from '../../services/curation-store.js';
+import { ThreadStore } from '../../services/thread-store.js';
+
+describe('routes/v1/curation.handlers', () => {
+  let dir: string;
+  let deps: CurationDeps;
+  let homelab: LlmWiki;
+  let other: LlmWiki;
+  let archived: Set<string>;
+
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'curation-test-'));
+    const db = openDatabase(join(dir, 'test.db'));
+    const registry = await createWikiRegistry({ wikiRoot: join(dir, 'wikis') });
+    homelab = await registry.create({ id: 'homelab', domain: 'infrastructure', tags: ['dns'] });
+    other = await registry.create({ id: 'other', domain: 'other', tags: ['dns'] });
+    archived = new Set();
+    deps = {
+      store: new CurationStore(db),
+      threads: new ThreadStore(db),
+      registry,
+      isArchived: (id) => archived.has(id),
+      broadcast: () => {},
+    };
+  });
+
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  async function page(wiki: LlmWiki, title: string, body = 'text', type: PageType = 'entity') {
+    await wiki.commitPage({ type, title, tags: [], sources: [], body });
+  }
+
+  const read = (wiki: LlmWiki, rel: string) => readFileSync(join(wiki.basePath, rel), 'utf8');
+
+  async function start(): Promise<CurationItem[]> {
+    const result = startRunHandler(deps, {});
+    if (!result.ok) throw new Error(result.error);
+    await result.data.collected;
+    const open = getOpenRunHandler(deps);
+    return open.ok ? open.data.items : [];
+  }
+
+  const item = (items: CurationItem[], path: string, wikiId = 'homelab') => {
+    const found = items.find((i) => i.path === path && i.wikiId === wikiId);
+    if (!found) throw new Error(`no item for ${wikiId}:${path}`);
+    return found;
+  };
+
+  const accept = (target: CurationItem, ...actions: unknown[]) => {
+    const result = decideHandler(deps, target.id, { decision: { kind: 'accept', actions } });
+    if (!result.ok) throw new Error(result.error);
+  };
+
+  async function apply() {
+    const result = await applyHandler(deps);
+    if (!result.ok) throw new Error(`${result.error} ${result.conflicts?.join(' ') ?? ''}`);
+    return result.data;
+  }
+
+  const ref = (path: string, wikiId = 'homelab') => ({ wikiId, path });
+
+  it('starts a run with its own curation thread and ends up ready [orchestration]', async () => {
+    await page(homelab, 'Router');
+    const items = await start();
+    const run = deps.store.getOpenRun()!;
+    expect(run.status).to.equal('ready');
+    expect(deps.threads.getThreadMeta(run.threadId)?.type).to.equal('curation');
+    expect(item(items, 'entities/router.md').findings.map((f) => f.check)).to.include('orphans');
+  });
+
+  it('refuses a second run while one is open [unit]', async () => {
+    await start();
+    expect(startRunHandler(deps, {})).to.include({ ok: false, status: 409 });
+  });
+
+  it('allows a new run once the last one is discarded [unit]', async () => {
+    await start();
+    discardHandler(deps);
+    expect(startRunHandler(deps, {}).ok).to.equal(true);
+  });
+
+  it('skips archived wikis [orchestration]', async () => {
+    await page(other, 'Lonely');
+    archived.add('other');
+    expect((await start()).filter((i) => i.wikiId === 'other')).to.have.length(0);
+  });
+
+  it('adds nothing to a run discarded while collecting [orchestration]', async () => {
+    await page(homelab, 'Router');
+    const result = startRunHandler(deps, {});
+    discardHandler(deps);
+    if (result.ok) await result.data.collected;
+    expect(result.ok && deps.store.listItems(result.data.run.id)).to.have.length(0);
+  });
+
+  it('writes nothing until apply [orchestration]', async () => {
+    await page(homelab, 'Gone', '');
+    const items = await start();
+    accept(item(items, 'entities/gone.md'), { type: 'delete' });
+    expect(await homelab.pageHash('entities/gone.md')).to.not.equal(null);
+  });
+
+  it('accept all selects only items that have a recommendation [orchestration]', async () => {
+    await page(homelab, 'Gone', '');
+    await page(homelab, 'Router');
+    const items = await start();
+    bulkDecideHandler(deps, { itemIds: items.map((i) => i.id), decision: 'accept' });
+    const after = deps.store.listItems(deps.store.getOpenRun()!.id);
+    expect(item(after, 'entities/gone.md').decision?.kind).to.equal('accept');
+    expect(item(after, 'entities/router.md').decision).to.equal(null);
+  });
+
+  it('rejects an action that does not fit the item [unit]', async () => {
+    await page(homelab, 'Router');
+    const router = item(await start(), 'entities/router.md');
+    const result = decideHandler(deps, router.id, {
+      decision: { kind: 'accept', actions: [{ type: 'accept_source' }] },
+    });
+    expect(result).to.include({ ok: false, status: 400 });
+  });
+
+  it('rejects a page path outside the wiki [unit]', async () => {
+    await page(homelab, 'Router');
+    const router = item(await start(), 'entities/router.md');
+    const result = decideHandler(deps, router.id, {
+      decision: {
+        kind: 'accept',
+        actions: [{ type: 'add_link', from: ref('../x.md'), to: ref('entities/router.md') }],
+      },
+    });
+    expect(result).to.include({ ok: false, status: 400 });
+  });
+
+  it('blocks apply on a conflict and writes nothing [orchestration]', async () => {
+    await page(homelab, 'Gone', '');
+    await page(homelab, 'Router');
+    const items = await start();
+    accept(item(items, 'entities/gone.md'), { type: 'delete' });
+    accept(item(items, 'entities/router.md'), {
+      type: 'add_link',
+      from: ref('entities/router.md'),
+      to: ref('entities/gone.md'),
+    });
+    const result = await applyHandler(deps);
+    expect(result).to.include({ ok: false, status: 409 });
+    expect(await homelab.pageHash('entities/gone.md')).to.not.equal(null);
+    expect(deps.store.getOpenRun()?.status).to.equal('ready');
+  });
+
+  it('deletes a page, repoints links in every wiki and keeps a backup [orchestration]', async () => {
+    await page(homelab, 'Old', '');
+    await page(homelab, 'New');
+    await page(homelab, 'Ref', 'see [[entities/old]]');
+    await page(other, 'Remote', 'see [[homelab:entities/old]]');
+    const items = await start();
+    const old = item(items, 'entities/old.md');
+    accept(old, { type: 'delete', replacement: ref('entities/new.md') });
+    const { run } = await apply();
+
+    expect(await homelab.pageHash('entities/old.md')).to.equal(null);
+    expect(read(homelab, 'entities/ref.md')).to.contain('[[entities/new]]');
+    expect(read(other, 'entities/remote.md')).to.contain('[[homelab:entities/new]]');
+    expect(run?.status).to.equal('applied');
+    const backup = `.trash/curation-${old.runId}/entities/remote.md`;
+    expect(read(other, backup)).to.contain('[[homelab:entities/old]]');
+  });
+
+  it('skips a page that changed after it was analysed [orchestration]', async () => {
+    await page(homelab, 'Gone', '');
+    const gone = item(await start(), 'entities/gone.md');
+    accept(gone, { type: 'delete' });
+    await homelab.updatePage('entities/gone.md', { body: 'revived' });
+    await apply();
+    expect(deps.store.getItem(gone.id)?.result?.status).to.equal('skipped');
+    expect(await homelab.pageHash('entities/gone.md')).to.not.equal(null);
+  });
+
+  it('carries on after one change fails [orchestration]', async () => {
+    await page(homelab, 'Router');
+    await page(homelab, 'Gone', '');
+    const items = await start();
+    const router = item(items, 'entities/router.md');
+    accept(router, { type: 'retarget_link', link: 'no-such-link', to: null });
+    accept(item(items, 'entities/gone.md'), { type: 'delete' });
+    await apply();
+    expect(deps.store.getItem(router.id)?.result?.status).to.equal('failed');
+    expect(await homelab.pageHash('entities/gone.md')).to.equal(null);
+    expect(deps.store.getRun(router.runId)?.status).to.equal('applied');
+  });
+
+  it('adds a link to an orphan from another wiki [orchestration]', async () => {
+    await page(homelab, 'Router');
+    await page(other, 'Remote');
+    const router = item(await start(), 'entities/router.md');
+    accept(router, {
+      type: 'add_link',
+      from: ref('entities/remote.md', 'other'),
+      to: ref('entities/router.md'),
+    });
+    await apply();
+    expect(read(other, 'entities/remote.md')).to.contain('[[homelab:entities/router]]');
+  });
+
+  it('moves a page when its type changes, before adding it to the index [orchestration]', async () => {
+    // The unknown tag is what puts this linked, indexed page into the run.
+    await homelab.commitPage({
+      type: 'entity',
+      title: 'Dns',
+      tags: ['bogus'],
+      sources: [],
+      body: 'text',
+    });
+    await page(homelab, 'Ref', 'see [[entities/dns]]');
+    const dns = item(await start(), 'entities/dns.md');
+    accept(dns, { type: 'set_metadata', metadata: { type: 'concept' } }, { type: 'add_to_index' });
+    await apply();
+    expect(deps.store.getItem(dns.id)?.result?.status).to.equal('applied');
+    expect(read(homelab, 'entities/ref.md')).to.contain('[[concepts/dns]]');
+    expect(read(homelab, 'index.md')).to.contain('[[concepts/dns|Dns]]');
+  });
+
+  it('merges a duplicate pair into one page [orchestration]', async () => {
+    await page(homelab, 'Proxy', 'first half');
+    await page(homelab, 'Proxy', 'second half', 'concept');
+    const items = await start();
+    accept(item(items, 'concepts/proxy.md'), { type: 'replace_content', body: 'both halves' });
+    accept(item(items, 'entities/proxy.md'), {
+      type: 'delete',
+      replacement: ref('concepts/proxy.md'),
+    });
+    await apply();
+    expect(read(homelab, 'concepts/proxy.md')).to.contain('both halves');
+    expect(await homelab.pageHash('entities/proxy.md')).to.equal(null);
+  });
+
+  it('keeps the run and its decisions when the backup fails [orchestration]', async () => {
+    await page(homelab, 'Gone', '');
+    const gone = item(await start(), 'entities/gone.md');
+    accept(gone, { type: 'delete' });
+    // A file where the backup folder belongs makes the backup throw.
+    writeFileSync(join(homelab.basePath, '.trash'), '');
+    expect(await applyHandler(deps)).to.include({ ok: false, status: 409 });
+    expect(deps.store.getOpenRun()?.status).to.equal('ready');
+    expect(deps.store.getItem(gone.id)?.decision?.kind).to.equal('accept');
+  });
+
+  it('accepts a drifted source [orchestration]', async () => {
+    await homelab.saveRawSource({ path: 'raw/a.md', sourceUrl: 'https://x.test', content: 'one' });
+    writeFileSync(join(homelab.basePath, 'raw/a.md'), `${read(homelab, 'raw/a.md')}edited\n`);
+    const items = await start();
+    bulkDecideHandler(deps, { itemIds: items.map((i) => i.id), decision: 'accept' });
+    await apply();
+    const report = await deps.registry.lint('homelab');
+    expect(report.checks.filter((c) => c.check === 'source_drift')).to.have.length(0);
+  });
+
+  it('registers a wiki folder once, however many lints report it [orchestration]', async () => {
+    mkdirSync(join(dir, 'wikis', 'stray'));
+    writeFileSync(join(dir, 'wikis', 'stray', 'SCHEMA.md'), '# Wiki Schema\n');
+    const items = await start();
+    const stray = items.filter((i) => i.targetKind === 'wiki');
+    expect(stray).to.have.length(1);
+    expect(stray[0]?.findings).to.have.length(1);
+    bulkDecideHandler(deps, { itemIds: [stray[0]!.id], decision: 'accept' });
+    await apply();
+    expect(deps.registry.list().map((w) => w.id)).to.include('stray');
+  });
+
+  it('closes a run that a restart interrupted while applying [orchestration]', async () => {
+    await start();
+    const run = deps.store.getOpenRun()!;
+    deps.store.setStatus(run.id, ['ready'], 'applying');
+    await recoverRuns(deps);
+    expect(deps.store.getRun(run.id)?.status).to.equal('failed');
+  });
+
+  it('finishes collecting a run that a restart interrupted [orchestration]', async () => {
+    await page(homelab, 'Router');
+    const run = deps.store.createRun({ threadId: 't' })!;
+    await recoverRuns(deps);
+    expect(deps.store.getRun(run.id)?.status).to.equal('ready');
+    expect(deps.store.listItems(run.id)).to.not.have.length(0);
+  });
+});

@@ -106,7 +106,7 @@ export interface ThreadSummary {
 
 // 'task' is one automated task run's own thread — opened read-only (see
 // components/task-run-view.tsx), never listed in the chat sidebar.
-export type ThreadType = 'chat' | 'wiki' | 'workspace-chat' | 'task';
+export type ThreadType = 'chat' | 'wiki' | 'workspace-chat' | 'task' | 'curation';
 
 // Which run of which task a 'task' thread records — returned with the
 // thread by GET /api/v1/threads/:id.

@@ -20,15 +20,17 @@ export const chatRouter = Router();
 // (/hitl). A chat message, retry or fork would race the live run on the
 // same LangGraph checkpoint. See
 // docs/superpowers/specs/2026-09-26-cron-task-triggers-design.md §4.
-function rejectIfTaskRunThread(threadId: string, res: import('express').Response): boolean {
-  if (getThreadStore().getThreadMeta(threadId)?.type !== 'task') return false;
-  res.status(409).json({ error: 'Automated run threads are read-only' });
+function rejectIfRunThread(threadId: string, res: import('express').Response): boolean {
+  const type = getThreadStore().getThreadMeta(threadId)?.type;
+  if (type !== 'task' && type !== 'curation') return false;
+  const kind = type === 'task' ? 'Automated run' : 'Curation';
+  res.status(409).json({ error: `${kind} threads are read-only` });
   return true;
 }
 
 // An Archived Thread (GLOSSARY.md) is read-only: chat, retry, fork, AND
 // hitl-answer all reject with 409. Deliberately a separate check from
-// rejectIfTaskRunThread above rather than folding into it — a task-run
+// rejectIfRunThread above rather than folding into it — a task-run
 // thread's own guard exempts /hitl (answering it re-queues the run via
 // respondIfTaskPrompt, a different mechanism entirely), but an archived
 // thread has no such exemption: resuming a pending prompt would add new
@@ -80,7 +82,7 @@ chatRouter.post('/:threadId', async (req, res) => {
       .json({ error: 'A message may carry at most 4 attachments/wiki references combined' });
     return;
   }
-  if (rejectIfTaskRunThread(threadId, res)) return;
+  if (rejectIfRunThread(threadId, res)) return;
   if (rejectIfArchivedThread(threadId, res)) return;
 
   setSseHeaders(res);
@@ -179,7 +181,7 @@ chatRouter.post('/:threadId/retry', async (req, res) => {
     return;
   }
 
-  if (rejectIfTaskRunThread(threadId, res)) return;
+  if (rejectIfRunThread(threadId, res)) return;
   if (rejectIfArchivedThread(threadId, res)) return;
 
   if (!getThreadStore().resolveRetryTarget(threadId)) {

@@ -290,6 +290,7 @@ export async function forkThreadHandler(
   // A run thread is a read-only record of one automated task run — forking
   // it would hand the user a chat seeded with a task agent's checkpoint.
   if (source.type === 'task') return conflict('Automated run threads are read-only');
+  if (source.type === 'curation') return conflict('Curation threads are read-only');
   if (source.archivedAt) return conflict('Archived threads are read-only');
 
   const checkpointId = store.resolveForkCheckpointId(id, atSeq);

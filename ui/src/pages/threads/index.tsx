@@ -23,6 +23,7 @@ import { cn, formatRelativeTime } from '@/lib/utils';
 // non-null archivedAt (see GLOSSARY.md "Archived Thread").
 type FilterTab = 'all' | ThreadType | 'archived';
 
+// No 'curation' tab yet: nothing in the UI can start a run.
 const FILTER_TABS: FilterTab[] = ['all', 'chat', 'wiki', 'workspace-chat', 'task', 'archived'];
 
 const TYPE_LABEL: Record<FilterTab, string> = {
@@ -31,6 +32,7 @@ const TYPE_LABEL: Record<FilterTab, string> = {
   wiki: 'Wiki',
   'workspace-chat': 'Workspace',
   task: 'Task run',
+  curation: 'Curation',
   archived: 'Archived',
 };
 
