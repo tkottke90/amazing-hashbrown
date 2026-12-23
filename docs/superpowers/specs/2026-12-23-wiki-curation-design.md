@@ -1,5 +1,7 @@
 # Wiki Curation: design
 
+**Status:** Approved
+
 Terms (**Curation Run**, **Finding**, **Orphan**, **Stale Episode**, **Tombstone**, **Wiki Domain**) are defined in `GLOSSARY.md`. The two architectural decisions are ADR-0083 (every agent activity is a Thread) and ADR-0084 (curation is a code-driven background job).
 
 Mockups: <https://claude.ai/artifact/Cec1CTuyKfDb7Qaveknb4A> (private to the repo owner).
