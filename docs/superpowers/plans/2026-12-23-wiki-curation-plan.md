@@ -74,8 +74,9 @@ and keep each pair once. Severity `warn`, reported on the first path, the other
 in `detail`.
 
 This makes one similarity search per page, and an embedding call per candidate
-when embeddings are on. `after-agent.ts` and `wiki-upload.route.ts` also call
-`registry.lint()` and do not need it: add `{ duplicates: false }` there.
+when embeddings are on. `after-agent.ts` only logs counts: add
+`{ duplicates: false }` there. The upload route shows the report to the user, so
+it keeps the check.
 
 Tests: two same-title pages; distinct pages; a pair appears once; the option
 turns it off. Time it on a 500-page fixture and write the number in the PR. If

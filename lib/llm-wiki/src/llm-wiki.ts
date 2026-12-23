@@ -257,28 +257,36 @@ export class LlmWiki {
     proposedTitle: string,
     keywords: string[],
     proposedBody: string,
+    /** Page text already read, keyed by path; bulk callers pass it to avoid
+     *  re-reading every page once per lookup. `exclude` drops the page being
+     *  compared from its own results. */
+    known?: { pages: Map<string, string>; exclude: string },
   ): Promise<string[]> {
-    const shortlist = await this.searchByTitle(proposedTitle);
+    const found = await this.searchByTitle(proposedTitle, known?.pages);
+    const shortlist = found.filter((rel) => rel !== known?.exclude);
     if (shortlist.length === 0) return [];
 
     const normalizedProposed = proposedTitle.trim().toLowerCase();
     const exact: string[] = [];
     const partial: string[] = [];
     for (const rel of shortlist) {
-      const raw = await readFileOr(this.abs(rel), '');
-      const { data } = fm.parse(raw);
+      const { data } = fm.parse(await this.pageText(rel, known?.pages));
       const existingTitle = String(data.title ?? pageStem(rel)).toLowerCase();
       (existingTitle === normalizedProposed ? exact : partial).push(rel);
     }
     if (partial.length === 0) return exact;
-    return [...exact, ...(await this.confirmByContent(proposedBody, partial))];
+    return [...exact, ...(await this.confirmByContent(proposedBody, partial, known?.pages))];
   }
 
   /** Confirms (or rejects) title-shortlisted candidates by comparing actual
    *  body content: embedding cosine similarity when a provider is available,
    *  falling back to lexical word overlap on failure or when none is
    *  configured. */
-  private async confirmByContent(proposedBody: string, candidates: string[]): Promise<string[]> {
+  private async confirmByContent(
+    proposedBody: string,
+    candidates: string[],
+    pages?: Map<string, string>,
+  ): Promise<string[]> {
     if (this.embeddingProvider) {
       try {
         return await this.confirmByEmbedding(this.embeddingProvider, proposedBody, candidates);
@@ -290,7 +298,7 @@ export class LlmWiki {
         );
       }
     }
-    return this.confirmByLexicalOverlap(proposedBody, candidates);
+    return this.confirmByLexicalOverlap(proposedBody, candidates, pages);
   }
 
   /** Content confirmation via embedding cosine similarity between the
@@ -321,13 +329,13 @@ export class LlmWiki {
   private async confirmByLexicalOverlap(
     proposedBody: string,
     candidates: string[],
+    pages?: Map<string, string>,
   ): Promise<string[]> {
     const proposedWords = significantWords(proposedBody);
     if (proposedWords.size === 0) return [];
     const matches: string[] = [];
     for (const rel of candidates) {
-      const raw = await readFileOr(this.abs(rel), '');
-      const candidateWords = significantWords(extractBody(raw));
+      const candidateWords = significantWords(extractBody(await this.pageText(rel, pages)));
       const overlap = [...proposedWords].filter((w) => candidateWords.has(w)).length;
       if (overlap / proposedWords.size >= MIN_BODY_WORD_OVERLAP) matches.push(rel);
     }
@@ -366,17 +374,19 @@ export class LlmWiki {
    *  ≤2-word special case (threshold=1) is removed for the same reason: a
    *  2-word title with 60% = ceil(1.2) = 2 required matches is fine and
    *  avoids matching a page that shares only one word. */
-  private async searchByTitle(proposedTitle: string): Promise<string[]> {
+  private async searchByTitle(
+    proposedTitle: string,
+    pages?: Map<string, string>,
+  ): Promise<string[]> {
     const words = proposedTitle
       .toLowerCase()
       .split(/[^a-z0-9]+/)
       .filter((w) => w.length > 2);
     if (words.length === 0) return [];
-    const paths = await this.listContentPaths();
+    const paths = pages ? [...pages.keys()] : await this.listContentPaths();
     const matches: string[] = [];
     for (const rel of paths) {
-      const raw = await readFileOr(this.abs(rel), '');
-      const { data } = fm.parse(raw);
+      const { data } = fm.parse(await this.pageText(rel, pages));
       const existingTitle = String(data.title ?? pageStem(rel)).toLowerCase();
       const existingWords = new Set(existingTitle.split(/[^a-z0-9]+/).filter((w) => w.length > 0));
       const hits = words.filter((w) => existingWords.has(w)).length;
@@ -384,6 +394,10 @@ export class LlmWiki {
       if (hits >= threshold) matches.push(rel);
     }
     return matches;
+  }
+
+  private async pageText(rel: string, pages?: Map<string, string>): Promise<string> {
+    return pages?.get(rel) ?? (await readFileOr(this.abs(rel), ''));
   }
 
   /**
@@ -991,13 +1005,54 @@ export class LlmWiki {
   }
 
   /** Run all applicable lint checks and return a structured report. */
-  async lint(registry?: {
-    wikiIds: string[];
-    onDiskDirs: string[];
-    externalPages?: Map<string, string[]>;
-  }): Promise<LintReport> {
+  async lint(
+    registry?: {
+      wikiIds: string[];
+      onDiskDirs: string[];
+      externalPages?: Map<string, string[]>;
+      externalInbound?: Set<string>;
+    },
+    /** `duplicates: false` skips the similarity search, the one costly check. */
+    opts: { duplicates?: boolean } = {},
+  ): Promise<LintReport> {
     const ctx = await this.buildLintContext(registry);
+    if (opts.duplicates !== false) ctx.duplicates = await this.findDuplicatePairs(ctx.pages);
     return runLint(ctx);
+  }
+
+  /** The `targetPages` of wiki `targetWikiId` that this wiki links to. */
+  async externalLinkTargets(targetWikiId: string, targetPages: string[]): Promise<string[]> {
+    const out: string[] = [];
+    for (const rel of await this.listContentPaths()) {
+      const body = extractBody(await readFileOr(this.abs(rel), ''));
+      for (const link of extractWikilinks(body)) {
+        const ext = parseExternalRef(normalizeLink(link));
+        if (ext?.wikiId !== targetWikiId) continue;
+        const target = resolveLinkTarget(ext.pagePath, targetPages);
+        if (target) out.push(target);
+      }
+    }
+    return out;
+  }
+
+  /** Each likely duplicate pair once, by the same test as the duplicate check
+   *  on write. Episodes are immutable records and are never compared. */
+  private async findDuplicatePairs(pages: LintPage[]): Promise<[string, string][]> {
+    const compared = pages.filter((p) => kindOfPage(p.relPath, p.frontmatter.type) !== 'episode');
+    const texts = new Map(compared.map((p) => [p.relPath, p.content]));
+    const pairs = new Map<string, [string, string]>();
+    for (const page of compared) {
+      const title = String(page.frontmatter.title ?? pageStem(page.relPath));
+      const matches = await this.findSimilarPages(title, [], page.body, {
+        pages: texts,
+        exclude: page.relPath,
+      });
+      for (const match of matches) {
+        const pair = [page.relPath, match].sort() as [string, string];
+        pairs.set(pair.join('|'), pair);
+      }
+    }
+    return [...pairs.values()];
   }
 
   /**
@@ -1153,6 +1208,7 @@ export class LlmWiki {
     wikiIds: string[];
     onDiskDirs: string[];
     externalPages?: Map<string, string[]>;
+    externalInbound?: Set<string>;
   }): Promise<LintContext> {
     const paths = await this.listContentPaths();
     const pages: LintPage[] = [];
@@ -1183,6 +1239,7 @@ export class LlmWiki {
       registryWikiIds: registry?.wikiIds,
       onDiskWikiDirs: registry?.onDiskDirs,
       externalPages: registry?.externalPages,
+      externalInbound: registry?.externalInbound,
     };
   }
 

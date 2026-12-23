@@ -287,6 +287,7 @@ export async function processUpload(
     setUploadState(jobId, { stage: 'linting' });
     let lintReport;
     try {
+      // The report is shown to the uploader, so it keeps every check.
       lintReport = await registry.lint(wikiId);
     } catch (err) {
       setUploadState(jobId, {

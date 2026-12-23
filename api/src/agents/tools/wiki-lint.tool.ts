@@ -66,6 +66,8 @@ export const wikiLintTool = tool(
       '"quality"/"contradictions" → wiki_update_page with confidence/contested/contradictions params; ' +
       '"orphans" → wiki_add_cross_link (read the orphaned page first to identify a link target); ' +
       '"source_drift" → wiki_rebaseline_source; ' +
+      '"tombstone"/"stale_episode" → wiki_delete_page if you have it, otherwise name the page to the user; never blank it; ' +
+      '"duplicate" → read both pages, merge into one with wiki_update_page, then remove the other the same way; ' +
       '"registry_sync" → wiki_register_domain.',
     schema: WikiLintSchema,
   },

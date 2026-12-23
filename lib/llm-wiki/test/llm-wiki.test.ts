@@ -984,3 +984,67 @@ describe('LlmWiki raw sources', () => {
     }
   });
 });
+
+describe('LlmWiki.lint duplicate detection', () => {
+  const body = 'The reverse proxy terminates TLS for every service on the homelab network.';
+  async function duplicates(pages: [string, string][], opts?: { duplicates?: boolean }) {
+    const wiki = await newWiki();
+    for (const [type, title] of pages) {
+      await wiki.commitPage({
+        type: type as 'entity' | 'concept' | 'episode',
+        title,
+        tags: [],
+        sources: [],
+        body,
+      });
+    }
+    const report = await wiki.lint(undefined, opts);
+    return report.checks
+      .filter((c) => c.check === 'duplicate')
+      .map((c) => [c.page, c.detail?.kind === 'page' ? c.detail.page : undefined]);
+  }
+
+  it('reports a pair of same-titled pages once [orchestration]', async () => {
+    expect(
+      await duplicates([
+        ['entity', 'Proxy'],
+        ['concept', 'Proxy'],
+      ]),
+    ).to.deep.equal([['concepts/proxy.md', 'entities/proxy.md']]);
+  });
+
+  it('reports a near-identical title with the same content [orchestration]', async () => {
+    expect(
+      await duplicates([
+        ['entity', 'Reverse Proxy'],
+        ['entity', 'Reverse Proxy Server'],
+      ]),
+    ).to.have.length(1);
+  });
+
+  it('does not report unrelated pages [orchestration]', async () => {
+    expect(
+      await duplicates([
+        ['entity', 'Proxy'],
+        ['entity', 'Backup Schedule'],
+      ]),
+    ).to.have.length(0);
+  });
+
+  it('never treats episodes as duplicates [orchestration]', async () => {
+    expect(
+      await duplicates([
+        ['episode', 'Proxy restart'],
+        ['entity', 'Proxy restart'],
+      ]),
+    ).to.have.length(0);
+  });
+
+  it('can be switched off [orchestration]', async () => {
+    const pages: [string, string][] = [
+      ['entity', 'Proxy'],
+      ['concept', 'Proxy'],
+    ];
+    expect(await duplicates(pages, { duplicates: false })).to.have.length(0);
+  });
+});

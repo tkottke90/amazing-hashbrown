@@ -190,9 +190,20 @@ export type LintCheckId =
   | 'contradictions'
   | 'registry_sync'
   | 'cross_wiki_links'
-  | 'superseded';
+  | 'superseded'
+  | 'tombstone'
+  | 'stale_episode'
+  | 'duplicate';
 
 export type LintSeverity = 'error' | 'warn' | 'info';
+
+/** What a finding is about, so a caller can act on it without parsing `message`. */
+export type LintDetail =
+  | { kind: 'link'; link: string }
+  | { kind: 'tag'; tag: string }
+  | { kind: 'contested' }
+  | { kind: 'page'; page: string }
+  | { kind: 'wiki'; wikiId: string };
 
 /** A single finding from the lint engine. */
 export interface LintFinding {
@@ -201,6 +212,7 @@ export interface LintFinding {
   /** Page path relative to the wiki root, when the finding is page-scoped. */
   page?: string;
   message: string;
+  detail?: LintDetail;
 }
 
 /** Structured lint report. `ok` is false when any error-severity finding exists. */
