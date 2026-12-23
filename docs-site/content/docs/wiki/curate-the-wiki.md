@@ -3,11 +3,17 @@ title: Curate the wiki
 order: 7
 ---
 
-A curation run collects the problems the lint check finds in all your wikis, so you can work through them in one place. No model is used, and nothing changes until you apply.
+A curation run collects the problems the lint check finds in all your wikis, so you can work through them in one place. A model suggests fixes for some of them. Nothing changes until you apply.
 
 ## Start a run
 
-On the **Wiki** page, choose **Curate wikis**. The run checks every wiki that is not archived. While it is collecting, it also shows in your Inbox. Only one run can be open. Until you apply or discard it, the button reads **Review curation** and takes you back to it.
+On the **Wiki** page, choose **Curate wikis**, pick a model and choose **Start curation**. The run checks every wiki that is not archived. While it is collecting, it also shows in your Inbox. Only one run can be open. Until you apply or discard it, the button reads **Review curation** and takes you back to it.
+
+## What the model sees
+
+For broken or missing links, unknown tags, contradictions and duplicates, the model gets that page and a few related pages, and suggests a fix with a short reason. Those pages are sent to the model you picked, so with a remote provider they leave your machine. A suggestion naming a page the model was not shown is thrown away.
+
+Suggestions can be wrong. Read the reason, and the proposed text where the model rewrites a page, before you accept. **Accept all** accepts them without showing you each one. If the model cannot be reached, you can still decide every item yourself.
 
 ## Decide on each item
 

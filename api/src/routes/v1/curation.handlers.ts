@@ -3,6 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { AppBroadcastEvent } from '@tkottke90/llm-common-types/chat';
 import type { WikiRegistry } from '@tkottke90/llm-wiki';
+import {
+  analyseItem,
+  needsAnalysis,
+  partnerOf,
+  withoutSettled,
+  type StructuredInvoke,
+} from '../../agents/curation-analyzer.js';
 import { actionsProblem, DecisionSchema } from '../../services/curation-actions.js';
 import { acceptedItems, applyAccepted, findConflicts } from '../../services/curation-apply.js';
 import { collectDrafts } from '../../services/curation-collect.js';
@@ -15,6 +22,8 @@ export interface CurationDeps {
   registry: WikiRegistry;
   isArchived: (wikiId: string) => boolean;
   broadcast: (event: AppBroadcastEvent) => void;
+  /** The run's model. Without one, items are left to be decided by hand. */
+  createInvoker?: (run: CurationRun) => StructuredInvoke;
 }
 
 export type HandlerResult<T> =
@@ -50,16 +59,81 @@ function view(deps: CurationDeps, runId: string): RunView {
   return { run: deps.store.getRun(runId), items: deps.store.listItems(runId) };
 }
 
-/** Lint every wiki into the run. Safe to repeat: existing items are kept. */
+// A model that is down would otherwise be asked about every item in turn.
+const MAX_CONSECUTIVE_FAILURES = 3;
+
+// Lets Discard cancel the call in flight.
+const inFlight = new Map<string, AbortController>();
+
+/** Ask the model about each item still waiting. Returns why it gave up, if it did. */
+async function analyseRun(
+  deps: CurationDeps,
+  runId: string,
+  signal: AbortSignal,
+): Promise<string | undefined> {
+  const run = deps.store.getRun(runId)!;
+  const waiting = () => deps.store.listItems(runId).filter((i) => !i.analysedAt);
+  if (!waiting().length) return undefined;
+  const giveUp = (reason: string) => {
+    for (const item of waiting()) deps.store.setAnalysis(item.id, item.recommendation, reason);
+    return reason;
+  };
+
+  let invoke: StructuredInvoke;
+  try {
+    if (!deps.createInvoker) return giveUp('No model is available.');
+    invoke = deps.createInvoker(run);
+  } catch (err) {
+    return giveUp(`No model is available: ${(err as Error).message}`);
+  }
+
+  let failures = 0;
+  for (let next = waiting()[0]; next; next = waiting()[0]) {
+    if (deps.store.getRun(runId)?.status !== 'collecting') return undefined;
+    try {
+      const asked = withoutSettled(next, deps.store.listItems(runId));
+      if (!needsAnalysis(asked)) {
+        deps.store.setAnalysis(next.id, next.recommendation, '');
+        continue;
+      }
+      const result = await analyseItem(invoke, deps.registry, deps.isArchived, asked, signal);
+      if (signal.aborted) return undefined;
+      const partner = partnerOf(next, result, deps.store.listItems(runId));
+      deps.store.setAnalysis(next.id, result.actions, result.note);
+      if (partner) {
+        deps.store.setAnalysis(partner.item.id, partner.result.actions, partner.result.note);
+      }
+      failures = 0;
+    } catch (err) {
+      if (signal.aborted) return undefined;
+      const reason = (err as Error).message;
+      deps.store.setAnalysis(next.id, next.recommendation, `No recommendation: ${reason}`);
+      if (++failures >= MAX_CONSECUTIVE_FAILURES) {
+        return giveUp(`Stopped asking the model after ${failures} failures: ${reason}`);
+      }
+    }
+    announce(deps, runId);
+  }
+  return undefined;
+}
+
+/** Lint every wiki into the run, then ask the model. Safe to repeat. */
 export async function collectRun(deps: CurationDeps, runId: string): Promise<void> {
+  const controller = new AbortController();
+  inFlight.set(runId, controller);
   try {
     const { drafts, errors } = await collectDrafts(deps.registry, deps.isArchived);
     // Discarded while linting: add nothing.
     if (deps.store.getRun(runId)?.status !== 'collecting') return;
-    for (const draft of drafts) deps.store.addItem(runId, draft);
-    deps.store.setStatus(runId, ['collecting'], 'ready', errors.join('; ') || undefined);
+    for (const draft of drafts) deps.store.addItem(runId, draft, needsAnalysis(draft));
+    announce(deps, runId);
+    const stopped = await analyseRun(deps, runId, controller.signal);
+    const problems = [...errors, ...(stopped ? [stopped] : [])];
+    deps.store.setStatus(runId, ['collecting'], 'ready', problems.join('; ') || undefined);
   } catch (err) {
     deps.store.setStatus(runId, ['collecting'], 'failed', (err as Error).message);
+  } finally {
+    inFlight.delete(runId);
   }
   announce(deps, runId);
 }
@@ -178,6 +252,7 @@ export function discardHandler(deps: CurationDeps): HandlerResult<RunView> {
   if (!deps.store.setStatus(run.id, ['collecting', 'ready'], 'discarded')) {
     return fail(409, 'The run is being applied.');
   }
+  inFlight.get(run.id)?.abort();
   announce(deps, run.id);
   return ok(view(deps, run.id));
 }

@@ -45,11 +45,15 @@ export interface CurationItem {
   recommendation: CurationAction[] | null;
   decision: Decision | null;
   result: { status: 'applied' | 'skipped' | 'failed'; message?: string } | null;
+  note: string | null;
+  analysedAt: string | null;
 }
 
 export interface CurationRun {
   id: string;
   status: RunStatus;
+  provider: string | null;
+  model: string | null;
   error: string | null;
   createdAt: string;
 }
@@ -92,7 +96,8 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
 }
 
 export const fetchOpenRun = () => request<RunView>('/runs/open');
-export const startRun = () => request<CurationRun>('/runs', 'POST', {});
+export const startRun = (choice: { provider: string; model: string } | null) =>
+  request<CurationRun>('/runs', 'POST', choice ?? {});
 export const fetchItemDetail = (id: string) => request<ItemDetail>(`/items/${id}`);
 export const fetchPageOptions = () => request<PageOption[]>('/pages');
 export const putDecision = (id: string, decision: Decision | null) =>

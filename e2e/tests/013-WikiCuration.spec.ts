@@ -12,7 +12,7 @@ const suite: TestSuite = {
   steps: [
     {
       tags: ['@smoke', '@user-workflow'],
-      action: 'On the Wiki page, choose Curate wikis',
+      action: 'On the Wiki page, choose Curate wikis, keep the default model and start',
       expectedOutcome: 'A run starts and the review page lists the findings by wiki',
       test: () => {},
     },
@@ -43,6 +43,8 @@ function item(id: string, path: string, check: string, recommendation: unknown) 
     recommendation,
     decision: null as unknown,
     result: null as unknown,
+    note: null,
+    analysedAt: '2026-01-01T00:00:00Z',
   };
 }
 
@@ -91,6 +93,7 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     const seen = await mockCuration(page);
     await page.goto('/wiki');
     await page.getByRole('button', { name: 'Curate wikis' }).click();
+    await page.getByRole('button', { name: 'Start curation' }).click();
 
     await expect(page).toHaveURL(/\/wiki\/curation$/);
     await expect(page.getByText('homelab · 2')).toBeVisible();

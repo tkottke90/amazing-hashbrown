@@ -40,6 +40,10 @@ export function ItemDetail({
   // The editor starts from what has already been chosen, so saving keeps it.
   const chosen = actions.find((a) => a.type === 'set_metadata');
   const isPage = item.targetKind === 'page';
+  // A rewrite has to be readable before it is accepted.
+  const rewrite = [...actions, ...(item.recommendation ?? [])].find(
+    (a) => a.type === 'replace_content',
+  );
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
@@ -58,8 +62,18 @@ export function ItemDetail({
         )}
       </header>
 
+      {!item.analysedAt && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Waiting for a recommendation…
+        </p>
+      )}
+      {item.note && !item.recommendation && (
+        <p className="text-sm text-muted-foreground">{item.note}</p>
+      )}
+
       {item.recommendation && (
         <Card title={`Recommended: ${item.recommendation.map(describeAction).join(', ')}`}>
+          {item.note && <p className="text-sm text-muted-foreground">{item.note}</p>}
           <Button
             type="button"
             size="sm"
@@ -68,6 +82,12 @@ export function ItemDetail({
           >
             Accept
           </Button>
+        </Card>
+      )}
+
+      {rewrite?.type === 'replace_content' && (
+        <Card title="Proposed text">
+          <pre className="max-h-96 overflow-auto whitespace-pre-wrap text-xs">{rewrite.body}</pre>
         </Card>
       )}
 

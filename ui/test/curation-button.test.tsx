@@ -8,7 +8,8 @@ function serve(open: unknown) {
   const calls: string[] = [];
   global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
     calls.push(`${init?.method} ${url}`);
-    return { ok: true, status: 200, json: async () => open };
+    const body = url.endsWith('/providers') ? { providers: [] } : open;
+    return { ok: true, status: 200, json: async () => body };
   }) as unknown as typeof fetch;
   return calls;
 }
@@ -24,8 +25,20 @@ describe('CurationButton', () => {
   it('offers a new run when none is open [unit]', async () => {
     const calls = serve({ run: null, items: [] });
     render(<CurationButton />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Curate wikis' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start curation' }));
     await waitFor(() => expect(calls).toContain('POST /api/v1/curation/runs'));
+  });
+
+  it('counts progress while the model works [unit]', async () => {
+    serve({
+      run,
+      items: [
+        { id: 'a', analysedAt: 'x' },
+        { id: 'b', analysedAt: null },
+      ],
+    });
+    render(<CurationButton />);
+    expect(await screen.findByRole('button', { name: 'Collecting 1 of 2' })).toBeTruthy();
   });
 
   it('hides the start option while a run is collecting [unit]', async () => {

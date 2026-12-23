@@ -45,6 +45,10 @@ export interface CurationItem extends ItemDraft {
   runId: string;
   decision: Decision | null;
   result: ApplyResult | null;
+  /** The model's reason, or why there is no recommendation. */
+  note: string | null;
+  /** Set once nothing more will be recommended for this item. */
+  analysedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -84,6 +88,13 @@ const MIGRATIONS: DbMigration[] = [
       );
     `,
   },
+  {
+    version: 50,
+    sql: `
+      ALTER TABLE curation_items ADD COLUMN note TEXT;
+      ALTER TABLE curation_items ADD COLUMN analysed_at TEXT;
+    `,
+  },
 ];
 
 interface RunRow {
@@ -108,6 +119,8 @@ interface ItemRow {
   recommendation: string | null;
   decision: string | null;
   apply_result: string | null;
+  note: string | null;
+  analysed_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -140,6 +153,8 @@ function mapItem(row: ItemRow): CurationItem {
     recommendation: json<CurationAction[]>(row.recommendation),
     decision: json<Decision>(row.decision),
     result: json<ApplyResult>(row.apply_result),
+    note: row.note,
+    analysedAt: row.analysed_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -194,14 +209,14 @@ export class CurationStore extends BaseStore {
   }
 
   /** Adds an item; a target already in the run is left as it is. */
-  addItem(runId: string, draft: ItemDraft): void {
+  addItem(runId: string, draft: ItemDraft, awaitingAnalysis = false): void {
     const now = new Date().toISOString();
     this.db
       .prepare(
         `INSERT OR IGNORE INTO curation_items
            (id, run_id, wiki_id, target_kind, path, content_hash, findings, recommendation,
-            created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            analysed_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         randomUUID(),
@@ -212,6 +227,7 @@ export class CurationStore extends BaseStore {
         draft.contentHash,
         JSON.stringify(draft.findings),
         draft.recommendation ? JSON.stringify(draft.recommendation) : null,
+        awaitingAnalysis ? null : now,
         now,
         now,
       );
@@ -235,6 +251,16 @@ export class CurationStore extends BaseStore {
     this.db
       .prepare(`UPDATE curation_items SET decision = ?, updated_at = ? WHERE id = ?`)
       .run(decision ? JSON.stringify(decision) : null, new Date().toISOString(), itemId);
+  }
+
+  setAnalysis(itemId: string, recommendation: CurationAction[] | null, note: string): void {
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `UPDATE curation_items
+         SET recommendation = ?, note = ?, analysed_at = ?, updated_at = ? WHERE id = ?`,
+      )
+      .run(recommendation ? JSON.stringify(recommendation) : null, note || null, now, now, itemId);
   }
 
   setResult(itemId: string, result: ApplyResult): void {

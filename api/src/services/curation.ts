@@ -1,4 +1,5 @@
 // Wiring for wiki curation: the app's own stores, registry and broadcast.
+import { createCurationInvoker } from '../agents/curation-model.js';
 import { broadcast } from './broadcast.js';
 import { getCurationStore } from './curation-store.js';
 import { getThreadStore } from './thread-store.js';
@@ -14,5 +15,6 @@ export async function getCurationDeps(): Promise<CurationDeps> {
     registry: await getWikiRegistry(),
     isArchived: (wikiId) => isWikiDomainArchived(wikiId, getWorkspaceStore()),
     broadcast,
+    createInvoker: createCurationInvoker,
   };
 }

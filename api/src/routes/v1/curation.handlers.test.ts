@@ -316,4 +316,114 @@ describe('routes/v1/curation.handlers', () => {
     expect(deps.store.getRun(run.id)?.status).to.equal('ready');
     expect(deps.store.listItems(run.id)).to.not.have.length(0);
   });
+
+  describe('with a model', () => {
+    const answers = (...actions: unknown[]) => ({ reason: 'because', actions });
+    let prompts: string[];
+
+    const useModel = (reply: (prompt: string) => unknown) => {
+      deps.createInvoker = () => async (prompt) => {
+        prompts.push(prompt);
+        return reply(prompt);
+      };
+    };
+
+    beforeEach(() => {
+      prompts = [];
+    });
+
+    it('recommends a link for an orphan and records the reason [orchestration]', async () => {
+      await page(homelab, 'Rack', 'The rack is powered by the UPS.');
+      await page(homelab, 'Ups', 'UPS unit for the rack.');
+      useModel((prompt) =>
+        answers(
+          ...(prompt.includes('## Page homelab:entities/ups.md')
+            ? [{ type: 'add_link', page: 'homelab:entities/rack.md' }]
+            : []),
+        ),
+      );
+      const ups = item(await start(), 'entities/ups.md');
+      expect(ups.recommendation).to.deep.equal([
+        { type: 'add_link', from: ref('entities/rack.md'), to: ref('entities/ups.md') },
+      ]);
+      expect(ups.note).to.equal('because');
+    });
+
+    it('rejects a page the model was not shown [unit]', async () => {
+      await page(homelab, 'Ups');
+      useModel(() => answers({ type: 'add_link', page: 'homelab:entities/invented.md' }));
+      const ups = item(await start(), 'entities/ups.md');
+      expect(ups.recommendation).to.equal(null);
+      expect(ups.note).to.contain('not valid');
+    });
+
+    it('answers a duplicate pair with one call [orchestration]', async () => {
+      await page(homelab, 'Proxy', 'first half');
+      await page(homelab, 'Proxy', 'second half', 'concept');
+      useModel(() => answers({ type: 'rewrite', body: 'both halves' }));
+      const items = await start();
+      expect(prompts).to.have.length(1);
+      expect(item(items, 'entities/proxy.md').recommendation).to.deep.equal([
+        { type: 'delete', replacement: ref('concepts/proxy.md') },
+      ]);
+    });
+
+    it('does not offer to delete both halves of a pair [orchestration]', async () => {
+      await page(homelab, 'Proxy', 'first half');
+      await page(homelab, 'Proxy', 'second half', 'concept');
+      useModel((prompt) => {
+        const other = prompt.includes('## Page homelab:concepts/proxy.md')
+          ? 'homelab:entities/proxy.md'
+          : 'homelab:concepts/proxy.md';
+        return answers({ type: 'delete', page: other });
+      });
+      const items = await start();
+      const deletes = items.filter((i) => i.recommendation?.some((a) => a.type === 'delete'));
+      expect(deletes).to.have.length(1);
+    });
+
+    it('stops asking a model that keeps failing [unit]', async () => {
+      for (const title of ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo']) {
+        await page(homelab, title);
+      }
+      useModel(() => {
+        throw new Error('connection refused');
+      });
+      const items = await start();
+      expect(prompts).to.have.length(3);
+      expect(items.every((i) => i.analysedAt)).to.equal(true);
+      expect(deps.store.getOpenRun()).to.include({ status: 'ready' });
+      expect(deps.store.getOpenRun()?.error).to.contain('connection refused');
+    });
+
+    it('does not ask again about an analysed item after a restart [orchestration]', async () => {
+      await page(homelab, 'Ups');
+      useModel(() => answers());
+      await start();
+      const run = deps.store.getOpenRun()!;
+      deps.store.setStatus(run.id, ['ready'], 'collecting');
+      await recoverRuns(deps);
+      expect(prompts).to.have.length(1);
+    });
+
+    it('cancels the call in flight when the run is discarded [orchestration]', async () => {
+      await page(homelab, 'Ups');
+      let aborted = false;
+      let asked: () => void;
+      const called = new Promise<void>((resolve) => (asked = resolve));
+      deps.createInvoker = () => (_prompt, _schema, signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            aborted = true;
+            reject(new Error('aborted'));
+          });
+          asked();
+        });
+      const started = startRunHandler(deps, {});
+      await called;
+      discardHandler(deps);
+      if (started.ok) await started.data.collected;
+      expect(aborted).to.equal(true);
+    });
+  });
 });

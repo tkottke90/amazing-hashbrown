@@ -166,6 +166,7 @@ export function CurationView(_props: { path?: string }) {
           <h1 className="text-lg font-semibold">Wiki curation</h1>
           <p className="text-xs text-muted-foreground">
             Started {new Date(run.createdAt).toLocaleString()}
+            {run.provider && ` · ${run.provider} / ${run.model}`}
           </p>
           {run.status === 'collecting' && (
             <p role="status" className="mt-1 text-sm text-amber-700 dark:text-amber-400">

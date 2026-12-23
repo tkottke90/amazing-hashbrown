@@ -13,6 +13,7 @@ export const TraceSourceSchema = z.enum([
   'after-agent',
   'generate-title',
   'generate-plan',
+  'wiki-curation',
   'wiki-ingestion',
   'workspace-chat',
   'workspace-summary',

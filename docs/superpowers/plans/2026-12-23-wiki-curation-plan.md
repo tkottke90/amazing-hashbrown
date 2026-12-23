@@ -203,6 +203,19 @@ wikis in their own group. Confirmations are inline rather than dialogs.
    in the error.
 6. Discard aborts in-flight calls through an `AbortSignal`.
 
+### Built
+
+Where it differs from the above:
+
+- Split suggestions and directions moved to slice 4: neither can be applied yet.
+- The model answers in one flat shape (`curation-prompt.ts`), converted to the
+  action union in code. Small local models cope with it far better.
+- A duplicate pair costs one call.
+- Three failed calls in a row stop the asking; every item stays decidable.
+- `suites/wiki-curation.yaml` is generated from `curation-eval-cases.ts` and a
+  test keeps the two in step. It has not been run against a model.
+- The Threads activity log is still not built.
+
 ## Slice 4: splits, directions, added pages
 
 1. `LlmWiki.splitPage(path, ranges)`: first range keeps the path and links to the
