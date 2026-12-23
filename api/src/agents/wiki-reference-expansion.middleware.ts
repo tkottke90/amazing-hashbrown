@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { createMiddleware } from 'langchain';
 import { HumanMessage } from '@langchain/core/messages';
-import type { WikiRegistry } from '@tkottke90/llm-wiki';
+import type { LlmWiki, WikiRegistry } from '@tkottke90/llm-wiki';
 import type { UserMessageWikiReference } from '@tkottke90/llm-common-types/chat';
 import { getWikiRegistry } from '../services/wiki.js';
+import { evaluateFreshness, todayIso, type Freshness } from '../services/wiki-freshness.js';
+import { formatPageHeader } from '../services/wiki-page-header.js';
 import { storeToolContent } from '../services/tool-content-store.js';
 import { toolStub, STUB_THRESHOLD_CHARS, type StubSection } from './tools/tool-stub.js';
 
@@ -71,16 +73,23 @@ async function resolveOneReference(
   getRegistry: () => Promise<WikiRegistry>,
 ): Promise<string> {
   let page;
+  let wiki: LlmWiki;
   try {
     const registry = await getRegistry();
-    const wiki = await registry.load(ref.wikiId);
+    wiki = await registry.load(ref.wikiId);
     page = await wiki.readPage(ref.path);
   } catch {
     return `[The user referenced wiki page "${ref.title}" (${ref.wikiId}/${ref.path}) but it no longer exists.]`;
   }
 
-  const tags = page.frontmatter.tags.join(', ');
-  const full = `# ${page.title}\n\nType: ${page.frontmatter.type}\nTags: ${tags}\n\n${page.content}`;
+  let freshness: Freshness | undefined;
+  try {
+    const allPages = await wiki.listPages();
+    freshness = await evaluateFreshness({ page, allPages, today: todayIso() });
+  } catch {
+    freshness = undefined; // degrade to a header without a freshness line
+  }
+  const full = `${formatPageHeader({ page, freshness })}\n\n${page.content}`;
 
   if (full.length <= STUB_THRESHOLD_CHARS || !threadId) {
     return full;
