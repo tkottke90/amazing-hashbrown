@@ -133,12 +133,6 @@ function Choices({ item, finding, detail, pages, actions, onAction }: FindingCar
       return button('Accept current file', { type: 'accept_source' });
     case 'registry_sync':
       return button('Register wiki', { type: 'register_domain' });
-    case 'page_size':
-      return (
-        <p className="text-xs text-muted-foreground">
-          Use the split editor below, or ask for a split in your own words.
-        </p>
-      );
     default:
       return (
         <p className="text-xs text-muted-foreground">Use “Edit metadata” below to fix this.</p>

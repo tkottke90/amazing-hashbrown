@@ -21,7 +21,7 @@ export function PartForm({ initial, original, first, onSave, onCancel, taxonomy 
   const rewritten = edit.value.text !== original;
 
   return (
-    <div className="flex flex-col gap-3 p-4 text-sm">
+    <div className="flex flex-col gap-3 pt-3 text-sm">
       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         Name
         <input

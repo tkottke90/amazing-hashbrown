@@ -30,7 +30,7 @@ const suite: TestSuite = {
     },
     {
       tags: ['@user-workflow'],
-      action: 'Add a page to the run, cut it in two, rename one and accept the split',
+      action: 'Add a page to the run, cut it in two in the split modal, rename one and save',
       expectedOutcome: 'The split is saved with every line in one of the two pages',
       test: () => {},
     },
@@ -168,13 +168,14 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     await expect(page.getByText('Added by you')).toBeVisible();
 
     await page.getByRole('button', { name: 'Split page' }).click();
-    await page.getByRole('button', { name: 'Split at line 2' }).click();
-    await page.getByRole('button', { name: 'Edit Disks' }).click();
     const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Split at line 2' }).click();
+    await dialog.getByRole('button', { name: 'Edit Disks' }).click();
     await dialog.getByLabel('Name').fill('Storage');
     await dialog.getByRole('checkbox', { name: 'storage' }).check();
-    await dialog.getByRole('button', { name: 'Save' }).click();
-    await page.getByRole('button', { name: 'Accept split' }).click();
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Save and accept' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByText('Decisions').click();
     await expect(page.getByText('Split into 2 pages')).toBeVisible();
     expect(added.decision).toMatchObject({
