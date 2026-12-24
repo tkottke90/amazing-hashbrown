@@ -39,44 +39,61 @@ export function withAction(actions: CurationAction[], next: CurationAction): Cur
   return [...rest.filter((a) => actionKey(a) !== actionKey(next)), next];
 }
 
-// Every decision built here keeps the instructions of the one it replaces, so a
-// click elsewhere cannot throw away what the user typed.
+// Every decision built here keeps the instructions and deferrals of the one it
+// replaces, so a click elsewhere cannot throw away what the user typed or set aside.
 
 export const currentInstructions = (decision: Decision | null) =>
   decision?.kind === 'accept' ? decision.instructions : undefined;
 
-function build(actions: CurationAction[], instructions?: Instructions): Decision | null {
-  if (instructions) return { kind: 'accept', actions, instructions };
-  return actions.length ? { kind: 'accept', actions } : null;
+export const currentDeferred = (decision: Decision | null): string[] =>
+  (decision?.kind === 'accept' && decision.deferred) || [];
+
+/** An accept decision with only the parts it has, or null when it has none. */
+export function build(
+  actions: CurationAction[],
+  instructions?: Instructions,
+  deferred: string[] = [],
+): Decision | null {
+  if (!actions.length && !instructions && !deferred.length) return null;
+  return {
+    kind: 'accept',
+    actions,
+    ...(instructions ? { instructions } : {}),
+    ...(deferred.length ? { deferred } : {}),
+  };
 }
 
 export function toDecision(actions: CurationAction[], previous: Decision | null): Decision | null {
-  return build(actions, currentInstructions(previous));
+  return build(actions, currentInstructions(previous), currentDeferred(previous));
 }
 
 export function acceptActions(previous: Decision | null, actions: CurationAction[]): Decision {
-  const instructions = currentInstructions(previous);
-  return { kind: 'accept', actions, ...(instructions ? { instructions } : {}) };
+  return toDecision(actions, previous) ?? { kind: 'accept', actions };
 }
 
 // A draft answers one exact list of texts, so changing the list discards it.
 export function addInstruction(decision: Decision | null, text: string): Decision {
   const texts = [...(currentInstructions(decision)?.texts ?? []), text];
-  return { kind: 'accept', actions: currentActions(decision), instructions: { texts } };
+  return build(currentActions(decision), { texts }, currentDeferred(decision))!;
 }
 
 export function removeInstruction(decision: Decision | null, index: number): Decision | null {
   const texts = (currentInstructions(decision)?.texts ?? []).filter((_, i) => i !== index);
-  return build(currentActions(decision), texts.length ? { texts } : undefined);
+  return build(
+    currentActions(decision),
+    texts.length ? { texts } : undefined,
+    currentDeferred(decision),
+  );
 }
 
 export function acceptDraft(decision: Decision | null): Decision | null {
   const drafted = currentInstructions(decision)?.draft?.actions ?? [];
-  return build(drafted.reduce(withAction, currentActions(decision)));
+  const actions = drafted.reduce(withAction, currentActions(decision));
+  return build(actions, undefined, currentDeferred(decision));
 }
 
 export function rejectDraft(decision: Decision | null): Decision | null {
-  return build(currentActions(decision));
+  return build(currentActions(decision), undefined, currentDeferred(decision));
 }
 
 export type ItemState = 'undecided' | 'accept' | 'keep' | 'pending' | 'review';
@@ -84,6 +101,8 @@ export type ItemState = 'undecided' | 'accept' | 'keep' | 'pending' | 'review';
 export function itemState(decision: Decision | null): ItemState {
   const instructions = currentInstructions(decision);
   if (instructions) return instructions.draft ? 'review' : 'pending';
+  // Deferring everything changes nothing, the same as keeping the page.
+  if (decision?.kind === 'accept' && !decision.actions.length) return 'keep';
   return decision?.kind ?? 'undecided';
 }
 
