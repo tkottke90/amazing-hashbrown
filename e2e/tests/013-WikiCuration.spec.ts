@@ -234,6 +234,12 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     await page.getByRole('heading', { name: 'Other changes' }).scrollIntoViewIfNeeded();
 
     await expect(page.getByRole('heading', { name: 'entities/nas.md' })).toBeInViewport();
+
+    // The header spans the panel; only the cards are held to a reading width.
+    await page.setViewportSize({ width: 1920, height: 900 });
+    const panel = (await page.getByTestId('curation-detail').boundingBox())!.width;
+    const header = (await page.getByTestId('curation-detail').locator('header').boundingBox())!;
+    expect(header.width).toBeGreaterThan(panel - 60);
     await expect(page.getByText('Decisions')).toBeInViewport();
 
     await page.getByRole('button', { name: 'Show text' }).click();

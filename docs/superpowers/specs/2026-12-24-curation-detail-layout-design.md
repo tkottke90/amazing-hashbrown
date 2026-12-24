@@ -30,8 +30,9 @@ two parts:
 1. A pinned header that does not scroll.
 2. A scroll area (`data-testid="curation-cards"`) holding the cards.
 
-Both keep the current `max-w-3xl` centred column. Selecting another item starts
-with the scroll area at the top and Decisions closed.
+The header spans the panel. The cards keep the `max-w-3xl` centred column.
+Selecting another item starts with the scroll area at the top and Decisions
+closed.
 
 ## Pinned header
 
