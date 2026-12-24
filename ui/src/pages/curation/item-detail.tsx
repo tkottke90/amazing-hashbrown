@@ -12,6 +12,7 @@ import {
 import {
   cardState,
   choose,
+  chooseAll,
   clearCard,
   deferCard,
   findingKey,
@@ -164,6 +165,14 @@ export function ItemDetail({
                       pages={pages}
                       actions={currentActions(clearCard(item, card))}
                       onAction={actFrom(card)}
+                      onLinks={(from) =>
+                        onDecide(
+                          chooseAll(
+                            without(card),
+                            from.map((ref) => ({ type: 'add_link', from: ref, to: self })),
+                          ),
+                        )
+                      }
                       settling={settling(card)}
                     />
                   );

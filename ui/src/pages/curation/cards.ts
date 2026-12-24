@@ -129,6 +129,9 @@ export function cardState(item: CurationItem, card: CardRef): CardState {
   if (decision?.kind === 'keep') return { state: 'defer', headline: DEFERRED_HEADLINE };
   const hits = dealtWith(item, card, currentActions(decision));
   if (hits.length) {
+    if (card.finding?.check === 'orphans' && hits.every((a) => a.type === 'add_link')) {
+      return { state: 'accept', headline: `Add ${hits.length} link${hits.length > 1 ? 's' : ''}` };
+    }
     const headline = hits.map((action) => {
       if (action.type !== 'set_metadata' || !card.finding) return describeAction(action);
       // Metadata changes are merged into one action: show only this card's part.
@@ -233,4 +236,9 @@ export function isChosen(current: CurationAction[], action: CurationAction): boo
   return Object.entries(action.metadata).every(
     ([field, value]) => stable(now.metadata[field]) === stable(value),
   );
+}
+
+/** Several choices at once, as one change to the decision. */
+export function chooseAll(item: CurationItem, actions: CurationAction[]): Decision | null {
+  return actions.reduce((decision, action) => choose({ ...item, decision }, action), item.decision);
 }

@@ -59,6 +59,14 @@ export interface Finding {
   detail?: { kind: string; link?: string; tag?: string; page?: string };
 }
 
+export interface Suggestion {
+  /** The page that would link to the orphan. */
+  from: PageRef;
+  role: 'hub' | 'related';
+  reason: string;
+  best: boolean;
+}
+
 export interface CurationItem {
   id: string;
   wikiId: string;
@@ -70,6 +78,7 @@ export interface CurationItem {
   result: { status: 'applied' | 'skipped' | 'failed'; message?: string } | null;
   note: string | null;
   analysedAt: string | null;
+  suggestions?: Suggestion[] | null;
 }
 
 export interface CurationRun {

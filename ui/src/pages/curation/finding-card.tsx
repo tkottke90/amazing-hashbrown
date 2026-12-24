@@ -8,9 +8,11 @@ import type {
   Finding,
   ItemDetail,
   PageOption,
+  PageRef,
 } from '@/services/curation-api';
 import { isChosen } from './cards';
 import { FIELD, PagePicker } from './controls';
+import { OrphanChoices } from './orphan-choices';
 import { checkLabel, currentActions, draftTags } from './draft';
 import { CHOSEN, DecisionCard, type Settling } from './settled-card';
 
@@ -22,9 +24,12 @@ export interface FindingCardProps {
   /** The choices without this card's own, which a button's action adds to. */
   actions: CurationAction[];
   onAction: (action: CurationAction) => void;
+  /** Replaces the pages chosen to link to an orphan. */
+  onLinks: (from: PageRef[]) => void;
 }
 
-function Choices({ item, finding, detail, pages, actions, onAction }: FindingCardProps) {
+function Choices(props: FindingCardProps) {
+  const { item, finding, detail, pages, actions, onAction, onLinks } = props;
   const self = { wikiId: item.wikiId, path: item.path };
   const link = finding.detail?.link ?? '';
   const tag = finding.detail?.tag ?? '';
@@ -47,16 +52,24 @@ function Choices({ item, finding, detail, pages, actions, onAction }: FindingCar
   };
 
   switch (finding.check) {
-    case 'orphans':
+    case 'orphans': {
+      const linked = current.flatMap((a) =>
+        a.type === 'add_link' && a.to.wikiId === self.wikiId && a.to.path === self.path
+          ? [a.from]
+          : [],
+      );
       return (
-        <PagePicker
-          label="Add a link from"
+        <OrphanChoices
+          // Starts again when the choice changes elsewhere.
+          key={JSON.stringify(linked)}
+          self={self}
+          suggestions={item.suggestions ?? []}
           pages={pages}
-          exclude={self}
-          chosen={current.flatMap((a) => (a.type === 'add_link' ? [a.from] : []))[0]}
-          onPick={(from) => onAction({ type: 'add_link', from, to: self })}
+          linked={linked}
+          onLinks={onLinks}
         />
       );
+    }
     case 'broken_links':
     case 'cross_wiki_links':
       return (
