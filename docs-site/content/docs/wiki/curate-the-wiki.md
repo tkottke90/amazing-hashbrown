@@ -48,7 +48,7 @@ Each wiki has its own list of tags. The dialog shows the page's tags that the ot
 A move replaces your other choices for that page. On **Apply**:
 
 - the page goes to the same folder in the other wiki
-- links to it from every wiki follow it, and its own links still point at the pages they did
+- links to it follow it, except those in archived wikis, which can't be edited. Its own links still point at the pages they did.
 - the source files it cites are copied. The originals stay.
 
 You can't move a page if the other wiki already has one with that filename, or a different source file with the same name. Rename one of them first. A page with instructions waiting can't be moved, and Curation never suggests a move itself.
