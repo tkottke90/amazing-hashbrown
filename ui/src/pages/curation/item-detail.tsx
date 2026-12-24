@@ -9,10 +9,22 @@ import {
   type ItemDetail as Detail,
   type PageOption,
 } from '@/services/curation-api';
+import {
+  cardState,
+  choose,
+  clearCard,
+  deferCard,
+  findingKey,
+  prune,
+  SPLIT_KEY,
+  TEXT_KEY,
+  type CardRef,
+} from './cards';
 import { Card, MetadataEditor, PagePicker, TextEditor } from './controls';
-import { currentActions, draftTags, toDecision, withAction } from './draft';
+import { currentActions, currentDeferred, draftTags } from './draft';
 import { FindingCard } from './finding-card';
 import { ItemHeader } from './item-header';
+import { DecisionCard, type Settling } from './settled-card';
 import { bodyLines, fromParts, type Segment } from './split-draft';
 import { ProposalCard } from './proposal-card';
 import { SplitCard } from './split-card';
@@ -39,8 +51,19 @@ export function ItemDetail({
   }, []);
 
   const actions = currentActions(item.decision);
-  const act = (action: CurationAction) =>
-    onDecide(toDecision(withAction(actions, action), item.decision));
+  const act = (action: CurationAction) => onDecide(choose(item, action));
+  // Everything that rebuilds a decision passes here, so no card stays deferred
+  // once a choice deals with it.
+  const decide = (decision: Decision | null) => onDecide(prune(item, decision));
+  const settling = (card: CardRef): Settling => ({
+    state: cardState(item, card),
+    onDefer: () => onDecide(deferCard(item, card)),
+    onClear: () => onDecide(clearCard(item, card)),
+  });
+  // A card's buttons replace its own choice, not add to it.
+  const without = (card: CardRef) => ({ ...item, decision: clearCard(item, card) });
+  const actFrom = (card: CardRef) => (action: CurationAction) =>
+    onDecide(choose(without(card), action));
   const self = { wikiId: item.wikiId, path: item.path };
   // The editor starts from what has already been chosen, so saving keeps it.
   const chosen = actions.find((a) => a.type === 'set_metadata');
@@ -53,7 +76,13 @@ export function ItemDetail({
   // The chosen split, else the proposed one.
   const split = [...actions, ...(item.recommendation ?? [])].find((a) => a.type === 'split');
   const oversized = item.findings.find((f) => f.check === 'page_size');
-  const showSplit = isPage && Boolean(split || oversized);
+  const deferred = currentDeferred(item.decision);
+  const showSplit = isPage && Boolean(split || oversized || deferred.includes(SPLIT_KEY));
+  const splitCard: CardRef = oversized
+    ? { key: findingKey(oversized), finding: oversized }
+    : { key: SPLIT_KEY };
+  const textCard: CardRef = { key: TEXT_KEY };
+  const text = rewrite?.type === 'replace_content' ? rewrite.body : null;
   const whole = (): Segment[] => [
     {
       start: 1,
@@ -68,7 +97,7 @@ export function ItemDetail({
   return (
     <>
       <div className="shrink-0 border-b border-border px-6 py-4 shadow-sm">
-        <ItemHeader item={item} content={detail.value?.content ?? ''} onDecide={onDecide} />
+        <ItemHeader item={item} content={detail.value?.content ?? ''} onDecide={decide} />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-6" data-testid="curation-cards">
@@ -83,15 +112,27 @@ export function ItemDetail({
             name={item.path}
             decision={item.decision}
             detail={detail.value}
-            onDecide={onDecide}
+            onDecide={decide}
           />
 
-          {rewrite?.type === 'replace_content' && (
-            <Card title="Proposed text">
-              <pre className="max-h-96 overflow-auto whitespace-pre-wrap text-xs">
-                {rewrite.body}
-              </pre>
-            </Card>
+          {isPage && (text !== null || deferred.includes(TEXT_KEY)) && (
+            <DecisionCard title="Proposed text" settling={settling(textCard)}>
+              {text !== null && (
+                <>
+                  <pre className="max-h-96 overflow-auto whitespace-pre-wrap text-xs">{text}</pre>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="self-start"
+                    aria-pressed={actions.some((a) => a.type === 'replace_content')}
+                    onClick={() => actFrom(textCard)({ type: 'replace_content', body: text })}
+                  >
+                    Use this text
+                  </Button>
+                </>
+              )}
+            </DecisionCard>
           )}
 
           {detail.value && (
@@ -103,24 +144,29 @@ export function ItemDetail({
                   initial={split?.type === 'split' ? fromParts(split.parts) : whole()}
                   lines={bodyLines(detail.value.content)}
                   taxonomy={detail.value.taxonomy}
-                  onAccept={(parts) => act({ type: 'split', parts })}
+                  onAccept={(parts) => actFrom(splitCard)({ type: 'split', parts })}
+                  settling={settling(splitCard)}
                 />
               )}
 
               {item.findings
                 // The split card carries the oversized message.
                 .filter((finding) => !(isPage && finding === oversized))
-                .map((finding) => (
-                  <FindingCard
-                    key={`${finding.check}:${finding.message}`}
-                    item={item}
-                    finding={finding}
-                    detail={detail.value!}
-                    pages={pages}
-                    actions={actions}
-                    onAction={act}
-                  />
-                ))}
+                .map((finding) => {
+                  const card = { key: findingKey(finding), finding };
+                  return (
+                    <FindingCard
+                      key={card.key}
+                      item={item}
+                      finding={finding}
+                      detail={detail.value!}
+                      pages={pages}
+                      actions={currentActions(clearCard(item, card))}
+                      onAction={actFrom(card)}
+                      settling={settling(card)}
+                    />
+                  );
+                })}
 
               {isPage && (
                 <Card title="Other changes">

@@ -216,3 +216,20 @@ export function choose(item: CurationItem, action: CurationAction): Decision | n
   const actions = withAction(currentActions(decision), action);
   return prune(item, build(actions, currentInstructions(decision), deferred));
 }
+
+const stable = (value: unknown) =>
+  JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  );
+
+/** Whether a button's action is what is chosen now. */
+export function isChosen(current: CurationAction[], action: CurationAction): boolean {
+  if (action.type !== 'set_metadata') return current.some((a) => stable(a) === stable(action));
+  const now = current.find((a) => a.type === 'set_metadata');
+  if (now?.type !== 'set_metadata') return false;
+  return Object.entries(action.metadata).every(
+    ([field, value]) => stable(now.metadata[field]) === stable(value),
+  );
+}

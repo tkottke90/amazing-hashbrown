@@ -10,12 +10,15 @@ import {
   acceptActions,
   actionKey,
   addInstruction,
+  build,
   currentActions,
+  currentDeferred,
   currentInstructions,
   describeAction,
   removeInstruction,
   toDecision,
 } from './draft';
+import { deferredLabel } from './cards';
 
 function TextModal({ title, label, content }: { title: string; label: string; content: string }) {
   // The text is rendered only once asked for: a closed dialog stays in the page.
@@ -79,6 +82,7 @@ export function ItemHeader({
   const { recommendation } = item;
   const instructions = currentInstructions(item.decision);
   const state = instructions?.draft ? 'To review' : 'Pending';
+  const deferred = currentDeferred(item.decision);
 
   return (
     <header className="flex flex-col gap-2">
@@ -151,13 +155,13 @@ export function ItemHeader({
             >
               {item.decision?.kind === 'keep'
                 ? 'Kept'
-                : actions.length + (instructions?.texts.length ?? 0)}
+                : actions.length + (instructions?.texts.length ?? 0) + deferred.length}
             </span>
           </summary>
           <div className="clear-both max-h-28 overflow-y-auto pt-1 pl-4 text-sm">
             {item.decision?.kind === 'keep' && <p>Keep as is.</p>}
             {!item.decision && <p className="text-muted-foreground">Not decided yet.</p>}
-            {(actions.length > 0 || instructions) && (
+            {(actions.length > 0 || instructions || deferred.length > 0) && (
               <ul className="flex flex-col gap-1">
                 {actions.map((action) => (
                   <DecisionRow
@@ -168,6 +172,21 @@ export function ItemHeader({
                         toDecision(
                           actions.filter((a) => actionKey(a) !== actionKey(action)),
                           item.decision,
+                        ),
+                      )
+                    }
+                  />
+                ))}
+                {deferred.map((key) => (
+                  <DecisionRow
+                    key={key}
+                    label={`Deferred: ${deferredLabel(key)}`}
+                    onUndo={() =>
+                      onDecide(
+                        build(
+                          actions,
+                          instructions,
+                          deferred.filter((other) => other !== key),
                         ),
                       )
                     }

@@ -6,7 +6,9 @@ import { Card } from './controls';
 import {
   acceptDraft,
   actionKey,
+  build,
   currentActions,
+  currentDeferred,
   currentInstructions,
   describeAction,
   rejectDraft,
@@ -34,14 +36,16 @@ export function ProposalCard({
   const editLost = split && currentActions(decision).some((a) => a.type === 'replace_content');
   // An adjusted split is still only a proposal.
   const redraft = (next: CurationAction) =>
-    onDecide({
-      kind: 'accept',
-      actions: currentActions(decision),
-      instructions: {
-        ...instructions,
-        draft: { ...draft, actions: draft.actions.map((a) => (a.type === next.type ? next : a)) },
-      },
-    });
+    onDecide(
+      build(
+        currentActions(decision),
+        {
+          ...instructions,
+          draft: { ...draft, actions: draft.actions.map((a) => (a.type === next.type ? next : a)) },
+        },
+        currentDeferred(decision),
+      ),
+    );
 
   const lines = split && detail ? bodyLines(detail.content) : null;
   const segments = split?.type === 'split' ? fromParts(split.parts) : [];

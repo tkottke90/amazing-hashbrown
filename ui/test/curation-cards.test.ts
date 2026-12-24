@@ -5,6 +5,7 @@ import {
   clearCard,
   deferCard,
   findingKey,
+  isChosen,
   prune,
 } from '../src/pages/curation/cards';
 import {
@@ -180,5 +181,14 @@ describe('curation deferrals', () => {
 
   it('count as keeping the page when there is nothing else [unit]', () => {
     expect(itemState(base)).toBe('keep');
+  });
+});
+
+describe('curation chosen button', () => {
+  it('matches whatever order the fields come back in [unit]', () => {
+    const current = [{ to: null, link: 'x', type: 'retarget_link' } as CurationAction];
+    expect(isChosen(current, { type: 'retarget_link', link: 'x', to: null })).toBe(true);
+    expect(isChosen(current, { type: 'retarget_link', link: 'y', to: null })).toBe(false);
+    expect(isChosen([meta({ tags: ['a'], title: 'T' })], meta({ tags: ['a'] }))).toBe(true);
   });
 });

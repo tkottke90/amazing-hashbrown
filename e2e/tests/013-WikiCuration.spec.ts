@@ -185,7 +185,7 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     await dialog.getByRole('button', { name: 'Save and accept' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByText('Decisions').click();
-    await expect(page.getByText('Split into 2 pages')).toBeVisible();
+    await expect(page.getByTestId('curation-cards').getByText('Split into 2 pages')).toBeVisible();
     expect(added.decision).toMatchObject({
       actions: [
         {

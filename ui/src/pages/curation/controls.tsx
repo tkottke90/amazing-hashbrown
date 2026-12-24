@@ -20,19 +20,23 @@ export function PagePicker({
   label,
   pages,
   exclude,
+  chosen,
   onPick,
 }: {
   label: string;
   pages: PageOption[];
   exclude: PageRef;
+  /** The page already picked, shown as selected. */
+  chosen?: PageRef;
   onPick: (ref: PageRef) => void;
 }) {
   const others = pages.filter((p) => p.wikiId !== exclude.wikiId || p.path !== exclude.path);
+  const picked = others.findIndex((p) => p.wikiId === chosen?.wikiId && p.path === chosen.path);
   return (
     <select
       aria-label={label}
       className={`${FIELD} max-w-full`}
-      value="-"
+      value={picked < 0 ? '-' : String(picked)}
       onChange={(e) => {
         const picked = others[Number((e.target as HTMLSelectElement).value)];
         if (picked) onPick({ wikiId: picked.wikiId, path: picked.path });

@@ -1,5 +1,6 @@
 // The quick choices for one finding. Anything not offered here is covered by
 // the "Other changes" card.
+import { Check } from 'lucide-preact';
 import { Button } from '@/components/ui/button';
 import type {
   CurationAction,
@@ -8,14 +9,17 @@ import type {
   ItemDetail,
   PageOption,
 } from '@/services/curation-api';
-import { Card, FIELD, PagePicker } from './controls';
-import { checkLabel, draftTags } from './draft';
+import { isChosen } from './cards';
+import { FIELD, PagePicker } from './controls';
+import { checkLabel, currentActions, draftTags } from './draft';
+import { DecisionCard, type Settling } from './settled-card';
 
 export interface FindingCardProps {
   item: CurationItem;
   finding: Finding;
   detail: ItemDetail;
   pages: PageOption[];
+  /** The choices without this card's own, which a button's action adds to. */
   actions: CurationAction[];
   onAction: (action: CurationAction) => void;
 }
@@ -24,11 +28,22 @@ function Choices({ item, finding, detail, pages, actions, onAction }: FindingCar
   const self = { wikiId: item.wikiId, path: item.path };
   const link = finding.detail?.link ?? '';
   const tag = finding.detail?.tag ?? '';
-  const button = (label: string, action: CurationAction) => (
-    <Button type="button" variant="outline" size="sm" onClick={() => onAction(action)}>
-      {label}
-    </Button>
-  );
+  const current = currentActions(item.decision);
+  const button = (label: string, action: CurationAction) => {
+    const chosen = isChosen(current, action);
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-pressed={chosen}
+        onClick={() => onAction(action)}
+      >
+        {chosen && <Check className="size-3.5" aria-hidden="true" />}
+        {label}
+      </Button>
+    );
+  };
 
   switch (finding.check) {
     case 'orphans':
@@ -37,6 +52,7 @@ function Choices({ item, finding, detail, pages, actions, onAction }: FindingCar
           label="Add a link from"
           pages={pages}
           exclude={self}
+          chosen={current.flatMap((a) => (a.type === 'add_link' ? [a.from] : []))[0]}
           onPick={(from) => onAction({ type: 'add_link', from, to: self })}
         />
       );
@@ -48,6 +64,11 @@ function Choices({ item, finding, detail, pages, actions, onAction }: FindingCar
             label="Point it at"
             pages={pages}
             exclude={self}
+            chosen={
+              current.flatMap((a) =>
+                a.type === 'retarget_link' && a.link === link && a.to ? [a.to] : [],
+              )[0]
+            }
             onPick={(to) => onAction({ type: 'retarget_link', link, to })}
           />
           {button('Remove link', { type: 'retarget_link', link, to: null })}
@@ -57,13 +78,14 @@ function Choices({ item, finding, detail, pages, actions, onAction }: FindingCar
       const tags = draftTags(detail.frontmatter, actions);
       const set = (next: string[]) =>
         onAction({ type: 'set_metadata', metadata: { tags: [...new Set(next)] } });
+      const added = draftTags(detail.frontmatter, current).find((t) => !tags.includes(t));
       return (
         <>
           {button('Add to taxonomy', { type: 'taxonomy', change: { op: 'add', tag } })}
           <select
             aria-label={`Replace ${tag} with`}
             className={FIELD}
-            value="-"
+            value={added && detail.taxonomy.includes(added) ? added : '-'}
             onChange={(e) => {
               const to = (e.target as HTMLSelectElement).value;
               set(tags.map((t) => (t === tag ? to : t)));
@@ -78,14 +100,10 @@ function Choices({ item, finding, detail, pages, actions, onAction }: FindingCar
               </option>
             ))}
           </select>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => set(tags.filter((t) => t !== tag))}
-          >
-            Remove tag
-          </Button>
+          {button('Remove tag', {
+            type: 'set_metadata',
+            metadata: { tags: [...new Set(tags.filter((t) => t !== tag))] },
+          })}
         </>
       );
     }
@@ -140,12 +158,15 @@ function Choices({ item, finding, detail, pages, actions, onAction }: FindingCar
   }
 }
 
-export function FindingCard(props: FindingCardProps) {
+export function FindingCard({ settling, ...props }: FindingCardProps & { settling: Settling }) {
   return (
-    <Card title={`${checkLabel(props.finding.check)}: ${props.finding.message}`}>
+    <DecisionCard
+      title={`${checkLabel(props.finding.check)}: ${props.finding.message}`}
+      settling={settling}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <Choices {...props} />
       </div>
-    </Card>
+    </DecisionCard>
   );
 }

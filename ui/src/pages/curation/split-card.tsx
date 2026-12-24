@@ -1,7 +1,7 @@
 // The split in brief. The lines are edited in the modal.
 import { Button } from '@/components/ui/button';
 import type { SplitPart } from '@/services/curation-api';
-import { Card } from './controls';
+import { DecisionCard, type Settling } from './settled-card';
 import { endOf, type Segment } from './split-draft';
 import { PART_COLORS, SplitModal } from './split-editor';
 
@@ -12,7 +12,9 @@ export function SplitCard({
   lines,
   taxonomy,
   onAccept,
+  settling,
 }: {
+  settling: Settling;
   name: string;
   /** Why the page is flagged as oversized, when it is. */
   message: string | null;
@@ -22,7 +24,7 @@ export function SplitCard({
   onAccept: (parts: SplitPart[]) => void;
 }) {
   return (
-    <Card title="Split this page">
+    <DecisionCard title="Split this page" settling={settling}>
       {message && <p className="text-sm text-muted-foreground">{message}</p>}
       <ul className="flex flex-col gap-1 text-sm">
         {initial.map((seg, i) => (
@@ -49,6 +51,6 @@ export function SplitCard({
           </Button>
         }
       />
-    </Card>
+    </DecisionCard>
   );
 }

@@ -24,6 +24,7 @@ function show(initial = TWO) {
       lines={LINES}
       taxonomy={['storage']}
       onAccept={onAccept}
+      settling={{ state: { state: 'undecided' }, onDefer: jest.fn(), onClear: jest.fn() }}
     />,
   );
   return onAccept;
