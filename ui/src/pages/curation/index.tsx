@@ -26,7 +26,7 @@ import {
   type PageOption,
   type PageRef,
 } from '@/services/curation-api';
-import { CollectProgress } from './collect-progress';
+import { CollectProgress, curationTitle } from './collect-progress';
 import { FIELD, PagePicker } from './controls';
 import { checkLabel, itemState, type ItemState } from './draft';
 import { ItemDetail } from './item-detail';
@@ -80,7 +80,7 @@ function Results({ items }: { items: CurationItem[] }) {
 
 // path prop is consumed by preact-iso's Router for route matching
 export function CurationView(_props: { path?: string }) {
-  useTitle('Wiki curation');
+  const { setPageTitle, resetPageTitle } = useTitle();
   const pages = useSignal<PageOption[]>([]);
   const selectedId = useSignal<string | null>(null);
   const typeFilter = useSignal('all');
@@ -101,6 +101,15 @@ export function CurationView(_props: { path?: string }) {
 
   const run = curationRun.value;
   const items = curationItems.value;
+  const title = curationTitle(run?.status, items);
+  useEffect(() => setPageTitle(title), [title]);
+  // Not every page sets its own title, so a count must not be left behind.
+  useEffect(
+    () => () => {
+      resetPageTitle();
+    },
+    [],
+  );
 
   if (applied.value) {
     return (

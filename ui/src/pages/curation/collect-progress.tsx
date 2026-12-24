@@ -1,5 +1,12 @@
 import { collectProgress } from '@/hooks/use-curation';
-import type { CurationItem } from '@/services/curation-api';
+import type { CurationItem, RunStatus } from '@/services/curation-api';
+
+/** The count comes first so a narrow browser tab still shows it. */
+export function curationTitle(status: RunStatus | undefined, items: CurationItem[]) {
+  if (status !== 'collecting') return 'Wiki curation';
+  const { done, total } = collectProgress(items);
+  return `(${total ? `${done}/${total}` : '…'}) Wiki curation`;
+}
 
 /** Open-ended until linting has said how many pages there are. */
 export function CollectProgress({ items }: { items: CurationItem[] }) {

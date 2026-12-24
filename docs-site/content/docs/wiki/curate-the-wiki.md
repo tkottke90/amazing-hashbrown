@@ -7,7 +7,7 @@ A curation run collects the problems the lint check finds in all your wikis, so 
 
 ## Start a run
 
-On the **Wiki** page, choose **Curate wikis**, pick a model and choose **Start curation**. The run checks every wiki that is not archived. While it is collecting, it also shows in your Inbox, and the review page has a progress bar that counts the pages the model is asked about. Only one run can be open. Until you apply or discard it, the button reads **Review curation** and takes you back to it.
+On the **Wiki** page, choose **Curate wikis**, pick a model and choose **Start curation**. The run checks every wiki that is not archived. While it is collecting, it also shows in your Inbox, and the review page has a progress bar that counts the pages the model is asked about. The browser tab title shows the same count while you are on that page. Only one run can be open. Until you apply or discard it, the button reads **Review curation** and takes you back to it.
 
 ## What the model sees
 

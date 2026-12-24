@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/preact';
-import { CollectProgress } from '../src/pages/curation/collect-progress';
+import { CollectProgress, curationTitle } from '../src/pages/curation/collect-progress';
 import type { CurationItem } from '../src/services/curation-api';
 
 const made = '2026-01-01T00:00:00.000Z';
@@ -28,5 +28,18 @@ describe('CollectProgress', () => {
     render(<CollectProgress items={[]} />);
     expect(screen.getByText('Checking your wikis…')).toBeTruthy();
     expect(bar().hasAttribute('aria-valuenow')).toBe(false);
+  });
+});
+
+describe('curationTitle', () => {
+  const items = [item('a.md', later), item('b.md', null)];
+
+  it('leads with the count while collecting [unit]', () => {
+    expect(curationTitle('collecting', items)).toBe('(1/2) Wiki curation');
+    expect(curationTitle('collecting', [])).toBe('(…) Wiki curation');
+  });
+
+  it('drops the count once collecting is over [unit]', () => {
+    expect(curationTitle('ready', items)).toBe('Wiki curation');
   });
 });

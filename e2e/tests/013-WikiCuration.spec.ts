@@ -484,5 +484,6 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     await expect(page.getByText('Asking the model: 1 of 2 pages')).toBeVisible();
     await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
     await expect(page.getByText('Working on homelab: entities/second.md')).toBeVisible();
+    await expect(page).toHaveTitle('(1/2) Wiki curation');
   });
 });
