@@ -461,4 +461,28 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     await expect(page.getByText('1 applied, 0 skipped, 0 failed.')).toBeVisible();
     expect(applied).toBe(1);
   });
+
+  test('a user sees how far a collecting run has got', async ({ page }) => {
+    const made = '2026-01-01T00:00:00Z';
+    const items = [
+      { ...item('a', 'entities/first.md', 'orphans', null), createdAt: made },
+      { ...item('b', 'entities/second.md', 'orphans', null), createdAt: made },
+    ];
+    items[0]!.analysedAt = '2026-01-01T00:01:00Z';
+    (items[1] as { analysedAt: string | null }).analysedAt = null;
+    await page.route('**/api/v1/curation/**', (route: Route) => {
+      const path = new URL(route.request().url()).pathname.replace('/api/v1/curation', '');
+      if (path === '/runs/open') {
+        return route.fulfill({ json: { run: { ...RUN, status: 'collecting' }, items } });
+      }
+      if (path === '/pages') return route.fulfill({ json: [] });
+      if (path.endsWith('/move')) return route.fulfill({ json: { targets: [] } });
+      return route.fulfill({ json: { content: 'text', frontmatter: {}, taxonomy: [] } });
+    });
+
+    await page.goto('/wiki/curation');
+    await expect(page.getByText('Asking the model: 1 of 2 pages')).toBeVisible();
+    await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
+    await expect(page.getByText('Working on homelab: entities/second.md')).toBeVisible();
+  });
 });

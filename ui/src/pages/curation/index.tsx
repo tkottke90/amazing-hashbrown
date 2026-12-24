@@ -26,6 +26,7 @@ import {
   type PageOption,
   type PageRef,
 } from '@/services/curation-api';
+import { CollectProgress } from './collect-progress';
 import { FIELD, PagePicker } from './controls';
 import { checkLabel, itemState, type ItemState } from './draft';
 import { ItemDetail } from './item-detail';
@@ -202,11 +203,7 @@ export function CurationView(_props: { path?: string }) {
             Started {new Date(run.createdAt).toLocaleString()}
             {run.provider && ` · ${run.provider} / ${run.model}`}
           </p>
-          {run.status === 'collecting' && (
-            <p role="status" className="mt-1 text-sm text-amber-700 dark:text-amber-400">
-              Still collecting. Apply is available when it finishes.
-            </p>
-          )}
+          {run.status === 'collecting' && <CollectProgress items={items} />}
           {run.error && <p className="mt-1 text-sm text-destructive">{run.error}</p>}
         </header>
 

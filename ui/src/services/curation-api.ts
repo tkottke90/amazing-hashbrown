@@ -77,6 +77,7 @@ export interface CurationItem {
   decision: Decision | null;
   result: { status: 'applied' | 'skipped' | 'failed'; message?: string } | null;
   note: string | null;
+  createdAt: string;
   analysedAt: string | null;
   suggestions?: Suggestion[] | null;
 }
