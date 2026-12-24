@@ -128,7 +128,7 @@ async function analyseRun(
       const result = await analyseItem(invoke, deps.registry, deps.isArchived, asked, signal);
       if (signal.aborted) return undefined;
       const partner = partnerOf(next, result, deps.store.listItems(runId));
-      deps.store.setAnalysis(next.id, result.actions, result.note);
+      deps.store.setAnalysis(next.id, result.actions, result.note, result.suggestions);
       if (partner) {
         deps.store.setAnalysis(partner.item.id, partner.result.actions, partner.result.note);
       }

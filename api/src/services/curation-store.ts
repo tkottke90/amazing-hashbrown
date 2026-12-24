@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { BaseStore, type DbMigration, type SqliteDatabase } from '@tkottke90/llm-common-types/db';
 import type { LintCheckId, LintDetail } from '@tkottke90/llm-wiki';
+import type { Suggestion } from '../agents/orphan-suggester.js';
 import type { CurationAction, Decision, TargetKind } from './curation-actions.js';
 
 export type RunStatus = 'collecting' | 'ready' | 'applying' | 'applied' | 'discarded' | 'failed';
@@ -49,6 +50,8 @@ export interface CurationItem extends ItemDraft {
   note: string | null;
   /** Set once nothing more will be recommended for this item. */
   analysedAt: string | null;
+  /** For an orphan: the pages that could link to it. */
+  suggestions: Suggestion[] | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -93,6 +96,7 @@ const MIGRATIONS: DbMigration[] = [
       );
     `,
   },
+  { version: 53, sql: `ALTER TABLE curation_items ADD COLUMN suggestions TEXT;` },
 ];
 
 interface RunRow {
@@ -119,6 +123,7 @@ interface ItemRow {
   apply_result: string | null;
   note: string | null;
   analysed_at: string | null;
+  suggestions: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -153,6 +158,7 @@ function mapItem(row: ItemRow): CurationItem {
     result: json<ApplyResult>(row.apply_result),
     note: row.note,
     analysedAt: row.analysed_at,
+    suggestions: json<Suggestion[]>(row.suggestions),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -251,14 +257,27 @@ export class CurationStore extends BaseStore {
       .run(decision ? JSON.stringify(decision) : null, new Date().toISOString(), itemId);
   }
 
-  setAnalysis(itemId: string, recommendation: CurationAction[] | null, note: string): void {
+  setAnalysis(
+    itemId: string,
+    recommendation: CurationAction[] | null,
+    note: string,
+    suggestions: Suggestion[] | null = null,
+  ): void {
     const now = new Date().toISOString();
     this.db
       .prepare(
         `UPDATE curation_items
-         SET recommendation = ?, note = ?, analysed_at = ?, updated_at = ? WHERE id = ?`,
+         SET recommendation = ?, note = ?, suggestions = ?, analysed_at = ?, updated_at = ?
+         WHERE id = ?`,
       )
-      .run(recommendation ? JSON.stringify(recommendation) : null, note || null, now, now, itemId);
+      .run(
+        recommendation ? JSON.stringify(recommendation) : null,
+        note || null,
+        suggestions?.length ? JSON.stringify(suggestions) : null,
+        now,
+        now,
+        itemId,
+      );
   }
 
   setResult(itemId: string, result: ApplyResult): void {

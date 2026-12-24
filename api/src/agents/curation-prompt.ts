@@ -79,8 +79,6 @@ const BROKEN =
   'If a candidate is what it meant, use {"type":"retarget_link","link":"<the link text>","page":"<id of that candidate>"}. Otherwise use {"type":"remove_link","link":"<the link text>"}.';
 
 const RULES: Record<string, string> = {
-  orphans:
-    'Nothing links to this page. If a candidate page clearly discusses this subject, use {"type":"add_link","page":"<id of the candidate that should link to this page>"}. Otherwise recommend nothing.',
   broken_links: `A link points nowhere. ${BROKEN}`,
   cross_wiki_links: `A link to another wiki points nowhere. ${BROKEN}`,
   tag_audit:
@@ -94,7 +92,8 @@ const RULES: Record<string, string> = {
 /** Findings answered by the recommendation prompt. */
 const RULED_CHECKS = Object.keys(RULES);
 /** Findings a model is asked about. An oversized page gets the split prompt. */
-export const JUDGED_CHECKS = [...RULED_CHECKS, 'page_size'];
+// Orphans get a call of their own: see orphan-suggester.ts.
+export const JUDGED_CHECKS = [...RULED_CHECKS, 'page_size', 'orphans'];
 
 const items = RECOMMENDATION_SCHEMA.properties.actions.items;
 
@@ -190,6 +189,7 @@ export function buildCurationPrompt(input: PromptInput): string {
         ]
       : [
           `## Problems\n${findings
+            .filter((f) => f.check !== 'orphans')
             .map((f) => {
               const extra = [f.link && `link: ${f.link}`, f.tag && `tag: ${f.tag}`]
                 .filter(Boolean)

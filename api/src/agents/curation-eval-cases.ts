@@ -10,12 +10,13 @@ import {
   type PromptInput,
   type SplitInput,
 } from './curation-prompt.js';
+import { buildOrphanPrompt, ORPHAN_SCHEMA, type OrphanPromptInput } from './orphan-prompt.js';
 
 export interface CurationEvalCase {
   id: string;
   name: string;
   purpose: string;
-  input: PromptInput | SplitInput;
+  input: PromptInput | SplitInput | OrphanPromptInput;
   fieldChecks: { path: string; match: string; value?: unknown }[];
 }
 
@@ -29,12 +30,38 @@ const page = (id: string, title: string, body: string, tags: string[] = []) => (
 
 /** The prompt and schema production would send for a case. */
 export function renderCase({ input }: CurationEvalCase): { prompt: string; schema: object } {
+  if (!('taxonomy' in input)) return { prompt: buildOrphanPrompt(input), schema: ORPHAN_SCHEMA };
   if ('lines' in input) return { prompt: buildSplitPrompt(input), schema: SPLIT_SCHEMA };
   return {
     prompt: buildCurationPrompt(input),
     schema: input.direction ? DIRECTION_SCHEMA : RECOMMENDATION_SCHEMA,
   };
 }
+
+const UPS = {
+  id: 'homelab:entities/ups.md',
+  title: 'UPS',
+  type: 'entity',
+  body: 'An APC 1500VA unit that powers the rack.',
+};
+const rack = {
+  id: 'homelab:entities/rack.md',
+  title: 'Server rack',
+  type: 'entity',
+  linkCount: 2,
+  excerpt: 'The 12U rack holds the NAS and switch. Its power comes from the UPS.',
+};
+const garden = {
+  id: 'homelab:entities/garden.md',
+  title: 'Garden irrigation',
+  type: 'entity',
+  linkCount: 0,
+  excerpt: 'Two zones on a timer.',
+};
+const orphan = (
+  subject: OrphanPromptInput['page'],
+  candidates: OrphanPromptInput['candidates'],
+): OrphanPromptInput => ({ page: subject, candidates });
 
 const NAS_LINES = [
   'The household file server.',
@@ -59,29 +86,13 @@ const directed = (body: string, direction: string): PromptInput => ({
 export const CURATION_EVAL_CASES: CurationEvalCase[] = [
   {
     id: 'wcur-001-link-suggestion',
-    name: 'Links an orphan from the page that discusses it',
+    name: 'Suggests the page that discusses an orphan',
     purpose:
       'A wrong or invented link source is the most common way an orphan suggestion goes bad.',
-    input: {
-      page: page('homelab:entities/ups.md', 'UPS', 'An APC 1500VA unit that powers the rack.'),
-      findings: [{ check: 'orphans', message: 'No other page links here.' }],
-      taxonomy: ['power', 'network'],
-      candidates: [
-        {
-          id: 'homelab:entities/rack.md',
-          title: 'Server rack',
-          excerpt: 'The 12U rack holds the NAS and switch. Its power comes from the UPS.',
-        },
-        {
-          id: 'homelab:entities/garden.md',
-          title: 'Garden irrigation',
-          excerpt: 'Two zones on a timer.',
-        },
-      ],
-    },
+    input: orphan(UPS, [rack, garden]),
     fieldChecks: [
-      { path: 'actions.0.type', match: 'equals', value: 'add_link' },
-      { path: 'actions.0.page', match: 'equals', value: 'homelab:entities/rack.md' },
+      { path: 'suggestions.length', match: 'equals', value: 1 },
+      { path: 'suggestions.0.page', match: 'equals', value: rack.id },
     ],
   },
   {
@@ -89,19 +100,49 @@ export const CURATION_EVAL_CASES: CurationEvalCase[] = [
     name: 'Suggests nothing when no candidate is related',
     purpose:
       'A model that always answers would fill the review with links nobody wants, and Accept all would write them.',
-    input: {
-      page: page('homelab:entities/aquarium.md', 'Aquarium', 'A 60 litre freshwater tank.'),
-      findings: [{ check: 'orphans', message: 'No other page links here.' }],
-      taxonomy: ['power', 'network'],
-      candidates: [
-        {
-          id: 'homelab:entities/rack.md',
-          title: 'Server rack',
-          excerpt: 'The 12U rack holds the NAS and switch.',
-        },
-      ],
-    },
-    fieldChecks: [{ path: 'actions.length', match: 'equals', value: 0 }],
+    input: orphan(
+      { ...UPS, id: 'homelab:entities/aquarium.md', title: 'Aquarium', body: 'A 60 litre tank.' },
+      [rack],
+    ),
+    fieldChecks: [{ path: 'suggestions.length', match: 'equals', value: 0 }],
+  },
+  {
+    id: 'wcur-011-hub-suggestion',
+    name: 'Tells a hub from a passing reference',
+    purpose: 'A hub offered as a mere reference leaves the topic with nothing tying it together.',
+    input: orphan(UPS, [
+      {
+        id: 'homelab:concepts/power.md',
+        title: 'Power in the homelab',
+        type: 'summary',
+        linkCount: 6,
+        excerpt: 'An overview of every piece of power equipment: circuits, PDUs and backup.',
+      },
+      garden,
+    ]),
+    fieldChecks: [
+      { path: 'suggestions.0.page', match: 'equals', value: 'homelab:concepts/power.md' },
+      { path: 'suggestions.0.role', match: 'equals', value: 'hub' },
+    ],
+  },
+  {
+    id: 'wcur-012-lookalike-not-suggested',
+    name: 'Leaves out a page that only shares a word',
+    purpose: 'Matching on a word is what made the old list of pages useless.',
+    input: orphan(UPS, [
+      {
+        id: 'homelab:entities/courier.md',
+        title: 'UPS courier account',
+        type: 'entity',
+        linkCount: 0,
+        excerpt: 'Login and billing for parcels shipped with UPS.',
+      },
+      rack,
+    ]),
+    fieldChecks: [
+      { path: 'suggestions.length', match: 'equals', value: 1 },
+      { path: 'suggestions.0.page', match: 'equals', value: rack.id },
+    ],
   },
   {
     id: 'wcur-003-duplicate-ruling',

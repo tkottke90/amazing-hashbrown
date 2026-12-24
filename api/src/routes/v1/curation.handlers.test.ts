@@ -335,29 +335,69 @@ describe('routes/v1/curation.handlers', () => {
       prompts = [];
     });
 
-    it('recommends a link for an orphan and records the reason [orchestration]', async () => {
+    // Orphans are asked about on their own, so the answer depends on the prompt.
+    const isOrphanCall = (prompt: string) => prompt.startsWith('You are finding the pages');
+    const links = (...suggestions: unknown[]) => ({ reason: 'nothing fits', suggestions });
+    const link = (path: string, role = 'related', best = true) => ({
+      page: path,
+      role,
+      why: `why ${path}`,
+      best,
+    });
+    const forUps = (reply: unknown) => (prompt: string) =>
+      isOrphanCall(prompt)
+        ? prompt.includes('## Page homelab:entities/ups.md')
+          ? reply
+          : links()
+        : answers();
+
+    it('suggests links for an orphan and recommends the best ones [orchestration]', async () => {
       await page(homelab, 'Rack', 'The rack is powered by the UPS.');
+      await page(homelab, 'Power', 'Power gear.', 'summary');
       await page(homelab, 'Ups', 'UPS unit for the rack.');
-      useModel((prompt) =>
-        answers(
-          ...(prompt.includes('## Page homelab:entities/ups.md')
-            ? [{ type: 'add_link', page: 'homelab:entities/rack.md' }]
-            : []),
+      useModel(
+        forUps(
+          links(link('homelab:entities/rack.md'), link('homelab:concepts/power.md', 'hub', false)),
         ),
       );
       const ups = item(await start(), 'entities/ups.md');
+      expect(ups.suggestions).to.deep.equal([
+        {
+          from: ref('entities/rack.md'),
+          role: 'related',
+          reason: 'why homelab:entities/rack.md',
+          best: true,
+        },
+        {
+          from: ref('concepts/power.md'),
+          role: 'hub',
+          reason: 'why homelab:concepts/power.md',
+          best: false,
+        },
+      ]);
       expect(ups.recommendation).to.deep.equal([
         { type: 'add_link', from: ref('entities/rack.md'), to: ref('entities/ups.md') },
       ]);
-      expect(ups.note).to.equal('because');
+    });
+
+    it('asks once about an orphan with nothing else wrong [unit]', async () => {
+      await page(homelab, 'Rack', 'The rack is powered by the UPS.');
+      await page(homelab, 'Ups', 'UPS unit for the rack.');
+      useModel(forUps(links()));
+      const ups = item(await start(), 'entities/ups.md');
+      const about = prompts.filter((p) => p.includes('## Page homelab:entities/ups.md'));
+      expect(about).to.have.length(1);
+      expect(ups.suggestions).to.equal(null);
+      expect(ups.note).to.equal('nothing fits');
     });
 
     it('rejects a page the model was not shown [unit]', async () => {
-      await page(homelab, 'Ups');
-      useModel(() => answers({ type: 'add_link', page: 'homelab:entities/invented.md' }));
+      await page(homelab, 'Ups', 'UPS unit.');
+      await page(homelab, 'Rack', 'Holds the UPS.');
+      useModel(forUps(links(link('homelab:entities/invented.md'))));
       const ups = item(await start(), 'entities/ups.md');
       expect(ups.recommendation).to.equal(null);
-      expect(ups.note).to.contain('not valid');
+      expect(ups.suggestions).to.equal(null);
     });
 
     it('rejects a delete that would keep the page being deleted [unit]', async () => {
@@ -719,7 +759,7 @@ describe('routes/v1/curation.handlers', () => {
       await page(homelab, 'Proxy', 'second half', 'concept');
       useModel(() => answers({ type: 'rewrite', body: 'both halves' }));
       const items = await start();
-      expect(prompts).to.have.length(1);
+      expect(prompts.filter((p) => !isOrphanCall(p))).to.have.length(1);
       expect(item(items, 'entities/proxy.md').recommendation).to.deep.equal([
         { type: 'delete', replacement: ref('concepts/proxy.md') },
       ]);
@@ -755,16 +795,20 @@ describe('routes/v1/curation.handlers', () => {
 
     it('does not ask again about an analysed item after a restart [orchestration]', async () => {
       await page(homelab, 'Ups');
+      await page(homelab, 'Rack', 'holds the Ups');
       useModel(() => answers());
       await start();
+      const asked = prompts.length;
+      expect(asked).to.be.greaterThan(0);
       const run = deps.store.getOpenRun()!;
       deps.store.setStatus(run.id, ['ready'], 'collecting');
       await recoverRuns(deps);
-      expect(prompts).to.have.length(1);
+      expect(prompts).to.have.length(asked);
     });
 
     it('cancels the call in flight when the run is discarded [orchestration]', async () => {
       await page(homelab, 'Ups');
+      await page(homelab, 'Rack', 'holds the Ups');
       let aborted = false;
       let asked: () => void;
       const called = new Promise<void>((resolve) => (asked = resolve));

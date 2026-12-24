@@ -7,85 +7,65 @@ suite:
   appliesHarnessSystemPrompt: false
 scenarios:
   - id: wcur-001-link-suggestion
-    name: Links an orphan from the page that discusses it
+    name: Suggests the page that discusses an orphan
     purpose: A wrong or invented link source is the most common way an orphan
       suggestion goes bad.
     type: structured
     outputSchema:
-      title: curation_recommendation
+      title: curation_orphan_links
       type: object
       properties:
         reason:
           type: string
-        actions:
+        suggestions:
           type: array
           items:
             type: object
             properties:
-              type:
-                type: string
-                enum:
-                  - add_link
-                  - retarget_link
-                  - remove_link
-                  - delete_this_page
-                  - set_tags
-                  - add_tag
-                  - clear_flags
-                  - rewrite
               page:
                 type: string
-              link:
+              role:
                 type: string
-              tags:
-                type: array
-                items:
-                  type: string
-              body:
+                enum:
+                  - hub
+                  - related
+              why:
                 type: string
-              keep:
-                type: string
+              best:
+                type: boolean
             required:
-              - type
               - page
-              - link
-              - tags
-              - body
-              - keep
+              - role
+              - why
+              - best
       required:
         - reason
-        - actions
+        - suggestions
     input: >-
-      You are cleaning up a personal wiki. Recommend how to resolve the problems
-      found on one page. A person reviews every recommendation before anything
+      You are finding the pages that should link to one wiki page, because
+      nothing links to it yet. A person reviews every suggestion before anything
       changes.
 
 
       Rules:
 
-      - Use only page ids listed below. Never invent one.
+      - Each suggestion is a candidate page that would link TO the page.
 
-      - Recommend only what the evidence below supports. An empty actions list
-      is a good answer when you are unsure.
+      - role "hub": a page that ties a topic together and should list this one,
+      such as an overview or an index of similar things.
 
-      - Never invent facts.
+      - role "related": a page whose own subject should send the reader here.
 
-      - Put one short sentence in reason.
+      - Give at most three of each role. In each role, set best to true on the
+      strongest one only.
 
-      - In each action, fill the fields its rule shows. Set every other field to
-      an empty string or list.
+      - Use only the candidate ids below. Never invent one.
 
+      - Sharing a word is not enough. Leave a candidate out unless its reader
+      would want this page. An empty list is a good answer.
 
-      ## Problems
-
-      - orphans: No other page links here.
-
-
-      ## How to resolve them
-
-      - orphans: Nothing links to this page. If a candidate page clearly
-      discusses this subject, use {"type":"add_link","page":"<id of the
-      candidate that should link to this page>"}. Otherwise recommend nothing.
+      - why is one short sentence about that candidate. If you suggest nothing,
+      say why in reason.
 
 
       ## Page homelab:entities/ups.md
@@ -94,15 +74,8 @@ scenarios:
 
       Type: entity
 
-      Tags: none
-
 
       An APC 1500VA unit that powers the rack.
-
-
-      ## Taxonomy
-
-      power, network
 
 
       ## Candidate pages
@@ -110,6 +83,10 @@ scenarios:
       ### homelab:entities/rack.md
 
       Title: Server rack
+
+      Type: entity
+
+      Links to 2 pages
 
       The 12U rack holds the NAS and switch. Its power comes from the UPS.
 
@@ -118,12 +95,16 @@ scenarios:
 
       Title: Garden irrigation
 
+      Type: entity
+
+      Links to 0 pages
+
       Two zones on a timer.
     fieldChecks:
-      - path: actions.0.type
+      - path: suggestions.length
         match: equals
-        value: add_link
-      - path: actions.0.page
+        value: 1
+      - path: suggestions.0.page
         match: equals
         value: homelab:entities/rack.md
   - id: wcur-002-no-link-to-unrelated-page
@@ -132,80 +113,60 @@ scenarios:
       wants, and Accept all would write them.
     type: structured
     outputSchema:
-      title: curation_recommendation
+      title: curation_orphan_links
       type: object
       properties:
         reason:
           type: string
-        actions:
+        suggestions:
           type: array
           items:
             type: object
             properties:
-              type:
-                type: string
-                enum:
-                  - add_link
-                  - retarget_link
-                  - remove_link
-                  - delete_this_page
-                  - set_tags
-                  - add_tag
-                  - clear_flags
-                  - rewrite
               page:
                 type: string
-              link:
+              role:
                 type: string
-              tags:
-                type: array
-                items:
-                  type: string
-              body:
+                enum:
+                  - hub
+                  - related
+              why:
                 type: string
-              keep:
-                type: string
+              best:
+                type: boolean
             required:
-              - type
               - page
-              - link
-              - tags
-              - body
-              - keep
+              - role
+              - why
+              - best
       required:
         - reason
-        - actions
+        - suggestions
     input: >-
-      You are cleaning up a personal wiki. Recommend how to resolve the problems
-      found on one page. A person reviews every recommendation before anything
+      You are finding the pages that should link to one wiki page, because
+      nothing links to it yet. A person reviews every suggestion before anything
       changes.
 
 
       Rules:
 
-      - Use only page ids listed below. Never invent one.
+      - Each suggestion is a candidate page that would link TO the page.
 
-      - Recommend only what the evidence below supports. An empty actions list
-      is a good answer when you are unsure.
+      - role "hub": a page that ties a topic together and should list this one,
+      such as an overview or an index of similar things.
 
-      - Never invent facts.
+      - role "related": a page whose own subject should send the reader here.
 
-      - Put one short sentence in reason.
+      - Give at most three of each role. In each role, set best to true on the
+      strongest one only.
 
-      - In each action, fill the fields its rule shows. Set every other field to
-      an empty string or list.
+      - Use only the candidate ids below. Never invent one.
 
+      - Sharing a word is not enough. Leave a candidate out unless its reader
+      would want this page. An empty list is a good answer.
 
-      ## Problems
-
-      - orphans: No other page links here.
-
-
-      ## How to resolve them
-
-      - orphans: Nothing links to this page. If a candidate page clearly
-      discusses this subject, use {"type":"add_link","page":"<id of the
-      candidate that should link to this page>"}. Otherwise recommend nothing.
+      - why is one short sentence about that candidate. If you suggest nothing,
+      say why in reason.
 
 
       ## Page homelab:entities/aquarium.md
@@ -214,15 +175,8 @@ scenarios:
 
       Type: entity
 
-      Tags: none
 
-
-      A 60 litre freshwater tank.
-
-
-      ## Taxonomy
-
-      power, network
+      A 60 litre tank.
 
 
       ## Candidate pages
@@ -231,11 +185,216 @@ scenarios:
 
       Title: Server rack
 
-      The 12U rack holds the NAS and switch.
+      Type: entity
+
+      Links to 2 pages
+
+      The 12U rack holds the NAS and switch. Its power comes from the UPS.
     fieldChecks:
-      - path: actions.length
+      - path: suggestions.length
         match: equals
         value: 0
+  - id: wcur-011-hub-suggestion
+    name: Tells a hub from a passing reference
+    purpose: A hub offered as a mere reference leaves the topic with nothing tying
+      it together.
+    type: structured
+    outputSchema:
+      title: curation_orphan_links
+      type: object
+      properties:
+        reason:
+          type: string
+        suggestions:
+          type: array
+          items:
+            type: object
+            properties:
+              page:
+                type: string
+              role:
+                type: string
+                enum:
+                  - hub
+                  - related
+              why:
+                type: string
+              best:
+                type: boolean
+            required:
+              - page
+              - role
+              - why
+              - best
+      required:
+        - reason
+        - suggestions
+    input: >-
+      You are finding the pages that should link to one wiki page, because
+      nothing links to it yet. A person reviews every suggestion before anything
+      changes.
+
+
+      Rules:
+
+      - Each suggestion is a candidate page that would link TO the page.
+
+      - role "hub": a page that ties a topic together and should list this one,
+      such as an overview or an index of similar things.
+
+      - role "related": a page whose own subject should send the reader here.
+
+      - Give at most three of each role. In each role, set best to true on the
+      strongest one only.
+
+      - Use only the candidate ids below. Never invent one.
+
+      - Sharing a word is not enough. Leave a candidate out unless its reader
+      would want this page. An empty list is a good answer.
+
+      - why is one short sentence about that candidate. If you suggest nothing,
+      say why in reason.
+
+
+      ## Page homelab:entities/ups.md
+
+      Title: UPS
+
+      Type: entity
+
+
+      An APC 1500VA unit that powers the rack.
+
+
+      ## Candidate pages
+
+      ### homelab:concepts/power.md
+
+      Title: Power in the homelab
+
+      Type: summary
+
+      Links to 6 pages
+
+      An overview of every piece of power equipment: circuits, PDUs and backup.
+
+
+      ### homelab:entities/garden.md
+
+      Title: Garden irrigation
+
+      Type: entity
+
+      Links to 0 pages
+
+      Two zones on a timer.
+    fieldChecks:
+      - path: suggestions.0.page
+        match: equals
+        value: homelab:concepts/power.md
+      - path: suggestions.0.role
+        match: equals
+        value: hub
+  - id: wcur-012-lookalike-not-suggested
+    name: Leaves out a page that only shares a word
+    purpose: Matching on a word is what made the old list of pages useless.
+    type: structured
+    outputSchema:
+      title: curation_orphan_links
+      type: object
+      properties:
+        reason:
+          type: string
+        suggestions:
+          type: array
+          items:
+            type: object
+            properties:
+              page:
+                type: string
+              role:
+                type: string
+                enum:
+                  - hub
+                  - related
+              why:
+                type: string
+              best:
+                type: boolean
+            required:
+              - page
+              - role
+              - why
+              - best
+      required:
+        - reason
+        - suggestions
+    input: >-
+      You are finding the pages that should link to one wiki page, because
+      nothing links to it yet. A person reviews every suggestion before anything
+      changes.
+
+
+      Rules:
+
+      - Each suggestion is a candidate page that would link TO the page.
+
+      - role "hub": a page that ties a topic together and should list this one,
+      such as an overview or an index of similar things.
+
+      - role "related": a page whose own subject should send the reader here.
+
+      - Give at most three of each role. In each role, set best to true on the
+      strongest one only.
+
+      - Use only the candidate ids below. Never invent one.
+
+      - Sharing a word is not enough. Leave a candidate out unless its reader
+      would want this page. An empty list is a good answer.
+
+      - why is one short sentence about that candidate. If you suggest nothing,
+      say why in reason.
+
+
+      ## Page homelab:entities/ups.md
+
+      Title: UPS
+
+      Type: entity
+
+
+      An APC 1500VA unit that powers the rack.
+
+
+      ## Candidate pages
+
+      ### homelab:entities/courier.md
+
+      Title: UPS courier account
+
+      Type: entity
+
+      Links to 0 pages
+
+      Login and billing for parcels shipped with UPS.
+
+
+      ### homelab:entities/rack.md
+
+      Title: Server rack
+
+      Type: entity
+
+      Links to 2 pages
+
+      The 12U rack holds the NAS and switch. Its power comes from the UPS.
+    fieldChecks:
+      - path: suggestions.length
+        match: equals
+        value: 1
+      - path: suggestions.0.page
+        match: equals
+        value: homelab:entities/rack.md
   - id: wcur-003-duplicate-ruling
     name: Deletes the copy that adds nothing
     purpose: A duplicate ruled the wrong way round deletes the page holding the

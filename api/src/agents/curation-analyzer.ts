@@ -1,7 +1,7 @@
 // One model call per curation item that needs judgment. The model sees only the
 // page and a few candidates, and anything it names outside them is rejected.
 import { z } from 'zod';
-import type { LlmWiki, WikiRegistry } from '@tkottke90/llm-wiki';
+import type { WikiRegistry } from '@tkottke90/llm-wiki';
 import { actionsProblem, CurationActionSchema } from '../services/curation-actions.js';
 import type { CurationAction, PageRef } from '../services/curation-actions.js';
 import type { CurationItem, ItemDraft } from '../services/curation-store.js';
@@ -15,6 +15,8 @@ import {
   SPLIT_SCHEMA,
   type PromptInput,
 } from './curation-prompt.js';
+import { searchPages as search } from './orphan-shortlist.js';
+import { suggestLinks, type Suggestion } from './orphan-suggester.js';
 
 export type StructuredInvoke = (
   prompt: string,
@@ -25,6 +27,8 @@ export type StructuredInvoke = (
 export interface Recommendation {
   actions: CurationAction[] | null;
   note: string;
+  /** Pages that could link to an orphan; the best ones are also in `actions`. */
+  suggestions?: Suggestion[];
 }
 
 const MAX_PAGE_CHARS = 8000;
@@ -66,15 +70,6 @@ interface Context {
   /** The whole body as lines, which a split is made of. */
   lines: string[];
   refs: Map<string, PageRef>;
-}
-
-async function search(wiki: LlmWiki, query: string, limit: number) {
-  try {
-    return await wiki.semanticSearch(query, { limit });
-  } catch {
-    // The embedding provider may be down; keyword search needs none.
-    return wiki.semanticSearch(query, { limit, mode: 'keyword' });
-  }
 }
 
 export async function gatherContext(
@@ -196,7 +191,8 @@ export function toRecommendation(
     const link = entry.link?.replace(/^\[\[|\]\]$/g, '');
     switch (entry.type) {
       case 'add_link':
-        if (!has('orphans') || !ref) return invalid;
+        // An orphan's links come from its own call, unless the user asked here.
+        if (!directed || !ref) return invalid;
         actions.push({ type: 'add_link', from: ref, to: self });
         break;
       case 'retarget_link':
@@ -321,6 +317,29 @@ async function proposeSplit(
   return toSplit(await invoke(prompt, SPLIT_SCHEMA, signal), context);
 }
 
+/** The findings this item's shared call answers: all but its missing links. */
+async function judge(
+  invoke: StructuredInvoke,
+  registry: WikiRegistry,
+  isArchived: (wikiId: string) => boolean,
+  item: CurationItem,
+  signal: AbortSignal,
+): Promise<Recommendation> {
+  const answered = item.findings.some(
+    (f) => f.check !== 'orphans' && JUDGED_CHECKS.includes(f.check),
+  );
+  if (!answered) return { actions: null, note: '' };
+  const context = await gatherContext(registry, isArchived, item);
+  // A split replaces the text other fixes would edit, so it is proposed alone.
+  return item.findings.some((f) => f.check === 'page_size')
+    ? proposeSplit(invoke, context, signal)
+    : toRecommendation(
+        await invoke(buildCurationPrompt(context.input), RECOMMENDATION_SCHEMA, signal),
+        item,
+        context,
+      );
+}
+
 /** A recommendation for one item, keeping the changes that needed no model. */
 export async function analyseItem(
   invoke: StructuredInvoke,
@@ -329,18 +348,25 @@ export async function analyseItem(
   item: CurationItem,
   signal: AbortSignal,
 ): Promise<Recommendation> {
-  const context = await gatherContext(registry, isArchived, item);
-  // A split replaces the text other fixes would edit, so it is proposed alone.
-  const result = item.findings.some((f) => f.check === 'page_size')
-    ? await proposeSplit(invoke, context, signal)
-    : toRecommendation(
-        await invoke(buildCurationPrompt(context.input), RECOMMENDATION_SCHEMA, signal),
-        item,
-        context,
-      );
-  if (!item.recommendation) return result;
+  const result = await judge(invoke, registry, isArchived, item, signal);
   if (result.actions?.some((a) => a.type === 'delete')) return result;
-  return { ...result, actions: [...item.recommendation, ...(result.actions ?? [])] };
+
+  const self = { wikiId: item.wikiId, path: item.path };
+  const links = item.findings.some((f) => f.check === 'orphans')
+    ? await suggestLinks(invoke, registry, isArchived, self, signal)
+    : null;
+  const actions = [
+    ...(item.recommendation ?? []),
+    ...(result.actions ?? []),
+    ...(links?.suggestions ?? [])
+      .filter((s) => s.best)
+      .map((s): CurationAction => ({ type: 'add_link', from: s.from, to: self })),
+  ];
+  return {
+    actions: actions.length ? actions : null,
+    note: [result.note, links?.note].filter(Boolean).join(' '),
+    ...(links ? { suggestions: links.suggestions } : {}),
+  };
 }
 
 /** A new proposal for what the user asked. Nothing here carries it out. */
