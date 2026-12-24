@@ -13,6 +13,7 @@ import type {
   CommitResult,
   DeletePreview,
   DeleteResult,
+  ExportedPage,
   GraphEdge,
   GraphNode,
   GraphResult,
@@ -1101,6 +1102,88 @@ export class LlmWiki {
     );
     await this.addToIndex(to);
     await this.appendLog({ action: 'update', subject: `move ${from} → ${to}`, files: [to] });
+  }
+
+  // ── Moving a page to another wiki ─────────────────────────────────────────
+  // exportPage() here, importPage() there, then rewriteLinks() and deletePage().
+
+  /** Read a page as it should look in `toWikiId`: without `dropTags`, and with
+   *  its own links still pointing where they did. Writes nothing. */
+  async exportPage(
+    relPath: string,
+    toWikiId: string,
+    dropTags: string[] = [],
+  ): Promise<ExportedPage> {
+    this.assertContentPath(relPath);
+    const { data, body } = fm.parse(await fs.readFile(this.abs(relPath), 'utf8'));
+    const pages = await this.listContentPaths();
+
+    /** The link as the other wiki must write it, or null to leave it alone. */
+    const moved = (link: string): string | null => {
+      const normalized = normalizeLink(link);
+      const ext = parseExternalRef(normalized);
+      if (ext?.wikiId === toWikiId) return ext.pagePath;
+      if (ext && ext.wikiId !== this.wikiId) return null;
+      const found = resolveLinkTarget(ext ? ext.pagePath : normalized, pages);
+      if (!found) return null;
+      return found === relPath ? pageStem(found) : `${this.wikiId}:${pageStem(found)}`;
+    };
+
+    for (const key of ['contradictions', 'supersedes']) {
+      if (data[key] === undefined) continue;
+      data[key] = asStringArray(data[key]).map((value) => moved(value) ?? value);
+    }
+    const newBody = body.replace(/\[\[([^\]]+)\]\]/g, (whole, inner: string) => {
+      const next = moved(inner);
+      if (next === null) return whole;
+      const alias = inner.split('|').slice(1).join('|');
+      return `[[${next}${alias ? `|${alias}` : ''}]]`;
+    });
+
+    const dropped = new Set(dropTags.map((t) => t.toLowerCase()));
+    const tags = asStringArray(data.tags).filter((t) => !dropped.has(t.toLowerCase()));
+    if (data.tags !== undefined) data.tags = tags;
+
+    const sources: ExportedPage['sources'] = [];
+    const raw = this.abs('raw') + path.sep;
+    for (const source of unique(asStringArray(data.sources))) {
+      if (!path.resolve(this.basePath, source).startsWith(raw)) continue;
+      const bytes = await fs.readFile(this.abs(source)).catch(() => null);
+      if (bytes) sources.push({ path: source, data: new Uint8Array(bytes) });
+    }
+    return { path: relPath, content: fm.serialize(data, newBody), tags, sources };
+  }
+
+  /** Why a page cannot be imported here, or null when it can. */
+  async importProblem(page: ExportedPage): Promise<string | null> {
+    this.assertContentPath(page.path);
+    if ((await this.readRawOrNull(page.path)) !== null) return `${page.path} already exists.`;
+    for (const source of page.sources) {
+      this.assertInside(source.path);
+      const existing = await fs.readFile(this.abs(source.path)).catch(() => null);
+      if (existing && !existing.equals(source.data)) {
+        return `A different ${source.path} already exists.`;
+      }
+    }
+    return null;
+  }
+
+  /** Write an exported page and its sources. Overwrites nothing. */
+  async importPage(page: ExportedPage): Promise<void> {
+    await this.assertNotArchived();
+    const problem = await this.importProblem(page);
+    if (problem) throw new Error(`importPage: ${problem}`);
+    for (const source of page.sources) {
+      await fs.mkdir(path.dirname(this.abs(source.path)), { recursive: true });
+      await fs.writeFile(this.abs(source.path), source.data);
+    }
+    await this.writeFileRel(page.path, page.content);
+    await this.addToIndex(page.path);
+    await this.appendLog({
+      action: 'create',
+      subject: `moved in ${page.path}`,
+      files: [page.path],
+    });
   }
 
   /** List a page in index.md under the section for its type. */

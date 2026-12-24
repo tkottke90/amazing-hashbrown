@@ -315,3 +315,12 @@ export interface DeleteResult {
   trashPath: string;
   editedPages: string[];
 }
+
+/** A page on its way to another wiki: see LlmWiki.exportPage(). */
+export interface ExportedPage {
+  path: string;
+  content: string;
+  tags: string[];
+  /** The raw/ files the page cites. */
+  sources: { path: string; data: Uint8Array }[];
+}
