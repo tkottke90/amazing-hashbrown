@@ -8,7 +8,6 @@ import { createWikiRegistry, type LlmWiki, type PageType } from '@tkottke90/llm-
 import {
   addPageHandler,
   applyHandler,
-  directHandler,
   bulkDecideHandler,
   decideHandler,
   discardHandler,
@@ -415,7 +414,7 @@ describe('routes/v1/curation.handlers', () => {
       expect(read(homelab, 'entities/nas.md')).to.match(/\[\[(concepts\/)?disks/);
     });
 
-    describe('splits, directions and added pages', () => {
+    describe('splits, instructions and added pages', () => {
       const long = `intro\n## Disks\n${'x'.repeat(8100)}`;
       const splitAnswer = () => ({
         reason: 'two subjects',
@@ -431,12 +430,6 @@ describe('routes/v1/curation.handlers', () => {
         return result.data;
       }
 
-      const direct = async (id: string, text = 'tidy it') => {
-        const result = await directHandler(deps, id, { text });
-        if (!result.ok) throw new Error(result.error);
-        return result.data;
-      };
-
       it('proposes a split that covers every line [orchestration]', async () => {
         await page(homelab, 'Nas', long);
         useModel(splitAnswer);
@@ -448,28 +441,6 @@ describe('routes/v1/curation.handlers', () => {
             { start: 2, end: 3, title: 'Disks', type: 'concept', tags: ['dns'] },
           ],
         });
-      });
-
-      it('turns a direction into a proposal and drops the old decision [orchestration]', async () => {
-        useModel(() => answers());
-        const target = await added();
-        accept(target, { type: 'add_to_index' });
-        useModel(() => answers({ type: 'rewrite', body: 'tidied' }));
-        const next = await direct(target.id);
-        expect(next.recommendation).to.deep.equal([{ type: 'replace_content', body: 'tidied' }]);
-        expect(next.decision).to.equal(null);
-        expect(read(homelab, 'entities/later.md')).to.not.contain('tidied');
-        expect(prompts.at(-1)).to.contain('tidy it');
-      });
-
-      it('asks for the lines when a direction needs a split [orchestration]', async () => {
-        useModel(() => answers());
-        const target = await added('intro\ndisks');
-        useModel((prompt) =>
-          prompt.startsWith('You are dividing') ? splitAnswer() : answers({ type: 'split' }),
-        );
-        const next = await direct(target.id);
-        expect(next.recommendation!.map((a) => a.type)).to.deep.equal(['split']);
       });
 
       describe('instructions on a decision', () => {
@@ -558,6 +529,19 @@ describe('routes/v1/curation.handlers', () => {
             note: 'because',
           });
           expect(read(homelab, 'entities/later.md')).to.not.contain('tidied');
+        });
+
+        it('asks for the lines when an instruction needs a split [orchestration]', async () => {
+          useModel(() => answers());
+          const { id } = await added('intro\ndisks');
+          decideHandler(deps, id, {
+            decision: { kind: 'accept', actions: [], instructions: { texts: ['cut it'] } },
+          });
+          useModel((prompt) =>
+            prompt.startsWith('You are dividing') ? splitAnswer() : answers({ type: 'split' }),
+          );
+          await draft();
+          expect(instructions(id)!.draft!.actions.map((a) => a.type)).to.deep.equal(['split']);
         });
 
         it('puts several instructions to the model at once, numbered [orchestration]', async () => {

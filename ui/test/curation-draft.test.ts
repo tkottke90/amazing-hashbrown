@@ -1,4 +1,16 @@
-import { describeAction, itemKind, toDecision, withAction } from '../src/pages/curation/draft';
+import {
+  acceptActions,
+  acceptDraft,
+  addInstruction,
+  describeAction,
+  itemKind,
+  itemState,
+  rejectDraft,
+  removeInstruction,
+  toDecision,
+  withAction,
+} from '../src/pages/curation/draft';
+import type { Decision } from '../src/services/curation-api';
 
 const from = { wikiId: 'w', path: 'entities/a.md' };
 const to = { wikiId: 'w', path: 'entities/b.md' };
@@ -42,7 +54,7 @@ describe('curation draft', () => {
   });
 
   it('turns no choices into no decision [unit]', () => {
-    expect(toDecision([])).toBeNull();
+    expect(toDecision([], null)).toBeNull();
   });
 
   it('says what a removed field means [unit]', () => {
@@ -53,5 +65,53 @@ describe('curation draft', () => {
 
   it('counts the other kinds of finding on an item [unit]', () => {
     expect(itemKind([{ check: 'contradictions' }, { check: 'index' }])).toBe('Contradiction +1');
+  });
+});
+
+describe('curation instructions', () => {
+  const texts = ['tidy it'];
+  const indexed = { type: 'add_to_index' } as const;
+  const drafted: Decision = {
+    kind: 'accept',
+    actions: [indexed],
+    instructions: { texts, draft: { actions: [{ type: 'delete' }], note: '' } },
+  };
+
+  it('survive undoing the last action [unit]', () => {
+    expect(toDecision([], drafted)).toMatchObject({ actions: [], instructions: { texts } });
+  });
+
+  it('survive accepting the recommendation [unit]', () => {
+    expect(acceptActions(drafted, [indexed])).toMatchObject({ instructions: { texts } });
+  });
+
+  it('lose their draft when the list changes [unit]', () => {
+    expect(addInstruction(drafted, 'date it')).toEqual({
+      kind: 'accept',
+      actions: [indexed],
+      instructions: { texts: ['tidy it', 'date it'] },
+    });
+  });
+
+  it('leave nothing behind when the only one is removed [unit]', () => {
+    expect(removeInstruction(addInstruction(null, 'tidy it'), 0)).toBeNull();
+  });
+
+  it('replace a kept decision [unit]', () => {
+    expect(addInstruction({ kind: 'keep' }, 'tidy it')).toMatchObject({ actions: [] });
+  });
+
+  it('become ordinary actions when the draft is accepted [unit]', () => {
+    expect(acceptDraft(drafted)).toEqual({ kind: 'accept', actions: [{ type: 'delete' }] });
+  });
+
+  it('go, and the other actions stay, when the draft is rejected [unit]', () => {
+    expect(rejectDraft(drafted)).toEqual({ kind: 'accept', actions: [indexed] });
+  });
+
+  it('mark an item pending or to review [unit]', () => {
+    expect(itemState(addInstruction(null, 'x'))).toBe('pending');
+    expect(itemState(drafted)).toBe('review');
+    expect(itemState(null)).toBe('undecided');
   });
 });

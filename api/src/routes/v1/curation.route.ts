@@ -5,7 +5,6 @@ import { getCurationDeps } from '../../services/curation.js';
 import {
   addPageHandler,
   applyHandler,
-  directHandler,
   bulkDecideHandler,
   decideHandler,
   discardHandler,
@@ -55,14 +54,6 @@ curationRouter.post(
   '/items',
   asyncRoute(async (req: Request, res: Response) => {
     send(res, await addPageHandler(await getCurationDeps(), req.body), 201);
-  }),
-);
-
-curationRouter.post(
-  '/items/:itemId/direction',
-  asyncRoute(async (req: Request, res: Response) => {
-    const { itemId } = req.params as { itemId: string };
-    send(res, await directHandler(await getCurationDeps(), itemId, req.body));
   }),
 );
 

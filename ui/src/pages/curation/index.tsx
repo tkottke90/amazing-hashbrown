@@ -14,7 +14,6 @@ import {
   fetchPageOptions,
   postDecisions,
   putDecision,
-  sendDirection,
   type CurationItem,
   type Decision,
   type PageOption,
@@ -42,14 +41,6 @@ async function decide(item: CurationItem, decision: Decision | null) {
   } catch (err) {
     showToast('error', (err as Error).message);
     await refreshCuration();
-  }
-}
-
-async function direct(item: CurationItem, text: string) {
-  try {
-    replaceItem(await sendDirection(item.id, text));
-  } catch (err) {
-    showToast('error', (err as Error).message);
   }
 }
 
@@ -264,7 +255,6 @@ export function CurationView(_props: { path?: string }) {
                 item={selected}
                 pages={pages.value}
                 onDecide={(decision) => void decide(selected, decision)}
-                onDirect={(text) => direct(selected, text)}
               />
             ) : (
               <p className="p-6 text-sm text-muted-foreground">

@@ -208,31 +208,26 @@ export function MetadataEditor({
   );
 }
 
-/** Ask the model for a different proposal. Nothing is carried out. */
-export function DirectionBox({ onSend }: { onSend: (text: string) => Promise<void> }) {
+/** A change in the user's own words. It waits until drafting is asked for. */
+export function InstructionInput({ onAdd }: { onAdd: (text: string) => void }) {
   const text = useSignal('');
-  const busy = useSignal(false);
-  async function send(e: Event) {
+  function add(e: Event) {
     e.preventDefault();
-    busy.value = true;
-    try {
-      await onSend(text.value.trim());
-      text.value = '';
-    } finally {
-      busy.value = false;
-    }
+    onAdd(text.value.trim());
+    text.value = '';
   }
   return (
-    <form className="flex items-center gap-2" onSubmit={send}>
+    <form className="flex items-center gap-2" onSubmit={add}>
       <input
-        aria-label="Direction for the agent"
+        aria-label="Instruction for the agent"
         placeholder="Tell the agent what to do"
+        maxLength={2000}
         className={`${FIELD} min-w-0 flex-1`}
         value={text.value}
         onInput={(e) => (text.value = (e.target as HTMLInputElement).value)}
       />
-      <Button type="submit" size="sm" variant="outline" disabled={busy.value || !text.value.trim()}>
-        {busy.value ? 'Thinking…' : 'Propose change'}
+      <Button type="submit" size="sm" variant="outline" disabled={!text.value.trim()}>
+        Add
       </Button>
     </form>
   );

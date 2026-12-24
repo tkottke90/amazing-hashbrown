@@ -51,7 +51,6 @@ const StartSchema = z
   .strictObject({ provider: z.string().min(1), model: z.string().min(1) })
   .partial();
 const DecideSchema = z.strictObject({ decision: DecisionSchema.nullable() });
-const DirectionSchema = z.strictObject({ text: z.string().trim().min(1).max(2000) });
 const BulkSchema = z.strictObject({
   itemIds: z.array(z.string()),
   decision: z.enum(['accept', 'keep', 'clear']),
@@ -325,46 +324,6 @@ export async function addPageHandler(
   });
   announce(deps, run.id);
   return ok(find()!);
-}
-
-/** Ask the model for a new proposal for one page. The user still decides. */
-export async function directHandler(
-  deps: CurationDeps,
-  itemId: string,
-  body: unknown,
-): Promise<HandlerResult<CurationItem>> {
-  const run = openForDecisions(deps);
-  if (!run) return fail(409, NO_RUN);
-  const item = deps.store.getItem(itemId);
-  if (!item || item.runId !== run.id) return fail(404, `Item "${itemId}" not found.`);
-  const parsed = DirectionSchema.safeParse(body);
-  if (!parsed.success) return fail(400, z.prettifyError(parsed.error));
-  if (item.targetKind !== 'page') return fail(400, 'Only a page can be given a direction.');
-  if (!item.analysedAt) return fail(409, 'This page is still being analysed.');
-  if (!deps.createInvoker) return fail(409, 'No model is available.');
-
-  const { controller, done } = track(run.id);
-  try {
-    const result = await directItem(
-      deps.createInvoker(run),
-      deps.registry,
-      deps.isArchived,
-      item,
-      { texts: [parsed.data.text] },
-      controller.signal,
-    );
-    // Discarded or applied while the model was thinking.
-    if (openForDecisions(deps)?.id !== run.id) return fail(409, NO_RUN);
-    deps.store.setAnalysis(itemId, result.actions ?? item.recommendation, result.note);
-    // What was accepted is not what is now proposed.
-    if (result.actions) deps.store.setDecision(itemId, null);
-  } catch (err) {
-    return fail(409, `No proposal: ${(err as Error).message}`);
-  } finally {
-    done();
-  }
-  announce(deps, run.id);
-  return ok(deps.store.getItem(itemId)!);
 }
 
 /** The item's instructions, when they have no draft yet. */

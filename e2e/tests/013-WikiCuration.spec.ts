@@ -36,12 +36,6 @@ const suite: TestSuite = {
     },
     {
       tags: ['@user-workflow'],
-      action: 'Tell the agent what to do with the page',
-      expectedOutcome: 'A new proposal appears and nothing is accepted yet',
-      test: () => {},
-    },
-    {
-      tags: ['@user-workflow'],
       action: 'Scroll to the bottom of a long list of cards, then show the page text',
       expectedOutcome: 'The page name and decisions stay in view, and the text opens in a dialog',
       test: () => {},
@@ -133,7 +127,7 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     expect(seen).toEqual({ applied: 1, started: 1 });
   });
 
-  test('a user adds a page, splits it and gives a direction', async ({ page }) => {
+  test('a user adds a page and splits it', async ({ page }) => {
     const added = { ...item('c', 'entities/nas.md', 'orphans', null), findings: [] as never[] };
     let inRun = false;
     await page.route('**/api/v1/wiki/domains', (route: Route) => route.fulfill({ json: [] }));
@@ -153,11 +147,6 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
       }
       if (path === '/items/c/decision') {
         added.decision = body().decision;
-        return route.fulfill({ json: added });
-      }
-      if (path === '/items/c/direction') {
-        added.recommendation = [{ type: 'replace_content', body: 'Tidied by the agent' }];
-        added.decision = null;
         return route.fulfill({ json: added });
       }
       return route.fulfill({
@@ -202,11 +191,6 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
         },
       ],
     });
-
-    await page.getByLabel('Direction for the agent').fill('tidy it up');
-    await page.getByRole('button', { name: 'Propose change' }).click();
-    await expect(page.getByText('Tidied by the agent')).toBeVisible();
-    await expect(page.getByText('1 undecided')).toBeVisible();
   });
 
   test('a user keeps the page in view while working down its cards', async ({ page }) => {

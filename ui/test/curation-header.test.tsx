@@ -23,7 +23,7 @@ const two = item({
 
 function show(value = item(), content = 'first\nsecond') {
   const onDecide = jest.fn();
-  render(<ItemHeader item={value} content={content} onDecide={onDecide} onDirect={jest.fn()} />);
+  render(<ItemHeader item={value} content={content} onDecide={onDecide} />);
   return onDecide;
 }
 
@@ -84,10 +84,38 @@ describe('curation item header', () => {
     expect(screen.queryByRole('button', { name: 'Show text' })).toBeNull();
   });
 
-  it('offers a source item its file, with no page link or direction box [unit]', () => {
+  it('offers a source item its file, with no page link or instruction box [unit]', () => {
     show(item({ targetKind: 'source', path: 'raw/notes.txt' }));
     expect(screen.getByRole('button', { name: 'Show file' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Open page' })).toBeNull();
-    expect(screen.queryByLabelText('Direction for the agent')).toBeNull();
+    expect(screen.queryByLabelText('Instruction for the agent')).toBeNull();
+  });
+
+  it('adds an instruction as a decision, without asking any model [unit]', () => {
+    const onDecide = show(item({ analysedAt: null }));
+    fireEvent.input(screen.getByLabelText('Instruction for the agent'), {
+      target: { value: '  date it ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onDecide).toHaveBeenCalledWith({
+      kind: 'accept',
+      actions: [],
+      instructions: { texts: ['date it'] },
+    });
+  });
+
+  it('lists a pending instruction, counts it, and says why a draft failed [unit]', () => {
+    show(
+      item({
+        decision: {
+          kind: 'accept',
+          actions: [],
+          instructions: { texts: ['date it'], error: 'connection refused' },
+        },
+      }),
+    );
+    expect(badge()).toBe('1');
+    expect(screen.getByText('Pending: “date it”')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('connection refused');
   });
 });

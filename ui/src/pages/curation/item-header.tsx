@@ -5,8 +5,17 @@ import { Modal } from '@tkottke90/preact-dialog';
 import { X } from 'lucide-preact';
 import { Button, buttonVariants } from '@/components/ui/button';
 import type { CurationItem, Decision } from '@/services/curation-api';
-import { DirectionBox } from './controls';
-import { actionKey, currentActions, describeAction, toDecision } from './draft';
+import { InstructionInput } from './controls';
+import {
+  acceptActions,
+  actionKey,
+  addInstruction,
+  currentActions,
+  currentInstructions,
+  describeAction,
+  removeInstruction,
+  toDecision,
+} from './draft';
 
 function TextModal({ title, label, content }: { title: string; label: string; content: string }) {
   // The text is rendered only once asked for: a closed dialog stays in the page.
@@ -38,22 +47,38 @@ function TextModal({ title, label, content }: { title: string; label: string; co
   );
 }
 
+function DecisionRow({ label, onUndo }: { label: string; onUndo: () => void }) {
+  return (
+    <li className="flex items-center justify-between gap-2">
+      <span className="min-w-0 break-words">{label}</span>
+      <button
+        type="button"
+        aria-label={`Undo: ${label}`}
+        className="shrink-0 rounded p-1 text-muted-foreground hover:text-foreground"
+        onClick={onUndo}
+      >
+        <X className="size-4" />
+      </button>
+    </li>
+  );
+}
+
 export function ItemHeader({
   item,
   content,
   onDecide,
-  onDirect,
 }: {
   item: CurationItem;
   /** Empty until the page has loaded. */
   content: string;
   onDecide: (decision: Decision | null) => void;
-  onDirect: (text: string) => Promise<void>;
 }) {
   const actions = currentActions(item.decision);
   const isPage = item.targetKind === 'page';
   const name = item.path || item.wikiId;
   const { recommendation } = item;
+  const instructions = currentInstructions(item.decision);
+  const state = instructions?.draft ? 'To review' : 'Pending';
 
   return (
     <header className="flex flex-col gap-2">
@@ -97,41 +122,57 @@ export function ItemHeader({
       {/* The buttons sit beside <details>: a summary cannot hold other controls.
           They wrap below it when the panel is narrow, and never cover it. */}
       <div className="flex flex-wrap items-start justify-end gap-2">
-        <details className="mr-auto min-w-0">
+        <details className="mr-auto min-w-0 open:basis-full">
           <summary className="cursor-pointer py-1 text-sm font-medium">
             Decisions{' '}
             <span
               data-testid="decision-count"
               className="rounded-full bg-muted px-2 text-xs text-muted-foreground"
             >
-              {item.decision?.kind === 'keep' ? 'Kept' : actions.length}
+              {item.decision?.kind === 'keep'
+                ? 'Kept'
+                : actions.length + (instructions?.texts.length ?? 0)}
             </span>
           </summary>
           <div className="max-h-28 overflow-y-auto pt-1 pl-4 text-sm">
             {item.decision?.kind === 'keep' && <p>Keep as is.</p>}
             {!item.decision && <p className="text-muted-foreground">Not decided yet.</p>}
-            {actions.length > 0 && (
+            {(actions.length > 0 || instructions) && (
               <ul className="flex flex-col gap-1">
                 {actions.map((action) => (
-                  <li key={actionKey(action)} className="flex items-center justify-between gap-2">
-                    <span>{describeAction(action)}</span>
-                    <button
-                      type="button"
-                      aria-label={`Undo: ${describeAction(action)}`}
-                      className="rounded p-1 text-muted-foreground hover:text-foreground"
-                      onClick={() =>
-                        onDecide(
-                          toDecision(actions.filter((a) => actionKey(a) !== actionKey(action))),
-                        )
-                      }
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </li>
+                  <DecisionRow
+                    key={actionKey(action)}
+                    label={describeAction(action)}
+                    onUndo={() =>
+                      onDecide(
+                        toDecision(
+                          actions.filter((a) => actionKey(a) !== actionKey(action)),
+                          item.decision,
+                        ),
+                      )
+                    }
+                  />
+                ))}
+                {instructions?.texts.map((text, i) => (
+                  <DecisionRow
+                    key={`${i}:${text}`}
+                    label={`${state}: “${text}”`}
+                    onUndo={() => onDecide(removeInstruction(item.decision, i))}
+                  />
                 ))}
               </ul>
             )}
           </div>
+          {instructions?.error && (
+            <p role="alert" className="pl-4 text-sm text-destructive">
+              {instructions.error}
+            </p>
+          )}
+          {isPage && (
+            <div className="pt-2 pl-4">
+              <InstructionInput onAdd={(text) => onDecide(addInstruction(item.decision, text))} />
+            </div>
+          )}
         </details>
         <div className="flex gap-2">
           <Button
@@ -146,15 +187,13 @@ export function ItemHeader({
             <Button
               type="button"
               size="sm"
-              onClick={() => onDecide({ kind: 'accept', actions: recommendation })}
+              onClick={() => onDecide(acceptActions(item.decision, recommendation))}
             >
               Accept recommendation
             </Button>
           )}
         </div>
       </div>
-
-      {isPage && item.analysedAt && <DirectionBox onSend={onDirect} />}
     </header>
   );
 }

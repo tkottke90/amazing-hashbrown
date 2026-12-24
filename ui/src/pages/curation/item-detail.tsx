@@ -22,12 +22,10 @@ export function ItemDetail({
   item,
   pages,
   onDecide,
-  onDirect,
 }: {
   item: CurationItem;
   pages: PageOption[];
   onDecide: (decision: Decision | null) => void;
-  onDirect: (text: string) => Promise<void>;
 }) {
   const detail = useSignal<Detail | null>(null);
   const error = useSignal<string | null>(null);
@@ -40,7 +38,8 @@ export function ItemDetail({
   }, []);
 
   const actions = currentActions(item.decision);
-  const act = (action: CurationAction) => onDecide(toDecision(withAction(actions, action)));
+  const act = (action: CurationAction) =>
+    onDecide(toDecision(withAction(actions, action), item.decision));
   const self = { wikiId: item.wikiId, path: item.path };
   // The editor starts from what has already been chosen, so saving keeps it.
   const chosen = actions.find((a) => a.type === 'set_metadata');
@@ -68,12 +67,7 @@ export function ItemDetail({
   return (
     <>
       <div className="shrink-0 border-b border-border px-6 py-4 shadow-sm">
-        <ItemHeader
-          item={item}
-          content={detail.value?.content ?? ''}
-          onDecide={onDecide}
-          onDirect={onDirect}
-        />
+        <ItemHeader item={item} content={detail.value?.content ?? ''} onDecide={onDecide} />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-6" data-testid="curation-cards">

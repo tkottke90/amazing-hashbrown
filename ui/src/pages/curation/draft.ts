@@ -1,5 +1,5 @@
 // How the choices on one item add up to a decision. Pure.
-import type { CurationAction, Decision, PageRef } from '@/services/curation-api';
+import type { CurationAction, Decision, Instructions, PageRef } from '@/services/curation-api';
 
 const refKey = (ref: PageRef) => `${ref.wikiId}:${ref.path}`;
 
@@ -39,8 +39,52 @@ export function withAction(actions: CurationAction[], next: CurationAction): Cur
   return [...rest.filter((a) => actionKey(a) !== actionKey(next)), next];
 }
 
-export function toDecision(actions: CurationAction[]): Decision | null {
+// Every decision built here keeps the instructions of the one it replaces, so a
+// click elsewhere cannot throw away what the user typed.
+
+export const currentInstructions = (decision: Decision | null) =>
+  decision?.kind === 'accept' ? decision.instructions : undefined;
+
+function build(actions: CurationAction[], instructions?: Instructions): Decision | null {
+  if (instructions) return { kind: 'accept', actions, instructions };
   return actions.length ? { kind: 'accept', actions } : null;
+}
+
+export function toDecision(actions: CurationAction[], previous: Decision | null): Decision | null {
+  return build(actions, currentInstructions(previous));
+}
+
+export function acceptActions(previous: Decision | null, actions: CurationAction[]): Decision {
+  const instructions = currentInstructions(previous);
+  return { kind: 'accept', actions, ...(instructions ? { instructions } : {}) };
+}
+
+// A draft answers one exact list of texts, so changing the list discards it.
+export function addInstruction(decision: Decision | null, text: string): Decision {
+  const texts = [...(currentInstructions(decision)?.texts ?? []), text];
+  return { kind: 'accept', actions: currentActions(decision), instructions: { texts } };
+}
+
+export function removeInstruction(decision: Decision | null, index: number): Decision | null {
+  const texts = (currentInstructions(decision)?.texts ?? []).filter((_, i) => i !== index);
+  return build(currentActions(decision), texts.length ? { texts } : undefined);
+}
+
+export function acceptDraft(decision: Decision | null): Decision | null {
+  const drafted = currentInstructions(decision)?.draft?.actions ?? [];
+  return build(drafted.reduce(withAction, currentActions(decision)));
+}
+
+export function rejectDraft(decision: Decision | null): Decision | null {
+  return build(currentActions(decision));
+}
+
+export type ItemState = 'undecided' | 'accept' | 'keep' | 'pending' | 'review';
+
+export function itemState(decision: Decision | null): ItemState {
+  const instructions = currentInstructions(decision);
+  if (instructions) return instructions.draft ? 'review' : 'pending';
+  return decision?.kind ?? 'undecided';
 }
 
 /** The page's tags as they would be after the chosen metadata change. */

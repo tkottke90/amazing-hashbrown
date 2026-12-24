@@ -23,7 +23,7 @@ const item: CurationItem = {
 
 describe('curation item detail', () => {
   it('shows an oversized page as one split card, not a finding card too [unit]', async () => {
-    render(<ItemDetail item={item} pages={[]} onDecide={jest.fn()} onDirect={jest.fn()} />);
+    render(<ItemDetail item={item} pages={[]} onDecide={jest.fn()} />);
     expect(await screen.findByText('Split this page')).toBeTruthy();
     expect(screen.getAllByText(/9,412 characters/)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Split page' })).toBeNull();
