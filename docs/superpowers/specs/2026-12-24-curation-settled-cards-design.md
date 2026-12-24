@@ -1,6 +1,6 @@
 # Curation: settled cards
 
-Status: awaiting review
+Status: approved
 
 ## Problem
 
@@ -36,10 +36,12 @@ closes it.
 | `registry_sync`                           | `register_domain`                                        |
 | `page_size` (the split card)              | `split`                                                  |
 | `duplicate`, `tombstone`, `stale_episode` | `delete`                                                 |
-| Any other                                 | any `set_metadata`                                       |
+| Any other                                 | `set_metadata` changing a field no row above owns        |
 
 `delete` deals with every finding on the page. The last row is a guess: the app cannot
 tell whether a metadata edit fixed the problem, so such a card can turn green wrongly.
+It ignores `tags`, `contested`, `contradictions` and `supersedes`, so that clearing it
+never undoes another card's choice.
 
 This is one pure function in `ui/src/pages/curation/`, from a finding and a decision
 to a state and a headline. Cards do not keep their own state.
@@ -74,10 +76,12 @@ Nothing is remembered between runs: the next run raises the finding again.
 
 ### Shared actions
 
-Clearing or deferring one card undoes only its part, with two exceptions:
+Clearing or deferring one card undoes only its part, with three exceptions:
 
 - `delete` is one choice for the whole page, so clearing it on any card clears it on
   all of them.
+- `contradictions` and `quality` cards are settled by the same flag clearing, so they
+  clear together.
 - Tag fixes share one tag list. Clearing one puts the old tag back. If another tag
   finding was also changed, a replacement tag already picked stays on the page and
   can be removed with **Edit metadata**.
