@@ -1,7 +1,7 @@
 # Curation detail: pinned header and split modal
 
 Date: 2026-12-24
-Status: design approved, spec awaiting review
+Status: approved
 Builds on: `2026-12-23-wiki-curation-design.md`
 
 ## Problem
