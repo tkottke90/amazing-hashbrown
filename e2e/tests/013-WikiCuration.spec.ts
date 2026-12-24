@@ -111,7 +111,7 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     await expect(page.getByText('homelab · 2')).toBeVisible();
     await expect(page.getByText('2 undecided')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Accept', exact: true }).click();
+    await page.getByRole('button', { name: 'Accept recommendation' }).click();
     await expect(page.getByText('1 accepted · 0 kept · 1 undecided')).toBeVisible();
 
     await page.getByRole('button', { name: /entities\/lonely\.md/ }).click();
@@ -175,6 +175,7 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     await dialog.getByRole('checkbox', { name: 'storage' }).check();
     await dialog.getByRole('button', { name: 'Save' }).click();
     await page.getByRole('button', { name: 'Accept split' }).click();
+    await page.getByText('Decisions').click();
     await expect(page.getByText('Split into 2 pages')).toBeVisible();
     expect(added.decision).toMatchObject({
       actions: [

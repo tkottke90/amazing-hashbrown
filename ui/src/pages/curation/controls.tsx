@@ -226,7 +226,7 @@ export function DirectionBox({ onSend }: { onSend: (text: string) => Promise<voi
     <form className="flex items-center gap-2" onSubmit={send}>
       <input
         aria-label="Direction for the agent"
-        placeholder="Or tell the agent what to do"
+        placeholder="Tell the agent what to do"
         className={`${FIELD} min-w-0 flex-1`}
         value={text.value}
         onInput={(e) => (text.value = (e.target as HTMLInputElement).value)}

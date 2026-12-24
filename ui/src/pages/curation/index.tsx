@@ -257,7 +257,7 @@ export function CurationView(_props: { path?: string }) {
             </div>
           </aside>
 
-          <main className="min-h-0 flex-1 overflow-y-auto p-6" data-testid="curation-detail">
+          <main className="flex min-h-0 flex-1 flex-col" data-testid="curation-detail">
             {selected ? (
               <ItemDetail
                 key={selected.id}
@@ -267,7 +267,7 @@ export function CurationView(_props: { path?: string }) {
                 onDirect={(text) => direct(selected, text)}
               />
             ) : (
-              <p className="text-sm text-muted-foreground">
+              <p className="p-6 text-sm text-muted-foreground">
                 {run.status === 'collecting' ? 'Looking through your wikis…' : 'Nothing to show.'}
               </p>
             )}
