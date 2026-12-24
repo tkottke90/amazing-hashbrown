@@ -25,7 +25,17 @@ Each item is one page, source file or unregistered wiki with a problem. Its name
 
 Open **Decisions** to see what you have chosen and to undo a choice. **Show text** opens the current page (**Show file** for a source file), and **Open page** takes you to it.
 
-**Accept all** and **Reject all** apply to the items the filters are showing, except pages with instructions. They only record your choice. **Accept all** skips items that have no recommendation.
+### Settled cards
+
+A card collapses once a choice deals with it. It turns green and shows what you chose. Open it to see the buttons again, with your choice marked. You can pick a different one or choose **Clear choice**.
+
+To leave one finding for now, choose **Defer** on its card. The card turns amber, nothing changes for that finding, and the next run raises it again. **Keep as is** defers every card on the page. A page where you only deferred things counts as **Kept**.
+
+Some cards share a choice. **Delete page** settles every card, so clearing it on one clears it on all. A contested page and a contradiction clear together. If you fixed several tags on one page, clearing one of them can leave a replacement tag behind, which **Edit metadata** removes.
+
+Cards that say "Use Edit metadata below" turn green after any other metadata edit, because the app cannot tell whether your edit fixed the problem. Check those yourself.
+
+**Accept all** and **Reject all** apply to the items the filters are showing, except pages with instructions or deferrals. They only record your choice. **Accept all** skips items that have no recommendation.
 
 A kept item comes back in the next run if the problem is still there.
 

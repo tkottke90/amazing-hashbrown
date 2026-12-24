@@ -12,7 +12,7 @@ import type {
 import { isChosen } from './cards';
 import { FIELD, PagePicker } from './controls';
 import { checkLabel, currentActions, draftTags } from './draft';
-import { DecisionCard, type Settling } from './settled-card';
+import { CHOSEN, DecisionCard, type Settling } from './settled-card';
 
 export interface FindingCardProps {
   item: CurationItem;
@@ -37,6 +37,7 @@ function Choices({ item, finding, detail, pages, actions, onAction }: FindingCar
         variant="outline"
         size="sm"
         aria-pressed={chosen}
+        className={CHOSEN}
         onClick={() => onAction(action)}
       >
         {chosen && <Check className="size-3.5" aria-hidden="true" />}

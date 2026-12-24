@@ -24,7 +24,7 @@ import { Card, MetadataEditor, PagePicker, TextEditor } from './controls';
 import { currentActions, currentDeferred, draftTags } from './draft';
 import { FindingCard } from './finding-card';
 import { ItemHeader } from './item-header';
-import { DecisionCard, type Settling } from './settled-card';
+import { CHOSEN, DecisionCard, type Settling } from './settled-card';
 import { bodyLines, fromParts, type Segment } from './split-draft';
 import { ProposalCard } from './proposal-card';
 import { SplitCard } from './split-card';
@@ -124,7 +124,7 @@ export function ItemDetail({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="self-start"
+                    className={`self-start ${CHOSEN}`}
                     aria-pressed={actions.some((a) => a.type === 'replace_content')}
                     onClick={() => actFrom(textCard)({ type: 'replace_content', body: text })}
                   >

@@ -6,6 +6,10 @@ import { Button } from '@/components/ui/button';
 import type { CardState } from './cards';
 import { Card } from './controls';
 
+// How a chosen button looks, on any card.
+export const CHOSEN =
+  'aria-pressed:border-green-600 aria-pressed:bg-green-50 aria-pressed:text-green-900 dark:aria-pressed:bg-green-950/40 dark:aria-pressed:text-green-100';
+
 export interface Settling {
   state: CardState;
   onDefer: () => void;
@@ -45,6 +49,7 @@ export function DecisionCard({
         variant="outline"
         size="sm"
         aria-pressed={state.state === 'defer'}
+        className="aria-pressed:border-amber-600 aria-pressed:bg-amber-50 aria-pressed:text-amber-900 dark:aria-pressed:bg-amber-950/40 dark:aria-pressed:text-amber-100"
         onClick={onDefer}
       >
         Defer

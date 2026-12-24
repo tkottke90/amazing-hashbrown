@@ -42,6 +42,12 @@ const suite: TestSuite = {
     },
     {
       tags: ['@user-workflow'],
+      action: 'Accept one card, defer another, reload, then change the accepted one',
+      expectedOutcome: 'Both cards stay collapsed with their choice, and it can be changed',
+      test: () => {},
+    },
+    {
+      tags: ['@user-workflow'],
       action: 'Give the agent an instruction, draft it, accept the draft and apply',
       expectedOutcome: 'No model is asked until Draft, and nothing is applied before Accept',
       test: () => {},
@@ -293,6 +299,45 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     expect(target.decision).toEqual({
       kind: 'accept',
       actions: [{ type: 'replace_content', body: 'Drafted by the agent' }],
+    });
+  });
+
+  test('a user settles cards and can change their mind', async ({ page }) => {
+    const target = item('s', 'entities/nas.md', 'index', null);
+    target.findings.push({ check: 'tombstone', message: 'The page is empty' });
+    await page.route('**/api/v1/wiki/domains', (route: Route) => route.fulfill({ json: [] }));
+    await page.route('**/api/v1/curation/**', (route: Route) => {
+      const path = new URL(route.request().url()).pathname.replace('/api/v1/curation', '');
+      if (path === '/runs/open') return route.fulfill({ json: { run: RUN, items: [target] } });
+      if (path === '/pages') return route.fulfill({ json: [] });
+      if (path === '/items/s/decision') {
+        target.decision = (route.request().postDataJSON() as { decision: unknown }).decision;
+        return route.fulfill({ json: target });
+      }
+      return route.fulfill({ json: { content: 'text', frontmatter: {}, taxonomy: [] } });
+    });
+
+    await page.goto('/wiki/curation');
+    const cards = page.getByTestId('curation-cards');
+    await cards.getByRole('button', { name: 'Add to index' }).click();
+    await expect(cards.getByText(/^Accepted · /)).toBeVisible();
+    // The index card is now closed, so the only Defer showing is the other one.
+    await cards.getByRole('button', { name: 'Defer' }).click();
+    await expect(cards.getByText('Leave as is for now')).toBeVisible();
+
+    await page.reload();
+    await expect(cards.getByText(/^Accepted · /)).toBeVisible();
+    await expect(cards.getByText('Leave as is for now')).toBeVisible();
+    await expect(cards.getByRole('button', { name: 'Add to index' })).toBeHidden();
+
+    await cards.getByText(/^Accepted · /).click();
+    await cards.getByRole('button', { name: 'Clear choice' }).click();
+    await expect(cards.getByText(/^Accepted · /)).toBeHidden();
+    await expect(cards.getByRole('button', { name: 'Add to index' })).toBeVisible();
+    expect(target.decision).toEqual({
+      kind: 'accept',
+      actions: [],
+      deferred: ['tombstone:The page is empty'],
     });
   });
 });
