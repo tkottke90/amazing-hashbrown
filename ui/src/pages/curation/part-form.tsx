@@ -51,21 +51,21 @@ export function PartForm({ initial, original, first, onSave, onCancel, taxonomy 
         onChange={(tags) => set({ tags })}
       />
       <div className="flex gap-3">
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground">
           First line
           <input
             type="number"
-            className={FIELD}
+            className={`${FIELD} w-full`}
             disabled={first || rewritten}
             value={edit.value.first}
             onInput={(e) => set({ first: Number(value(e)) })}
           />
         </label>
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground">
           Last line
           <input
             type="number"
-            className={FIELD}
+            className={`${FIELD} w-full`}
             disabled={rewritten}
             value={edit.value.last}
             onInput={(e) => set({ last: Number(value(e)) })}

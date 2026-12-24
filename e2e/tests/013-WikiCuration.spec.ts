@@ -40,6 +40,12 @@ const suite: TestSuite = {
       expectedOutcome: 'A new proposal appears and nothing is accepted yet',
       test: () => {},
     },
+    {
+      tags: ['@user-workflow'],
+      action: 'Scroll to the bottom of a long list of cards, then show the page text',
+      expectedOutcome: 'The page name and decisions stay in view, and the text opens in a dialog',
+      test: () => {},
+    },
   ],
 };
 
@@ -169,6 +175,9 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
 
     await page.getByRole('button', { name: 'Split page' }).click();
     const dialog = page.getByRole('dialog');
+    // The editor needs the room: a narrow one cuts the lines off.
+    const width = (await dialog.boundingBox())!.width;
+    expect(width).toBeGreaterThan(page.viewportSize()!.width * 0.9);
     await dialog.getByRole('button', { name: 'Split at line 2' }).click();
     await dialog.getByRole('button', { name: 'Edit Disks' }).click();
     await dialog.getByLabel('Name').fill('Storage');
@@ -194,5 +203,39 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     await page.getByRole('button', { name: 'Propose change' }).click();
     await expect(page.getByText('Tidied by the agent')).toBeVisible();
     await expect(page.getByText('1 undecided')).toBeVisible();
+  });
+
+  test('a user keeps the page in view while working down its cards', async ({ page }) => {
+    const long = item('d', 'entities/nas.md', 'orphans', null);
+    long.findings = Array.from({ length: 12 }, (_, i) => ({
+      check: 'broken_links',
+      message: `Broken link ${i + 1}`,
+    }));
+    const content = Array.from({ length: 200 }, (_, i) => `Line ${i + 1} of the NAS`).join('\n');
+    await page.route('**/api/v1/wiki/domains', (route: Route) => route.fulfill({ json: [] }));
+    await page.route('**/api/v1/curation/**', (route: Route) => {
+      const path = new URL(route.request().url()).pathname.replace('/api/v1/curation', '');
+      if (path === '/runs/open') return route.fulfill({ json: { run: RUN, items: [long] } });
+      if (path === '/pages') return route.fulfill({ json: [] });
+      return route.fulfill({ json: { content, frontmatter: {}, taxonomy: [] } });
+    });
+
+    // Narrow enough, with the app sidebar, for the header controls to collide.
+    await page.setViewportSize({ width: 1100, height: 720 });
+    long.recommendation = [{ type: 'add_to_index' }];
+    await page.goto('/wiki/curation');
+    await page.getByText('Decisions').click();
+    await expect(page.getByText('Not decided yet.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Broken link 12/ })).not.toBeInViewport();
+    await page.getByRole('heading', { name: 'Other changes' }).scrollIntoViewIfNeeded();
+
+    await expect(page.getByRole('heading', { name: 'entities/nas.md' })).toBeInViewport();
+    await expect(page.getByText('Decisions')).toBeInViewport();
+
+    await page.getByRole('button', { name: 'Show text' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Line 1 of the NAS', { exact: true })).toBeInViewport();
+    await dialog.getByText('Line 200 of the NAS').scrollIntoViewIfNeeded();
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport();
   });
 });

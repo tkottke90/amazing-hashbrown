@@ -14,7 +14,7 @@ function TextModal({ title, label, content }: { title: string; label: string; co
   return (
     <Modal
       title={title}
-      className="m-auto w-[min(48rem,92vw)] max-w-none"
+      className="my-auto w-[min(56rem,92vw)] max-w-none bg-background lg:max-w-none dark:bg-background"
       onOpen={() => opens.value++}
       trigger={
         <Button type="button" variant="outline" size="sm">
@@ -94,9 +94,10 @@ export function ItemHeader({
         item.note && <p className="line-clamp-3 text-sm text-muted-foreground">{item.note}</p>
       )}
 
-      {/* The buttons sit beside <details>: a summary cannot hold other controls. */}
-      <div className="relative">
-        <details>
+      {/* The buttons sit beside <details>: a summary cannot hold other controls.
+          They wrap below it when the panel is narrow, and never cover it. */}
+      <div className="flex flex-wrap items-start justify-end gap-2">
+        <details className="mr-auto min-w-0">
           <summary className="cursor-pointer py-1 text-sm font-medium">
             Decisions{' '}
             <span
@@ -132,7 +133,7 @@ export function ItemHeader({
             )}
           </div>
         </details>
-        <div className="absolute top-0 right-0 flex gap-2">
+        <div className="flex gap-2">
           <Button
             type="button"
             variant="outline"

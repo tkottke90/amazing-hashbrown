@@ -43,8 +43,9 @@ export function SplitModal({
   return (
     <Modal
       title={`Split ${name}`}
-      className="m-auto h-[94vh] w-[96vw] max-w-none"
-      contentClassName="h-full"
+      // The library caps modals at 60vw on large screens, and only a flex
+      // dialog gives the editor a height to scroll within.
+      className="my-auto flex h-[94vh] w-[96vw] max-w-none flex-col bg-background dark:bg-background lg:max-w-none"
       onOpen={() => opens.value++}
       trigger={trigger}
     >
@@ -118,7 +119,7 @@ function SplitEditor({ initial, lines, taxonomy, onAccept }: SplitProps) {
                       className={`group flex gap-2 border-l-4 px-2 ${PART_COLORS[i % PART_COLORS.length]} ${seg.drop ? 'opacity-50' : ''}`}
                     >
                       <span className="w-6 shrink-0 text-right text-muted-foreground">{n}</span>
-                      <span className="min-w-0 flex-1 truncate whitespace-pre">{line}</span>
+                      <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{line}</span>
                       {offset > 0 && seg.text === null && (
                         <button
                           type="button"

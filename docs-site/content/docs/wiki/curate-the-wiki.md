@@ -17,11 +17,13 @@ Suggestions can be wrong. Read the reason, and the proposed text where the model
 
 ## Decide on each item
 
-Each item is one page, source file or unregistered wiki with a problem. For each you can:
+Each item is one page, source file or unregistered wiki with a problem. Its name stays at the top while you scroll through the cards below it. For each you can:
 
-- accept the recommendation, where there is one
-- choose a change, such as adding a link, repointing a broken one, changing tags, editing the text or deleting the page
+- choose **Accept recommendation**, where there is one
+- choose a change on a card, such as adding a link, repointing a broken one, changing tags, editing the text or deleting the page
 - choose **Keep as is**
+
+Open **Decisions** to see what you have chosen and to undo a choice. **Show text** opens the current page (**Show file** for a source file), and **Open page** takes you to it.
 
 **Accept all** and **Reject all** apply to the items the filters are showing. They only record your choice. **Accept all** skips items that have no recommendation.
 
@@ -29,17 +31,22 @@ A kept item comes back in the next run if the problem is still there.
 
 ## Split a page
 
-An oversized page comes with a suggested split, and any page has a **Split page** button. The model only chooses where each new page starts, so your text is moved, not rewritten.
+An oversized page gets a **Split this page** card listing the parts, often with a suggested split. To accept a suggestion, choose **Accept recommendation**. To change the parts, choose **Adjust boundaries**. On any other page, choose **Split page**. The model only chooses where each new page starts, so your text is moved, not rewritten.
+
+Both buttons open a full-size editor:
 
 - Move a boundary with **▲** and **▼**, add one with **split here**, or **Merge** two parts.
 - **Edit** a part to change its name, type, tags, lines or text, or to drop its lines.
 - Once you edit a part's text, its boundaries are locked until you revert it.
+- While you are editing a part, the boundaries cannot be moved.
+
+**Save and accept** records your split. **Cancel** or closing the editor discards the changes you made in it. **Accept recommendation** replaces a split you adjusted with the suggested one.
 
 The first part keeps the original file and gains links to the new pages. Links from other pages still point to it. A very long page gets no suggestion, but you can still split it by hand.
 
 ## Tell the agent what to do
 
-Type a direction under a page, such as "remove the 2025 schedule", and choose **Propose change**. You get a new suggestion to accept or ignore. It is never carried out by itself, and it can rewrite text, so read it first.
+Type a direction at the top of a page, such as "remove the 2025 schedule", and choose **Propose change**. You get a new suggestion to accept or ignore. It is never carried out by itself, and it can rewrite text, so read it first.
 
 ## Add a page
 
