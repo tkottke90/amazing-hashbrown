@@ -18,6 +18,16 @@ export interface PromptInput {
   findings: { check: string; message: string; link?: string; tag?: string }[];
   taxonomy: string[];
   candidates: { id: string; title: string; excerpt: string }[];
+  /** What the user asked for. It replaces the findings' own rules. */
+  direction?: string;
+}
+
+export interface SplitInput {
+  page: PromptPage;
+  /** The page body, one entry per line. */
+  lines: string[];
+  taxonomy: string[];
+  direction?: string;
 }
 
 // Flat on purpose: small local models handle one object shape far better than a
@@ -81,23 +91,105 @@ const RULES: Record<string, string> = {
     'This page may duplicate another. If this page holds nothing the other lacks, use {"type":"delete_this_page","keep":"<id of the other page, which stays>"}. If this page has facts the other lacks, use {"type":"rewrite","body":"<the complete merged text>"}. If they are different subjects, recommend nothing.',
 };
 
-export const JUDGED_CHECKS = Object.keys(RULES);
+/** Findings answered by the recommendation prompt. */
+const RULED_CHECKS = Object.keys(RULES);
+/** Findings a model is asked about. An oversized page gets the split prompt. */
+export const JUDGED_CHECKS = [...RULED_CHECKS, 'page_size'];
+
+const items = RECOMMENDATION_SCHEMA.properties.actions.items;
+
+/** A direction may also ask for a split, which is then worked out separately. */
+export const DIRECTION_SCHEMA = {
+  ...RECOMMENDATION_SCHEMA,
+  title: 'curation_direction',
+  properties: {
+    ...RECOMMENDATION_SCHEMA.properties,
+    actions: {
+      type: 'array',
+      items: {
+        ...items,
+        properties: {
+          ...items.properties,
+          type: { type: 'string', enum: [...items.properties.type.enum, 'split'] },
+        },
+      },
+    },
+  },
+};
+
+const DIRECTED = [
+  '- {"type":"rewrite","body":"<the complete new text of this page>"} to change the text.',
+  '- {"type":"set_tags","tags":[<every tag the page should have>]} to change tags.',
+  '- {"type":"add_link","page":"<id of another page that should link to this one>"}',
+  '- {"type":"retarget_link","link":"<the link text>","page":"<id of the new target>"}',
+  '- {"type":"remove_link","link":"<the link text>"}',
+  '- {"type":"delete_this_page","keep":"<id of the page to point links at, or empty>"}',
+  '- {"type":"split"} to divide this page into several.',
+].join('\n');
+
+export const SPLIT_SCHEMA = {
+  title: 'curation_split',
+  type: 'object',
+  properties: {
+    reason: { type: 'string' },
+    pages: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          first_line: { type: 'integer' },
+          title: { type: 'string' },
+          type: {
+            type: 'string',
+            enum: ['entity', 'concept', 'comparison', 'query', 'summary', 'episode', 'runbook'],
+          },
+          tags: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['first_line', 'title', 'type', 'tags'],
+      },
+    },
+  },
+  required: ['reason', 'pages'],
+};
+
+// Enough to see what a line is about; the text itself is never rewritten here.
+const OUTLINE_LINE = 160;
+
+export function buildSplitPrompt(input: SplitInput): string {
+  const { page, lines, taxonomy, direction } = input;
+  return [
+    'You are dividing one oversized wiki page into smaller pages. You only choose where each new page starts: the text is moved, never rewritten.',
+    'Rules:\n- List the pages in order, each with the number of its first line.\n- The first page starts at line 1.\n- A page runs until the next one starts.\n- Start a page where the subject changes, usually at a heading.\n- Use only tags from the taxonomy.\n- Put one short sentence in reason.',
+    ...(direction ? [`## Direction from the user\n${direction}`] : []),
+    `## Page ${page.id}\nTitle: ${page.title}\nType: ${page.type}\nTags: ${page.tags.join(', ') || 'none'}`,
+    `## Taxonomy\n${taxonomy.join(', ') || 'none'}`,
+    `## Lines\n${lines.map((line, i) => `${i + 1}: ${line.slice(0, OUTLINE_LINE)}`).join('\n')}`,
+  ].join('\n\n');
+}
 
 export function buildCurationPrompt(input: PromptInput): string {
   const { page, findings, taxonomy, candidates } = input;
   const checks = [...new Set(findings.map((f) => f.check))].filter((c) => c in RULES);
+  const { direction } = input;
   return [
     'You are cleaning up a personal wiki. Recommend how to resolve the problems found on one page. A person reviews every recommendation before anything changes.',
     'Rules:\n- Use only page ids listed below. Never invent one.\n- Recommend only what the evidence below supports. An empty actions list is a good answer when you are unsure.\n- Never invent facts.\n- Put one short sentence in reason.\n- In each action, fill the fields its rule shows. Set every other field to an empty string or list.',
-    `## Problems\n${findings
-      .map((f) => {
-        const extra = [f.link && `link: ${f.link}`, f.tag && `tag: ${f.tag}`]
-          .filter(Boolean)
-          .join(', ');
-        return `- ${f.check}: ${f.message}${extra ? ` (${extra})` : ''}`;
-      })
-      .join('\n')}`,
-    `## How to resolve them\n${checks.map((c) => `- ${c}: ${RULES[c]}`).join('\n')}`,
+    ...(direction
+      ? [
+          `## Direction from the user\n${direction}`,
+          `## Actions you can use to carry it out\n${DIRECTED}`,
+        ]
+      : [
+          `## Problems\n${findings
+            .map((f) => {
+              const extra = [f.link && `link: ${f.link}`, f.tag && `tag: ${f.tag}`]
+                .filter(Boolean)
+                .join(', ');
+              return `- ${f.check}: ${f.message}${extra ? ` (${extra})` : ''}`;
+            })
+            .join('\n')}`,
+          `## How to resolve them\n${checks.map((c) => `- ${c}: ${RULES[c]}`).join('\n')}`,
+        ]),
     `## Page ${page.id}\nTitle: ${page.title}\nType: ${page.type}\nTags: ${page.tags.join(', ') || 'none'}${
       page.truncated ? '\n(The body is cut short: do not use rewrite.)' : ''
     }\n\n${page.body.trim() || '(empty)'}`,

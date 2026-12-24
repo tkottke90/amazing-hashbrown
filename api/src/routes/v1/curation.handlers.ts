@@ -5,12 +5,13 @@ import type { AppBroadcastEvent } from '@tkottke90/llm-common-types/chat';
 import type { WikiRegistry } from '@tkottke90/llm-wiki';
 import {
   analyseItem,
+  directItem,
   needsAnalysis,
   partnerOf,
   withoutSettled,
   type StructuredInvoke,
 } from '../../agents/curation-analyzer.js';
-import { actionsProblem, DecisionSchema } from '../../services/curation-actions.js';
+import { actionsProblem, DecisionSchema, PageRefSchema } from '../../services/curation-actions.js';
 import { acceptedItems, applyAccepted, findConflicts } from '../../services/curation-apply.js';
 import { collectDrafts } from '../../services/curation-collect.js';
 import type { CurationItem, CurationRun, CurationStore } from '../../services/curation-store.js';
@@ -43,6 +44,7 @@ const StartSchema = z
   .strictObject({ provider: z.string().min(1), model: z.string().min(1) })
   .partial();
 const DecideSchema = z.strictObject({ decision: DecisionSchema.nullable() });
+const DirectionSchema = z.strictObject({ text: z.string().trim().min(1).max(2000) });
 const BulkSchema = z.strictObject({
   itemIds: z.array(z.string()),
   decision: z.enum(['accept', 'keep', 'clear']),
@@ -62,8 +64,21 @@ function view(deps: CurationDeps, runId: string): RunView {
 // A model that is down would otherwise be asked about every item in turn.
 const MAX_CONSECUTIVE_FAILURES = 3;
 
-// Lets Discard cancel the call in flight.
-const inFlight = new Map<string, AbortController>();
+// Lets Discard cancel the calls in flight.
+const inFlight = new Map<string, Set<AbortController>>();
+
+function track(runId: string): { controller: AbortController; done: () => void } {
+  const controller = new AbortController();
+  const calls = inFlight.get(runId) ?? new Set();
+  inFlight.set(runId, calls.add(controller));
+  return {
+    controller,
+    done: () => {
+      calls.delete(controller);
+      if (!calls.size) inFlight.delete(runId);
+    },
+  };
+}
 
 /** Ask the model about each item still waiting. Returns why it gave up, if it did. */
 async function analyseRun(
@@ -119,8 +134,7 @@ async function analyseRun(
 
 /** Lint every wiki into the run, then ask the model. Safe to repeat. */
 export async function collectRun(deps: CurationDeps, runId: string): Promise<void> {
-  const controller = new AbortController();
-  inFlight.set(runId, controller);
+  const { controller, done } = track(runId);
   try {
     const { drafts, errors } = await collectDrafts(deps.registry, deps.isArchived);
     // Discarded while linting: add nothing.
@@ -133,7 +147,7 @@ export async function collectRun(deps: CurationDeps, runId: string): Promise<voi
   } catch (err) {
     deps.store.setStatus(runId, ['collecting'], 'failed', (err as Error).message);
   } finally {
-    inFlight.delete(runId);
+    done();
   }
   announce(deps, runId);
 }
@@ -252,9 +266,80 @@ export function discardHandler(deps: CurationDeps): HandlerResult<RunView> {
   if (!deps.store.setStatus(run.id, ['collecting', 'ready'], 'discarded')) {
     return fail(409, 'The run is being applied.');
   }
-  inFlight.get(run.id)?.abort();
+  for (const call of inFlight.get(run.id) ?? []) call.abort();
   announce(deps, run.id);
   return ok(view(deps, run.id));
+}
+
+/** Add a page lint said nothing about, to decide on by hand or by direction. */
+export async function addPageHandler(
+  deps: CurationDeps,
+  body: unknown,
+): Promise<HandlerResult<CurationItem>> {
+  const run = openForDecisions(deps);
+  if (!run) return fail(409, NO_RUN);
+  const parsed = PageRefSchema.safeParse(body);
+  if (!parsed.success) return fail(400, z.prettifyError(parsed.error));
+
+  const { wikiId, path } = parsed.data;
+  const known = deps.registry.list().some((w) => w.id === wikiId);
+  if (!known || deps.isArchived(wikiId)) return fail(404, `Wiki "${wikiId}" is not available.`);
+  const contentHash = await (await deps.registry.load(wikiId)).pageHash(path);
+  if (contentHash === null) return fail(404, `${path} is not there.`);
+
+  const find = () =>
+    deps.store.listItems(run.id).find((i) => i.wikiId === wikiId && i.path === path);
+  if (find()) return fail(409, `${path} is already in this run.`);
+  deps.store.addItem(run.id, {
+    wikiId,
+    targetKind: 'page',
+    path,
+    contentHash,
+    findings: [],
+    recommendation: null,
+  });
+  announce(deps, run.id);
+  return ok(find()!);
+}
+
+/** Ask the model for a new proposal for one page. The user still decides. */
+export async function directHandler(
+  deps: CurationDeps,
+  itemId: string,
+  body: unknown,
+): Promise<HandlerResult<CurationItem>> {
+  const run = openForDecisions(deps);
+  if (!run) return fail(409, NO_RUN);
+  const item = deps.store.getItem(itemId);
+  if (!item || item.runId !== run.id) return fail(404, `Item "${itemId}" not found.`);
+  const parsed = DirectionSchema.safeParse(body);
+  if (!parsed.success) return fail(400, z.prettifyError(parsed.error));
+  if (item.targetKind !== 'page') return fail(400, 'Only a page can be given a direction.');
+  if (!item.analysedAt) return fail(409, 'This page is still being analysed.');
+  if (!deps.createInvoker) return fail(409, 'No model is available.');
+
+  const { controller, done } = track(run.id);
+  try {
+    const result = await directItem(
+      deps.createInvoker(run),
+      deps.registry,
+      deps.isArchived,
+      item,
+      parsed.data.text,
+      controller.signal,
+    );
+    // Discarded or applied while the model was thinking.
+    if (openForDecisions(deps)?.id !== run.id) return fail(409, NO_RUN);
+    deps.store.setAnalysis(itemId, result.actions ?? item.recommendation, result.note);
+    // What was accepted is not what is now proposed.
+    if (result.actions) deps.store.setDecision(itemId, null);
+  } catch (err) {
+    return fail(409, `No proposal: ${(err as Error).message}`);
+  } finally {
+    done();
+  }
+  announce(deps, run.id);
+  return ok(deps.store.getItem(itemId)!);
 }
 
 export interface ItemDetail {

@@ -7,14 +7,17 @@ import type { CurationAction, PageRef } from '../services/curation-actions.js';
 import type { CurationItem, ItemDraft } from '../services/curation-store.js';
 import {
   buildCurationPrompt,
+  buildSplitPrompt,
+  DIRECTION_SCHEMA,
   JUDGED_CHECKS,
   RECOMMENDATION_SCHEMA,
+  SPLIT_SCHEMA,
   type PromptInput,
 } from './curation-prompt.js';
 
 export type StructuredInvoke = (
   prompt: string,
-  schema: typeof RECOMMENDATION_SCHEMA,
+  schema: Record<string, unknown>,
   signal: AbortSignal,
 ) => Promise<unknown>;
 
@@ -27,6 +30,8 @@ const MAX_PAGE_CHARS = 8000;
 const EXCERPT_CHARS = 800;
 const OWN_CANDIDATES = 5;
 const MAX_CANDIDATES = 8;
+// Past this the outline no longer fits a small model's context.
+const MAX_OUTLINE_CHARS = 40_000;
 
 const OutputSchema = z.object({
   reason: z.string().default(''),
@@ -57,6 +62,8 @@ const idOf = (ref: PageRef) => `${ref.wikiId}:${ref.path}`;
 
 interface Context {
   input: PromptInput;
+  /** The whole body as lines, which a split is made of. */
+  lines: string[];
   refs: Map<string, PageRef>;
 }
 
@@ -73,13 +80,14 @@ export async function gatherContext(
   registry: WikiRegistry,
   isArchived: (wikiId: string) => boolean,
   item: CurationItem,
+  direction?: string,
 ): Promise<Context> {
   const self = { wikiId: item.wikiId, path: item.path };
   const wiki = await registry.load(item.wikiId);
   const { content, frontmatter } = await wiki.readPage(item.path);
   const title = String(frontmatter.title ?? item.path);
   const links = item.findings.flatMap((f) => (f.detail?.kind === 'link' ? [f.detail.link] : []));
-  const query = [title, ...links, content.slice(0, 500)].join(' ');
+  const query = [title, direction ?? '', ...links, content.slice(0, 500)].join(' ');
 
   // Pages the findings themselves name come first.
   const named: PageRef[] = item.findings.flatMap((f) =>
@@ -120,7 +128,10 @@ export async function gatherContext(
 
   return {
     refs,
+    // As LlmWiki.splitPage numbers them.
+    lines: content.trimEnd().split('\n'),
     input: {
+      ...(direction ? { direction } : {}),
       page: {
         id: idOf(self),
         title,
@@ -155,14 +166,19 @@ export function toRecommendation(
   raw: unknown,
   item: CurationItem,
   context: Context,
+  /** The user asked for this, so it need not answer a finding. */
+  directed = false,
 ): Recommendation {
   const invalid = { actions: null, note: 'The model suggested something that is not valid here.' };
   const parsed = OutputSchema.safeParse(raw);
   if (!parsed.success) return invalid;
 
   const self = { wikiId: item.wikiId, path: item.path };
-  const has = (...checks: string[]) => item.findings.some((f) => checks.includes(f.check));
-  const links = item.findings.flatMap((f) => (f.detail?.kind === 'link' ? [f.detail.link] : []));
+  const has = (...checks: string[]) =>
+    directed || item.findings.some((f) => checks.includes(f.check));
+  const links = directed
+    ? [...context.lines.join('\n').matchAll(/\[\[([^\]|]+)/g)].map((m) => m[1]!.trim())
+    : item.findings.flatMap((f) => (f.detail?.kind === 'link' ? [f.detail.link] : []));
   const unknownTags = item.findings.flatMap((f) =>
     f.detail?.kind === 'tag' ? [f.detail.tag] : [],
   );
@@ -194,6 +210,11 @@ export function toRecommendation(
         break;
       case 'delete_this_page': {
         const keep = lookup(entry.keep);
+        // A directed delete may have nowhere to send the links.
+        if (!entry.keep && directed) {
+          actions.push({ type: 'delete' });
+          break;
+        }
         if (!has('duplicate') || !keep || keep.wikiId !== item.wikiId) return invalid;
         actions.push({ type: 'delete', replacement: keep });
         break;
@@ -209,7 +230,9 @@ export function toRecommendation(
       }
       case 'add_tag': {
         const tags = entry.tags ?? [];
-        if (!tags.length || !tags.every((t) => unknownTags.includes(t))) return invalid;
+        if (!tags.length || !(directed || tags.every((t) => unknownTags.includes(t)))) {
+          return invalid;
+        }
         for (const tag of tags) actions.push({ type: 'taxonomy', change: { op: 'add', tag } });
         break;
       }
@@ -234,6 +257,69 @@ export function toRecommendation(
   return { actions: checked.data.length ? checked.data : null, note: parsed.data.reason };
 }
 
+const SplitOutputSchema = z.object({
+  reason: z.string().default(''),
+  pages: z.array(
+    z.object({
+      first_line: z.number().int(),
+      title: z.string().default(''),
+      type: z.string().default(''),
+      tags: z.array(z.string()).default([]),
+    }),
+  ),
+});
+
+const PAGE_TYPES = SPLIT_SCHEMA.properties.pages.items.properties.type.enum;
+
+/**
+ * The model only says where pages start, so every line lands in exactly one and
+ * none can be lost. The first page keeps the current title, type and tags.
+ */
+export function toSplit(raw: unknown, context: Context): Recommendation {
+  const invalid = { actions: null, note: 'The model did not suggest a usable split.' };
+  const parsed = SplitOutputSchema.safeParse(raw);
+  if (!parsed.success) return invalid;
+
+  const { page, taxonomy } = context.input;
+  const total = context.lines.length;
+  const starts = new Map<number, z.infer<typeof SplitOutputSchema>['pages'][number]>();
+  for (const entry of parsed.data.pages) {
+    if (entry.first_line > 1 && entry.first_line <= total && entry.title.trim()) {
+      starts.set(entry.first_line, entry);
+    }
+  }
+  const rest = [...starts.values()].sort((x, y) => x.first_line - y.first_line);
+  if (!rest.length) return invalid;
+
+  const allowed = [...taxonomy, ...page.tags];
+  const endBefore = (index: number) => (rest[index]?.first_line ?? total + 1) - 1;
+  const parts = [
+    { start: 1, end: endBefore(0), title: page.title, type: page.type, tags: page.tags },
+    ...rest.map((entry, i) => ({
+      start: entry.first_line,
+      end: endBefore(i + 1),
+      title: entry.title.trim(),
+      type: PAGE_TYPES.includes(entry.type) ? entry.type : 'concept',
+      tags: entry.tags.filter((t) => allowed.includes(t)),
+    })),
+  ];
+  const checked = CurationActionSchema.safeParse({ type: 'split', parts });
+  return checked.success ? { actions: [checked.data], note: parsed.data.reason } : invalid;
+}
+
+async function proposeSplit(
+  invoke: StructuredInvoke,
+  context: Context,
+  signal: AbortSignal,
+): Promise<Recommendation> {
+  const { page, taxonomy, direction } = context.input;
+  const prompt = buildSplitPrompt({ page, lines: context.lines, taxonomy, direction });
+  if (prompt.length > MAX_OUTLINE_CHARS) {
+    return { actions: null, note: 'This page is too long to suggest a split for.' };
+  }
+  return toSplit(await invoke(prompt, SPLIT_SCHEMA, signal), context);
+}
+
 /** A recommendation for one item, keeping the changes that needed no model. */
 export async function analyseItem(
   invoke: StructuredInvoke,
@@ -243,11 +329,35 @@ export async function analyseItem(
   signal: AbortSignal,
 ): Promise<Recommendation> {
   const context = await gatherContext(registry, isArchived, item);
-  const raw = await invoke(buildCurationPrompt(context.input), RECOMMENDATION_SCHEMA, signal);
-  const result = toRecommendation(raw, item, context);
+  // A split replaces the text other fixes would edit, so it is proposed alone.
+  const result = item.findings.some((f) => f.check === 'page_size')
+    ? await proposeSplit(invoke, context, signal)
+    : toRecommendation(
+        await invoke(buildCurationPrompt(context.input), RECOMMENDATION_SCHEMA, signal),
+        item,
+        context,
+      );
   if (!item.recommendation) return result;
   if (result.actions?.some((a) => a.type === 'delete')) return result;
   return { ...result, actions: [...item.recommendation, ...(result.actions ?? [])] };
+}
+
+/** A new proposal for what the user asked. Nothing here carries it out. */
+export async function directItem(
+  invoke: StructuredInvoke,
+  registry: WikiRegistry,
+  isArchived: (wikiId: string) => boolean,
+  item: CurationItem,
+  direction: string,
+  signal: AbortSignal,
+): Promise<Recommendation> {
+  const context = await gatherContext(registry, isArchived, item, direction);
+  const raw = await invoke(buildCurationPrompt(context.input), DIRECTION_SCHEMA, signal);
+  const parsed = OutputSchema.safeParse(raw);
+  if (parsed.success && parsed.data.actions.some((a) => a.type === 'split')) {
+    return proposeSplit(invoke, context, signal);
+  }
+  return toRecommendation(raw, item, context, true);
 }
 
 /**

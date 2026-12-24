@@ -1,12 +1,20 @@
 // The fixtures behind suites/wiki-curation.yaml. After changing the prompt, run
 // `npx tsx api/src/scripts/build-curation-suite.ts` to rewrite the suite.
-import type { PromptInput } from './curation-prompt.js';
+import {
+  buildCurationPrompt,
+  buildSplitPrompt,
+  DIRECTION_SCHEMA,
+  RECOMMENDATION_SCHEMA,
+  SPLIT_SCHEMA,
+  type PromptInput,
+  type SplitInput,
+} from './curation-prompt.js';
 
 export interface CurationEvalCase {
   id: string;
   name: string;
   purpose: string;
-  input: PromptInput;
+  input: PromptInput | SplitInput;
   fieldChecks: { path: string; match: string; value?: unknown }[];
 }
 
@@ -16,6 +24,35 @@ const page = (id: string, title: string, body: string, tags: string[] = []) => (
   type: 'entity',
   tags,
   body,
+});
+
+/** The prompt and schema production would send for a case. */
+export function renderCase({ input }: CurationEvalCase): { prompt: string; schema: object } {
+  if ('lines' in input) return { prompt: buildSplitPrompt(input), schema: SPLIT_SCHEMA };
+  return {
+    prompt: buildCurationPrompt(input),
+    schema: input.direction ? DIRECTION_SCHEMA : RECOMMENDATION_SCHEMA,
+  };
+}
+
+const NAS_LINES = [
+  'The household file server.',
+  'Runs TrueNAS at nas.home.lan.',
+  '## Disk layout',
+  'Four 8 TB drives in RAIDZ1.',
+  'One dataset per family member.',
+  '## Replacing a disk',
+  '1. Offline the failed drive.',
+  '2. Power down and swap it.',
+  '3. Start the resilver.',
+];
+const nas = page('homelab:entities/nas.md', 'NAS', NAS_LINES.join('\n'));
+const directed = (body: string, direction: string): PromptInput => ({
+  page: page('homelab:entities/backups.md', 'Backups', body),
+  findings: [],
+  taxonomy: ['network', 'storage'],
+  candidates: [],
+  direction,
 });
 
 export const CURATION_EVAL_CASES: CurationEvalCase[] = [
@@ -168,5 +205,39 @@ export const CURATION_EVAL_CASES: CurationEvalCase[] = [
       { path: 'actions.0.type', match: 'equals', value: 'set_tags' },
       { path: 'actions.0.tags', match: 'contains', value: 'network' },
     ],
+  },
+  {
+    id: 'wcur-007-split-at-headings',
+    name: 'Splits an oversized page where the subject changes',
+    purpose: 'A boundary one line off leaves a heading on the wrong page.',
+    input: { page: nas, lines: NAS_LINES, taxonomy: ['storage', 'hardware'] },
+    fieldChecks: [
+      { path: 'pages.length', match: 'equals', value: 3 },
+      { path: 'pages.1.first_line', match: 'equals', value: 3 },
+      { path: 'pages.2.first_line', match: 'equals', value: 6 },
+    ],
+  },
+  {
+    id: 'wcur-008-direction-rewrite',
+    name: 'Changes the text as directed',
+    purpose: 'A direction that comes back without the new text does nothing for the user.',
+    input: directed(
+      'The 2025 schedule ran weekly on Sundays.\nThe 2026 schedule runs nightly at 02:00.',
+      'Remove the 2025 schedule, it was replaced.',
+    ),
+    fieldChecks: [
+      { path: 'actions.0.type', match: 'equals', value: 'rewrite' },
+      { path: 'actions.0.body', match: 'contains', value: '02:00' },
+    ],
+  },
+  {
+    id: 'wcur-009-direction-split',
+    name: 'Recognises a direction that asks for a split',
+    purpose: 'Splitting by rewriting would lose text, so it must take the split path.',
+    input: directed(
+      'Backups run nightly.\n## Restoring\nMount the drive and copy.',
+      'Put the restore steps on their own page.',
+    ),
+    fieldChecks: [{ path: 'actions.0.type', match: 'equals', value: 'split' }],
   },
 ];

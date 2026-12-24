@@ -2,7 +2,9 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { getCurationDeps } from '../../services/curation.js';
 import {
+  addPageHandler,
   applyHandler,
+  directHandler,
   bulkDecideHandler,
   decideHandler,
   discardHandler,
@@ -36,6 +38,15 @@ curationRouter.get('/runs/open', async (_req: Request, res: Response) => {
 curationRouter.put('/items/:itemId/decision', async (req: Request, res: Response) => {
   const { itemId } = req.params as { itemId: string };
   send(res, decideHandler(await getCurationDeps(), itemId, req.body));
+});
+
+curationRouter.post('/items', async (req: Request, res: Response) => {
+  send(res, await addPageHandler(await getCurationDeps(), req.body), 201);
+});
+
+curationRouter.post('/items/:itemId/direction', async (req: Request, res: Response) => {
+  const { itemId } = req.params as { itemId: string };
+  send(res, await directHandler(await getCurationDeps(), itemId, req.body));
 });
 
 curationRouter.post('/decisions', async (req: Request, res: Response) => {
