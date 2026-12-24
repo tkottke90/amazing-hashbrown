@@ -10,22 +10,34 @@ import {
   type ItemDetail as Detail,
   type PageOption,
 } from '@/services/curation-api';
-import { Card, MetadataEditor, PagePicker, TextEditor } from './controls';
-import { actionKey, currentActions, describeAction, toDecision, withAction } from './draft';
+import { Card, DirectionBox, MetadataEditor, PagePicker, TextEditor } from './controls';
+import {
+  actionKey,
+  currentActions,
+  describeAction,
+  draftTags,
+  toDecision,
+  withAction,
+} from './draft';
 import { FindingCard } from './finding-card';
+import { bodyLines, fromParts, type Segment } from './split-draft';
+import { SplitEditor } from './split-editor';
 
 /** Render with `key={item.id}`: it loads its page once. */
 export function ItemDetail({
   item,
   pages,
   onDecide,
+  onDirect,
 }: {
   item: CurationItem;
   pages: PageOption[];
   onDecide: (decision: Decision | null) => void;
+  onDirect: (text: string) => Promise<void>;
 }) {
   const detail = useSignal<Detail | null>(null);
   const error = useSignal<string | null>(null);
+  const splitting = useSignal(false);
 
   useEffect(() => {
     fetchItemDetail(item.id).then(
@@ -44,6 +56,21 @@ export function ItemDetail({
   const rewrite = [...actions, ...(item.recommendation ?? [])].find(
     (a) => a.type === 'replace_content',
   );
+
+  // The chosen split, else the proposed one.
+  const split = [...actions, ...(item.recommendation ?? [])].find((a) => a.type === 'split');
+  const showSplit =
+    isPage && (splitting.value || split || item.findings.some((f) => f.check === 'page_size'));
+  const whole = (): Segment[] => [
+    {
+      start: 1,
+      title: String(detail.value!.frontmatter.title ?? item.path),
+      type: String(detail.value!.frontmatter.type ?? 'concept'),
+      tags: draftTags(detail.value!.frontmatter, []),
+      drop: false,
+      text: null,
+    },
+  ];
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
@@ -124,6 +151,8 @@ export function ItemDetail({
         </Button>
       </Card>
 
+      {isPage && item.analysedAt && <DirectionBox onSend={onDirect} />}
+
       {error.value && (
         <p role="alert" className="text-sm text-destructive">
           {error.value}
@@ -144,6 +173,16 @@ export function ItemDetail({
             />
           ))}
 
+          {showSplit && (
+            <SplitEditor
+              key={JSON.stringify(split ?? null)}
+              initial={split?.type === 'split' ? fromParts(split.parts) : whole()}
+              lines={bodyLines(detail.value.content)}
+              taxonomy={detail.value.taxonomy}
+              onAccept={(parts) => act({ type: 'split', parts })}
+            />
+          )}
+
           {isPage && (
             <Card title="Other changes">
               <div className="flex flex-wrap items-start gap-2">
@@ -159,6 +198,16 @@ export function ItemDetail({
                   taxonomy={detail.value.taxonomy}
                   onSave={(metadata) => act({ type: 'set_metadata', metadata })}
                 />
+                {!showSplit && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => (splitting.value = true)}
+                  >
+                    Split page
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="outline"

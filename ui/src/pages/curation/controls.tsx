@@ -94,7 +94,45 @@ export function TextEditor({
   );
 }
 
-const TYPES = ['entity', 'concept', 'comparison', 'query', 'summary', 'episode', 'runbook'];
+export const PAGE_TYPES = [
+  'entity',
+  'concept',
+  'comparison',
+  'query',
+  'summary',
+  'episode',
+  'runbook',
+];
+
+export function TagChecks({
+  choices,
+  selected,
+  onChange,
+}: {
+  choices: string[];
+  selected: string[];
+  onChange: (tags: string[]) => void;
+}) {
+  return (
+    <fieldset className="flex flex-wrap gap-3 text-sm">
+      <legend className="text-xs text-muted-foreground">Tags</legend>
+      {choices.map((tag) => (
+        <label key={tag} className="flex items-center gap-1">
+          <input
+            type="checkbox"
+            checked={selected.includes(tag)}
+            onChange={() =>
+              onChange(
+                selected.includes(tag) ? selected.filter((t) => t !== tag) : [...selected, tag],
+              )
+            }
+          />
+          {tag}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
 export function MetadataEditor({
   frontmatter,
@@ -150,30 +188,14 @@ export function MetadataEditor({
           value={type.value}
           onChange={(e) => (type.value = (e.target as HTMLSelectElement).value)}
         >
-          {TYPES.map((t) => (
+          {PAGE_TYPES.map((t) => (
             <option key={t} value={t}>
               {t}
             </option>
           ))}
         </select>
       </label>
-      <fieldset className="flex flex-wrap gap-3 text-sm">
-        <legend className="text-xs text-muted-foreground">Tags</legend>
-        {choices.map((tag) => (
-          <label key={tag} className="flex items-center gap-1">
-            <input
-              type="checkbox"
-              checked={tags.value.includes(tag)}
-              onChange={() =>
-                (tags.value = tags.value.includes(tag)
-                  ? tags.value.filter((t) => t !== tag)
-                  : [...tags.value, tag])
-              }
-            />
-            {tag}
-          </label>
-        ))}
-      </fieldset>
+      <TagChecks choices={choices} selected={tags.value} onChange={(next) => (tags.value = next)} />
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={() => (open.value = false)}>
           Cancel
@@ -183,5 +205,35 @@ export function MetadataEditor({
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Ask the model for a different proposal. Nothing is carried out. */
+export function DirectionBox({ onSend }: { onSend: (text: string) => Promise<void> }) {
+  const text = useSignal('');
+  const busy = useSignal(false);
+  async function send(e: Event) {
+    e.preventDefault();
+    busy.value = true;
+    try {
+      await onSend(text.value.trim());
+      text.value = '';
+    } finally {
+      busy.value = false;
+    }
+  }
+  return (
+    <form className="flex items-center gap-2" onSubmit={send}>
+      <input
+        aria-label="Direction for the agent"
+        placeholder="Or tell the agent what to do"
+        className={`${FIELD} min-w-0 flex-1`}
+        value={text.value}
+        onInput={(e) => (text.value = (e.target as HTMLInputElement).value)}
+      />
+      <Button type="submit" size="sm" variant="outline" disabled={busy.value || !text.value.trim()}>
+        {busy.value ? 'Thinking…' : 'Propose change'}
+      </Button>
+    </form>
   );
 }

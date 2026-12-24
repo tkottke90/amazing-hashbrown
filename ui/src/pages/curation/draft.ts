@@ -26,7 +26,11 @@ export function currentActions(decision: Decision | null): CurationAction[] {
 /** Add a choice. A delete stands alone, and metadata changes merge. */
 export function withAction(actions: CurationAction[], next: CurationAction): CurationAction[] {
   if (next.type === 'delete') return [next];
-  const rest = actions.filter((a) => a.type !== 'delete');
+  let rest = actions.filter((a) => a.type !== 'delete');
+  // A split is decided on line numbers, which these two would change.
+  const clashes = ['replace_content', 'retarget_link'];
+  if (next.type === 'split') rest = rest.filter((a) => !clashes.includes(a.type));
+  if (clashes.includes(next.type)) rest = rest.filter((a) => a.type !== 'split');
   if (next.type === 'set_metadata') {
     const old = rest.find((a) => a.type === 'set_metadata');
     const metadata = { ...(old?.type === 'set_metadata' ? old.metadata : {}), ...next.metadata };
@@ -73,6 +77,8 @@ export function describeAction(action: CurationAction): string {
       if (change.op === 'remove') return `Remove “${change.tag}” from the taxonomy`;
       return `Rename “${change.from}” to “${change.to}” in the taxonomy`;
     }
+    case 'split':
+      return `Split into ${action.parts.filter((part) => !part.drop).length} pages`;
     case 'replace_content':
       return 'Replace the page text';
     case 'add_to_index':
@@ -107,5 +113,6 @@ export const checkLabel = (check: string) => CHECK_LABEL[check] ?? check;
 /** "Contradiction +1" */
 export function itemKind(findings: { check: string }[]): string {
   const labels = [...new Set(findings.map((f) => checkLabel(f.check)))];
+  if (!labels.length) return 'Added by you';
   return labels.length > 1 ? `${labels[0]} +${labels.length - 1}` : (labels[0] ?? '');
 }

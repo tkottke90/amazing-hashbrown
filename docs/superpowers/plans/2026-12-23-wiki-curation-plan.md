@@ -225,6 +225,16 @@ Where it differs from the above:
 3. Directions and Add page endpoints and UI.
 4. E2E for split and direction, a Docs Page for curation, new screenshots.
 
+Built. Notes against the steps above:
+
+- The model only says where each new page starts, so it cannot lose a line.
+- A page with a split proposal gets no other model recommendation.
+- Add page is a dropdown over the list; a direction is given on the item, not
+  in an add dialog as the mockup showed.
+- The curation screens are not captured in the docs screenshots.
+- `wcur-007` to `wcur-009` have not been run against a model.
+- The Threads activity log in the design is still not built.
+
 ## Known gaps to settle before slice 2
 
 - The mockups have no list row for a source file or an unregistered domain.

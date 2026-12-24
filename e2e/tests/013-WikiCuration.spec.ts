@@ -28,6 +28,18 @@ const suite: TestSuite = {
       expectedOutcome: 'Apply is sent once and the results are shown',
       test: () => {},
     },
+    {
+      tags: ['@user-workflow'],
+      action: 'Add a page to the run, cut it in two, rename one and accept the split',
+      expectedOutcome: 'The split is saved with every line in one of the two pages',
+      test: () => {},
+    },
+    {
+      tags: ['@user-workflow'],
+      action: 'Tell the agent what to do with the page',
+      expectedOutcome: 'A new proposal appears and nothing is accepted yet',
+      test: () => {},
+    },
   ],
 };
 
@@ -113,5 +125,72 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
 
     await expect(page.getByText('1 applied, 0 skipped, 0 failed.')).toBeVisible();
     expect(seen).toEqual({ applied: 1, started: 1 });
+  });
+
+  test('a user adds a page, splits it and gives a direction', async ({ page }) => {
+    const added = { ...item('c', 'entities/nas.md', 'orphans', null), findings: [] as never[] };
+    let inRun = false;
+    await page.route('**/api/v1/wiki/domains', (route: Route) => route.fulfill({ json: [] }));
+    await page.route('**/api/v1/curation/**', (route: Route) => {
+      const path = new URL(route.request().url()).pathname.replace('/api/v1/curation', '');
+      const body = () => route.request().postDataJSON() as Record<string, unknown>;
+      if (path === '/runs/open') {
+        return route.fulfill({ json: { run: RUN, items: inRun ? [added] : [] } });
+      }
+      if (path === '/pages') {
+        const option = { wikiId: 'homelab', path: 'entities/nas.md', title: 'NAS' };
+        return route.fulfill({ json: [option] });
+      }
+      if (path === '/items') {
+        inRun = true;
+        return route.fulfill({ status: 201, json: added });
+      }
+      if (path === '/items/c/decision') {
+        added.decision = body().decision;
+        return route.fulfill({ json: added });
+      }
+      if (path === '/items/c/direction') {
+        added.recommendation = [{ type: 'replace_content', body: 'Tidied by the agent' }];
+        added.decision = null;
+        return route.fulfill({ json: added });
+      }
+      return route.fulfill({
+        json: {
+          content: 'intro\n## Disks\nfour drives\n',
+          frontmatter: { title: 'NAS', type: 'entity', tags: [] },
+          taxonomy: ['storage'],
+        },
+      });
+    });
+
+    await page.goto('/wiki/curation');
+    await page.getByLabel('Add page').selectOption({ index: 1 });
+    await expect(page.getByText('Added by you')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Split page' }).click();
+    await page.getByRole('button', { name: 'Split at line 2' }).click();
+    await page.getByRole('button', { name: 'Edit Disks' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Name').fill('Storage');
+    await dialog.getByRole('checkbox', { name: 'storage' }).check();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Accept split' }).click();
+    await expect(page.getByText('Split into 2 pages')).toBeVisible();
+    expect(added.decision).toMatchObject({
+      actions: [
+        {
+          type: 'split',
+          parts: [
+            { start: 1, end: 1, title: 'NAS' },
+            { start: 2, end: 3, title: 'Storage', tags: ['storage'] },
+          ],
+        },
+      ],
+    });
+
+    await page.getByLabel('Direction for the agent').fill('tidy it up');
+    await page.getByRole('button', { name: 'Propose change' }).click();
+    await expect(page.getByText('Tidied by the agent')).toBeVisible();
+    await expect(page.getByText('1 undecided')).toBeVisible();
   });
 });

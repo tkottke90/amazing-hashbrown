@@ -136,7 +136,7 @@ function Choices({ item, finding, detail, pages, actions, onAction }: FindingCar
     case 'page_size':
       return (
         <p className="text-xs text-muted-foreground">
-          Splitting is not available yet. You can edit the text below.
+          Use the split editor below, or ask for a split in your own words.
         </p>
       );
     default:

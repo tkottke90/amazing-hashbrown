@@ -7,17 +7,20 @@ import { curationItems, curationLoaded, curationRun, refreshCuration } from '@/h
 import { useTitle } from '@/hooks/use-title';
 import { showToast } from '@/lib/toast';
 import {
+  addPage,
   applyRun,
   CurationError,
   discardRun,
   fetchPageOptions,
   postDecisions,
   putDecision,
+  sendDirection,
   type CurationItem,
   type Decision,
   type PageOption,
+  type PageRef,
 } from '@/services/curation-api';
-import { FIELD } from './controls';
+import { FIELD, PagePicker } from './controls';
 import { checkLabel } from './draft';
 import { ItemDetail } from './item-detail';
 import { ItemList } from './item-list';
@@ -39,6 +42,14 @@ async function decide(item: CurationItem, decision: Decision | null) {
   } catch (err) {
     showToast('error', (err as Error).message);
     await refreshCuration();
+  }
+}
+
+async function direct(item: CurationItem, text: string) {
+  try {
+    replaceItem(await sendDirection(item.id, text));
+  } catch (err) {
+    showToast('error', (err as Error).message);
   }
 }
 
@@ -139,6 +150,20 @@ export function CurationView(_props: { path?: string }) {
     }
   }
 
+  const inRun = new Set(items.map((i) => `${i.wikiId}:${i.path}`));
+  async function add(ref: PageRef) {
+    try {
+      const item = await addPage(ref);
+      // Shown whatever the filters were.
+      typeFilter.value = 'all';
+      stateFilter.value = 'all';
+      await refreshCuration();
+      selectedId.value = item.id;
+    } catch (err) {
+      showToast('error', (err as Error).message);
+    }
+  }
+
   async function confirm() {
     busy.value = true;
     problems.value = [];
@@ -207,6 +232,12 @@ export function CurationView(_props: { path?: string }) {
                   <option value="keep">Kept</option>
                 </select>
               </div>
+              <PagePicker
+                label="Add page"
+                pages={pages.value.filter((p) => !inRun.has(`${p.wikiId}:${p.path}`))}
+                exclude={{ wikiId: '', path: '' }}
+                onPick={(ref) => void add(ref)}
+              />
               <div className="flex items-center gap-2">
                 <span className="flex-1 text-xs text-muted-foreground">{shown.length} shown</span>
                 <Button type="button" variant="outline" size="sm" onClick={() => bulk('accept')}>
@@ -233,6 +264,7 @@ export function CurationView(_props: { path?: string }) {
                 item={selected}
                 pages={pages.value}
                 onDecide={(decision) => void decide(selected, decision)}
+                onDirect={(text) => direct(selected, text)}
               />
             ) : (
               <p className="text-sm text-muted-foreground">

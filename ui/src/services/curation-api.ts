@@ -11,7 +11,12 @@ export interface PageOption extends PageRef {
   title: string;
 }
 
+export type SplitPart = { start: number; end: number } & (
+  { drop: true } | { drop?: false; title: string; type: string; tags: string[]; text?: string }
+);
+
 export type CurationAction =
+  | { type: 'split'; parts: SplitPart[] }
   | { type: 'add_link'; from: PageRef; to: PageRef }
   | { type: 'retarget_link'; link: string; to: PageRef | null }
   | { type: 'delete'; replacement?: PageRef }
@@ -104,5 +109,9 @@ export const putDecision = (id: string, decision: Decision | null) =>
   request<CurationItem>(`/items/${id}/decision`, 'PUT', { decision });
 export const postDecisions = (itemIds: string[], decision: 'accept' | 'keep' | 'clear') =>
   request<RunView>('/decisions', 'POST', { itemIds, decision });
+export const addPage = (ref: PageRef) =>
+  request<CurationItem>('/items', 'POST', { wikiId: ref.wikiId, path: ref.path });
+export const sendDirection = (id: string, text: string) =>
+  request<CurationItem>(`/items/${id}/direction`, 'POST', { text });
 export const applyRun = () => request<RunView>('/apply', 'POST');
 export const discardRun = () => request<RunView>('/discard', 'POST');
