@@ -1,6 +1,6 @@
 # Curation: link suggestions for orphan pages (stage 1)
 
-Status: awaiting review
+Status: approved
 
 Stage 2, proposed hubs, is in `2026-12-24-curation-proposed-hubs-design.md`.
 

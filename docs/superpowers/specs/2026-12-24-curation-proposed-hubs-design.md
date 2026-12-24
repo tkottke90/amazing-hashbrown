@@ -1,6 +1,6 @@
 # Curation: proposed hub pages (stage 2)
 
-Status: awaiting review
+Status: approved
 
 Builds on `2026-12-24-curation-orphan-suggestions-design.md`. Not started until stage 1's
 suggestions are good on the user's models.
