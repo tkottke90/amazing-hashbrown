@@ -98,6 +98,10 @@ export const JUDGED_CHECKS = [...RULED_CHECKS, 'page_size'];
 
 const items = RECOMMENDATION_SCHEMA.properties.actions.items;
 
+/** Several instructions reach the model as one numbered direction. */
+export const joinDirections = (texts: string[]) =>
+  texts.length === 1 ? texts[0]! : texts.map((text, i) => `${i + 1}. ${text}`).join('\n');
+
 /** A direction may also ask for a split, which is then worked out separately. */
 export const DIRECTION_SCHEMA = {
   ...RECOMMENDATION_SCHEMA,

@@ -218,8 +218,12 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     await page.setViewportSize({ width: 1100, height: 720 });
     long.recommendation = [{ type: 'add_to_index' }];
     await page.goto('/wiki/curation');
+    const keep = page.getByRole('button', { name: 'Keep as is' });
+    const before = (await keep.boundingBox())!.y;
     await page.getByText('Decisions').click();
     await expect(page.getByText('Not decided yet.')).toBeVisible();
+    // Opening the block must not move the buttons out from under the pointer.
+    expect((await keep.boundingBox())!.y).toBe(before);
     await expect(page.getByRole('heading', { name: /Broken link 12/ })).not.toBeInViewport();
     await page.getByRole('heading', { name: 'Other changes' }).scrollIntoViewIfNeeded();
 

@@ -21,11 +21,11 @@ Each item is one page, source file or unregistered wiki with a problem. Its name
 
 - choose **Accept recommendation**, where there is one
 - choose a change on a card, such as adding a link, repointing a broken one, changing tags, editing the text or deleting the page
-- choose **Keep as is**
+- choose **Keep as is**, which also removes any instructions
 
 Open **Decisions** to see what you have chosen and to undo a choice. **Show text** opens the current page (**Show file** for a source file), and **Open page** takes you to it.
 
-**Accept all** and **Reject all** apply to the items the filters are showing. They only record your choice. **Accept all** skips items that have no recommendation.
+**Accept all** and **Reject all** apply to the items the filters are showing, except pages with instructions. They only record your choice. **Accept all** skips items that have no recommendation.
 
 A kept item comes back in the next run if the problem is still there.
 
@@ -46,7 +46,13 @@ The first part keeps the original file and gains links to the new pages. Links f
 
 ## Tell the agent what to do
 
-Type a direction at the top of a page, such as "remove the 2025 schedule", and choose **Propose change**. You get a new suggestion to accept or ignore. It is never carried out by itself, and it can rewrite text, so read it first.
+Open **Decisions** on a page, type what you want, such as "remove the 2025 schedule", and choose **Add**. This records an instruction and does not call a model. It shows as **Pending**, and you can add more than one or undo any of them.
+
+While instructions are pending, the button at the bottom reads **Draft N instructions**. Choose it and the model drafts the changes, one page at a time. Nothing is written. A page's instructions are drafted together, from your own version of the text if you edited it.
+
+Each drafted page shows **Proposed by the agent** above its other cards. Read it, then choose **Accept** to add the changes to your decisions, or **Reject** to drop them with the instructions. A draft can rewrite text, so read it first. Use **To review** in the status filter to find the pages waiting for you.
+
+If the model fails or proposes nothing, the instruction stays pending and the reason shows under **Decisions**. Choose **Draft** again, or undo the instruction. Drafting stops if the app restarts, and the instructions stay pending.
 
 ## Add a page
 
@@ -54,6 +60,6 @@ Use **Add page** above the list to bring in a page the checks did not report.
 
 ## Apply or discard
 
-**Apply & close** makes the accepted changes and ends the run. Undecided items are left alone. **Discard run** ends it without changing anything.
+**Apply & close** makes the accepted changes and ends the run. It stays unavailable until every instruction has been drafted and reviewed. Undecided items are left alone. **Discard run** ends it without changing anything.
 
 Before changing a wiki, the run copies it into that wiki's `.trash` folder. There is no undo button: to restore a page, copy it back from there. These copies are not removed for you. A page edited after the run checked it is skipped and listed in the results.

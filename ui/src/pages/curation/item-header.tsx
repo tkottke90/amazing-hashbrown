@@ -119,11 +119,31 @@ export function ItemHeader({
         item.note && <p className="line-clamp-3 text-sm text-muted-foreground">{item.note}</p>
       )}
 
-      {/* The buttons sit beside <details>: a summary cannot hold other controls.
-          They wrap below it when the panel is narrow, and never cover it. */}
-      <div className="flex flex-wrap items-start justify-end gap-2">
-        <details className="mr-auto min-w-0 open:basis-full">
-          <summary className="cursor-pointer py-1 text-sm font-medium">
+      {/* The buttons float beside <details>, since a summary cannot hold other
+          controls. A float keeps them still when the block opens, and drops the
+          summary below them, not under them, when the panel is narrow. */}
+      <div className="flow-root">
+        <div className="float-right flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onDecide({ kind: 'keep' })}
+          >
+            Keep as is
+          </Button>
+          {recommendation && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => onDecide(acceptActions(item.decision, recommendation))}
+            >
+              Accept recommendation
+            </Button>
+          )}
+        </div>
+        <details>
+          <summary className="w-fit cursor-pointer py-1 text-sm font-medium">
             Decisions{' '}
             <span
               data-testid="decision-count"
@@ -134,7 +154,7 @@ export function ItemHeader({
                 : actions.length + (instructions?.texts.length ?? 0)}
             </span>
           </summary>
-          <div className="max-h-28 overflow-y-auto pt-1 pl-4 text-sm">
+          <div className="clear-both max-h-28 overflow-y-auto pt-1 pl-4 text-sm">
             {item.decision?.kind === 'keep' && <p>Keep as is.</p>}
             {!item.decision && <p className="text-muted-foreground">Not decided yet.</p>}
             {(actions.length > 0 || instructions) && (
@@ -169,30 +189,11 @@ export function ItemHeader({
             </p>
           )}
           {isPage && (
-            <div className="pt-2 pl-4">
+            <div className="clear-both pt-2 pl-4">
               <InstructionInput onAdd={(text) => onDecide(addInstruction(item.decision, text))} />
             </div>
           )}
         </details>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onDecide({ kind: 'keep' })}
-          >
-            Keep as is
-          </Button>
-          {recommendation && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => onDecide(acceptActions(item.decision, recommendation))}
-            >
-              Accept recommendation
-            </Button>
-          )}
-        </div>
       </div>
     </header>
   );

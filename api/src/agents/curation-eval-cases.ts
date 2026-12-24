@@ -6,6 +6,7 @@ import {
   DIRECTION_SCHEMA,
   RECOMMENDATION_SCHEMA,
   SPLIT_SCHEMA,
+  joinDirections,
   type PromptInput,
   type SplitInput,
 } from './curation-prompt.js';
@@ -239,5 +240,23 @@ export const CURATION_EVAL_CASES: CurationEvalCase[] = [
       'Put the restore steps on their own page.',
     ),
     fieldChecks: [{ path: 'actions.0.type', match: 'equals', value: 'split' }],
+  },
+  {
+    id: 'wcur-010-two-directions',
+    name: 'Carries out every direction it is given',
+    purpose:
+      'Instructions are drafted together. A rewrite that follows only one looks finished and is not.',
+    input: directed(
+      'The 2025 schedule ran weekly on Sundays.\nThe 2026 schedule runs nightly at 02:00.',
+      joinDirections([
+        'Remove the 2025 schedule, it was replaced.',
+        'Say that restores are tested monthly.',
+      ]),
+    ),
+    fieldChecks: [
+      { path: 'actions.0.type', match: 'equals', value: 'rewrite' },
+      { path: 'actions.0.body', match: 'contains', value: '02:00' },
+      { path: 'actions.0.body', match: 'contains', value: 'month' },
+    ],
   },
 ];

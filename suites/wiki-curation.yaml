@@ -1049,3 +1049,137 @@ scenarios:
       - path: actions.0.type
         match: equals
         value: split
+  - id: wcur-010-two-directions
+    name: Carries out every direction it is given
+    purpose: Instructions are drafted together. A rewrite that follows only one
+      looks finished and is not.
+    type: structured
+    outputSchema:
+      title: curation_direction
+      type: object
+      properties:
+        reason:
+          type: string
+        actions:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - add_link
+                  - retarget_link
+                  - remove_link
+                  - delete_this_page
+                  - set_tags
+                  - add_tag
+                  - clear_flags
+                  - rewrite
+                  - split
+              page:
+                type: string
+              link:
+                type: string
+              tags:
+                type: array
+                items:
+                  type: string
+              body:
+                type: string
+              keep:
+                type: string
+            required:
+              - type
+              - page
+              - link
+              - tags
+              - body
+              - keep
+      required:
+        - reason
+        - actions
+    input: >-
+      You are cleaning up a personal wiki. Recommend how to resolve the problems
+      found on one page. A person reviews every recommendation before anything
+      changes.
+
+
+      Rules:
+
+      - Use only page ids listed below. Never invent one.
+
+      - Recommend only what the evidence below supports. An empty actions list
+      is a good answer when you are unsure.
+
+      - Never invent facts.
+
+      - Put one short sentence in reason.
+
+      - In each action, fill the fields its rule shows. Set every other field to
+      an empty string or list.
+
+
+      ## Direction from the user
+
+      1. Remove the 2025 schedule, it was replaced.
+
+      2. Say that restores are tested monthly.
+
+
+      ## Actions you can use to carry it out
+
+      - {"type":"rewrite","body":"<the complete new text of this page>"} to
+      change the text.
+
+      - {"type":"set_tags","tags":[<every tag the page should have>]} to change
+      tags.
+
+      - {"type":"add_link","page":"<id of another page that should link to this
+      one>"}
+
+      - {"type":"retarget_link","link":"<the link text>","page":"<id of the new
+      target>"}
+
+      - {"type":"remove_link","link":"<the link text>"}
+
+      - {"type":"delete_this_page","keep":"<id of the page to point links at, or
+      empty>"}
+
+      - {"type":"split"} to divide this page, or to move part of it to a new
+      page. No new page id is needed: titles and boundaries are chosen in the
+      next step.
+
+
+      ## Page homelab:entities/backups.md
+
+      Title: Backups
+
+      Type: entity
+
+      Tags: none
+
+
+      The 2025 schedule ran weekly on Sundays.
+
+      The 2026 schedule runs nightly at 02:00.
+
+
+      ## Taxonomy
+
+      network, storage
+
+
+      ## Candidate pages
+
+      none
+    fieldChecks:
+      - path: actions.0.type
+        match: equals
+        value: rewrite
+      - path: actions.0.body
+        match: contains
+        value: 02:00
+      - path: actions.0.body
+        match: contains
+        value: month

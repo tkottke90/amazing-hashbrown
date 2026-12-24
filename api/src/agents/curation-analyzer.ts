@@ -9,6 +9,7 @@ import {
   buildCurationPrompt,
   buildSplitPrompt,
   DIRECTION_SCHEMA,
+  joinDirections,
   JUDGED_CHECKS,
   RECOMMENDATION_SCHEMA,
   SPLIT_SCHEMA,
@@ -341,9 +342,6 @@ export async function analyseItem(
   if (result.actions?.some((a) => a.type === 'delete')) return result;
   return { ...result, actions: [...item.recommendation, ...(result.actions ?? [])] };
 }
-
-export const joinDirections = (texts: string[]) =>
-  texts.length === 1 ? texts[0]! : texts.map((text, i) => `${i + 1}. ${text}`).join('\n');
 
 /** A new proposal for what the user asked. Nothing here carries it out. */
 export async function directItem(
