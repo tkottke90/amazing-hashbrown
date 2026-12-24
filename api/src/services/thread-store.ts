@@ -179,6 +179,7 @@ function mapMessageRow(row: RawMessageRow): ThreadMessageRecord {
 // 44-46=WorkspaceStore. 47=threads (active_wiki_id column — mechanical wiki
 // orientation, see
 // docs/superpowers/specs/2026-11-16-chat-wiki-orientation-menu-design.md).
+// 48=observability. 49-51=user evaluations (on an unmerged branch). 52=CurationStore.
 // Check every store's MIGRATIONS array before adding a new one here — a
 // colliding version silently no-ops instead of erroring (BaseStore.runMigrations
 // skips any version already recorded).

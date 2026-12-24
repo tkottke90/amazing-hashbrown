@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import { asyncRoute } from './async-route.js';
 import { getCurationDeps } from '../../services/curation.js';
 import {
   addPageHandler,
@@ -25,47 +26,77 @@ function send<T>(res: Response, result: HandlerResult<T>, status = 200): void {
   res.status(result.status).json({ error: result.error, conflicts: result.conflicts });
 }
 
-curationRouter.post('/runs', async (req: Request, res: Response) => {
-  const result = startRunHandler(await getCurationDeps(), req.body);
-  // Collection carries on after the response; it records its own failures.
-  send(res, result.ok ? { ok: true, data: result.data.run } : result, 201);
-});
+curationRouter.post(
+  '/runs',
+  asyncRoute(async (req: Request, res: Response) => {
+    const result = startRunHandler(await getCurationDeps(), req.body);
+    // Collection carries on after the response; it records its own failures.
+    send(res, result.ok ? { ok: true, data: result.data.run } : result, 201);
+  }),
+);
 
-curationRouter.get('/runs/open', async (_req: Request, res: Response) => {
-  send(res, getOpenRunHandler(await getCurationDeps()));
-});
+curationRouter.get(
+  '/runs/open',
+  asyncRoute(async (_req: Request, res: Response) => {
+    send(res, getOpenRunHandler(await getCurationDeps()));
+  }),
+);
 
-curationRouter.put('/items/:itemId/decision', async (req: Request, res: Response) => {
-  const { itemId } = req.params as { itemId: string };
-  send(res, decideHandler(await getCurationDeps(), itemId, req.body));
-});
+curationRouter.put(
+  '/items/:itemId/decision',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { itemId } = req.params as { itemId: string };
+    send(res, decideHandler(await getCurationDeps(), itemId, req.body));
+  }),
+);
 
-curationRouter.post('/items', async (req: Request, res: Response) => {
-  send(res, await addPageHandler(await getCurationDeps(), req.body), 201);
-});
+curationRouter.post(
+  '/items',
+  asyncRoute(async (req: Request, res: Response) => {
+    send(res, await addPageHandler(await getCurationDeps(), req.body), 201);
+  }),
+);
 
-curationRouter.post('/items/:itemId/direction', async (req: Request, res: Response) => {
-  const { itemId } = req.params as { itemId: string };
-  send(res, await directHandler(await getCurationDeps(), itemId, req.body));
-});
+curationRouter.post(
+  '/items/:itemId/direction',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { itemId } = req.params as { itemId: string };
+    send(res, await directHandler(await getCurationDeps(), itemId, req.body));
+  }),
+);
 
-curationRouter.post('/decisions', async (req: Request, res: Response) => {
-  send(res, bulkDecideHandler(await getCurationDeps(), req.body));
-});
+curationRouter.post(
+  '/decisions',
+  asyncRoute(async (req: Request, res: Response) => {
+    send(res, bulkDecideHandler(await getCurationDeps(), req.body));
+  }),
+);
 
-curationRouter.post('/apply', async (_req: Request, res: Response) => {
-  send(res, await applyHandler(await getCurationDeps()));
-});
+curationRouter.post(
+  '/apply',
+  asyncRoute(async (_req: Request, res: Response) => {
+    send(res, await applyHandler(await getCurationDeps()));
+  }),
+);
 
-curationRouter.post('/discard', async (_req: Request, res: Response) => {
-  send(res, discardHandler(await getCurationDeps()));
-});
+curationRouter.post(
+  '/discard',
+  asyncRoute(async (_req: Request, res: Response) => {
+    send(res, discardHandler(await getCurationDeps()));
+  }),
+);
 
-curationRouter.get('/items/:itemId', async (req: Request, res: Response) => {
-  const { itemId } = req.params as { itemId: string };
-  send(res, await itemDetailHandler(await getCurationDeps(), itemId));
-});
+curationRouter.get(
+  '/items/:itemId',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { itemId } = req.params as { itemId: string };
+    send(res, await itemDetailHandler(await getCurationDeps(), itemId));
+  }),
+);
 
-curationRouter.get('/pages', async (_req: Request, res: Response) => {
-  send(res, await listPagesHandler(await getCurationDeps()));
-});
+curationRouter.get(
+  '/pages',
+  asyncRoute(async (_req: Request, res: Response) => {
+    send(res, await listPagesHandler(await getCurationDeps()));
+  }),
+);

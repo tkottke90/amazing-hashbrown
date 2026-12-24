@@ -53,9 +53,12 @@ export interface CurationItem extends ItemDraft {
   updatedAt: string;
 }
 
+// Version numbers are shared by every store on the database, and a number that
+// is already recorded is skipped. 49-51 are used by the user-evaluations store on
+// another branch, so curation starts at 52.
 const MIGRATIONS: DbMigration[] = [
   {
-    version: 49,
+    version: 52,
     sql: `
       CREATE TABLE IF NOT EXISTS curation_runs (
         id          TEXT PRIMARY KEY,
@@ -82,17 +85,12 @@ const MIGRATIONS: DbMigration[] = [
         recommendation  TEXT,
         decision        TEXT,
         apply_result    TEXT,
+        note            TEXT,
+        analysed_at     TEXT,
         created_at      TEXT NOT NULL,
         updated_at      TEXT NOT NULL,
         UNIQUE (run_id, wiki_id, path)
       );
-    `,
-  },
-  {
-    version: 50,
-    sql: `
-      ALTER TABLE curation_items ADD COLUMN note TEXT;
-      ALTER TABLE curation_items ADD COLUMN analysed_at TEXT;
     `,
   },
 ];
