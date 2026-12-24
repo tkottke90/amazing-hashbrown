@@ -124,7 +124,7 @@ const DIRECTED = [
   '- {"type":"retarget_link","link":"<the link text>","page":"<id of the new target>"}',
   '- {"type":"remove_link","link":"<the link text>"}',
   '- {"type":"delete_this_page","keep":"<id of the page to point links at, or empty>"}',
-  '- {"type":"split"} to divide this page into several.',
+  '- {"type":"split"} to divide this page, or to move part of it to a new page. No new page id is needed: titles and boundaries are chosen in the next step.',
 ].join('\n');
 
 export const SPLIT_SCHEMA = {

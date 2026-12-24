@@ -888,7 +888,9 @@ scenarios:
       - {"type":"delete_this_page","keep":"<id of the page to point links at, or
       empty>"}
 
-      - {"type":"split"} to divide this page into several.
+      - {"type":"split"} to divide this page, or to move part of it to a new
+      page. No new page id is needed: titles and boundaries are chosen in the
+      next step.
 
 
       ## Page homelab:entities/backups.md
@@ -1014,7 +1016,9 @@ scenarios:
       - {"type":"delete_this_page","keep":"<id of the page to point links at, or
       empty>"}
 
-      - {"type":"split"} to divide this page into several.
+      - {"type":"split"} to divide this page, or to move part of it to a new
+      page. No new page id is needed: titles and boundaries are chosen in the
+      next step.
 
 
       ## Page homelab:entities/backups.md
