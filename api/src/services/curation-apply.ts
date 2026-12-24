@@ -23,6 +23,7 @@ const PHASES: CurationAction['type'][] = [
   'set_metadata',
   'accept_source',
   'delete',
+  'move',
   'add_to_index',
 ];
 
@@ -44,6 +45,17 @@ export function findConflicts(items: Accepted[]): string[] {
     items.filter((i) => i.actions.some((a) => a.type === 'delete')).map(keyOf),
   );
   const tagChanges = new Map<string, string>();
+  const leaving = new Set<string>();
+  const arriving = new Set<string>();
+  for (const item of items) {
+    for (const action of item.actions) {
+      if (action.type !== 'move') continue;
+      leaving.add(keyOf(item));
+      const landing = keyOf({ wikiId: action.to, path: item.path });
+      if (arriving.has(landing)) conflicts.add(`Two pages are being moved to ${landing}.`);
+      arriving.add(landing);
+    }
+  }
 
   for (const item of items) {
     const name = keyOf(item);
@@ -67,6 +79,9 @@ export function findConflicts(items: Accepted[]): string[] {
       for (const ref of refs) {
         if (deleted.has(keyOf(ref))) {
           conflicts.add(`${name} links to ${keyOf(ref)}, which is being deleted.`);
+        }
+        if (leaving.has(keyOf(ref))) {
+          conflicts.add(`${name} links to ${keyOf(ref)}, which is being moved.`);
         }
       }
       if (action.type === 'set_metadata') {
@@ -118,6 +133,35 @@ async function rewriteEverywhere(
   }
 }
 
+/** Copy a page to another wiki, repoint every link to it, then trash the original. */
+async function movePage(
+  deps: ApplyDeps,
+  from: PageRef,
+  to: string,
+  dropTags: string[],
+): Promise<void> {
+  if (!deps.registry.list().some((w) => w.id === to)) throw new Error(`There is no wiki "${to}".`);
+  if (deps.isArchived(to)) throw new Error(`The wiki "${to}" is archived.`);
+  const source = await requirePage(deps, from);
+  const destination = await deps.registry.load(to);
+  const page = await source.exportPage(from.path, to, dropTags);
+  // Before the taxonomy changes, so a refused move writes nothing.
+  const problem = await destination.importProblem(page);
+  if (problem) throw new Error(problem);
+
+  const known = new Set(destination.tags());
+  for (const tag of page.tags.filter((t) => !known.has(t.toLowerCase()))) {
+    await destination.editTaxonomy({ op: 'add', tag });
+  }
+  await destination.importPage(page);
+  try {
+    await rewriteEverywhere(deps, from, { wikiId: to, path: from.path });
+    await source.deletePage(from.path);
+  } catch (err) {
+    throw new Error(`The page is now in both wikis: ${(err as Error).message}`);
+  }
+}
+
 /**
  * Check every accepted item against the file it was analysed from, back up,
  * then make the changes phase by phase. Returns a result for each item id.
@@ -148,10 +192,11 @@ export async function applyAccepted(
     }
   }
 
-  // A delete or a type change can edit links in any wiki, so back them all up.
+  // A delete, move or type change can edit links in any wiki, so back them all up.
   const actions = live.flatMap((i) => i.actions);
   const reachesAll = actions.some(
-    (a) => a.type === 'delete' || (a.type === 'set_metadata' && a.metadata.type),
+    (a) =>
+      a.type === 'delete' || a.type === 'move' || (a.type === 'set_metadata' && a.metadata.type),
   );
   const registered = deps.registry.list().map((w) => w.id);
   const touched = reachesAll
@@ -227,6 +272,10 @@ export async function applyAccepted(
         await requirePage(deps, self);
         await rewriteEverywhere(deps, self, replacement);
         await wiki.deletePage(self.path);
+        return;
+      }
+      case 'move': {
+        await movePage(deps, self, action.to, action.dropTags);
         return;
       }
       case 'add_to_index':

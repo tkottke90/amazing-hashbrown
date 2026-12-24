@@ -73,6 +73,12 @@ export const CurationActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('add_to_index') }),
   z.strictObject({ type: z.literal('accept_source') }),
   z.strictObject({ type: z.literal('register_domain') }),
+  // To another wiki, at the same path. Chosen by the user, never by the model.
+  z.strictObject({
+    type: z.literal('move'),
+    to: z.string().min(1),
+    dropTags: z.array(z.string()).max(100),
+  }),
 ]);
 
 /** What the user asked in words. The model drafts it; only the user accepts it. */
@@ -96,7 +102,15 @@ export const DecisionSchema = z.discriminatedUnion('kind', [
     })
     .refine((d) => d.actions.length > 0 || d.instructions || d.deferred?.length, {
       message: 'Choose an action or give an instruction.',
-    }),
+    })
+    .refine(
+      (d) => {
+        if (d.instructions?.draft?.actions.some((a) => a.type === 'move')) return false;
+        if (!d.actions.some((a) => a.type === 'move')) return true;
+        return d.actions.length === 1 && !d.instructions && !d.deferred?.length;
+      },
+      { message: 'A move cannot be combined with anything else.' },
+    ),
   z.strictObject({ kind: z.literal('keep') }),
 ]);
 
@@ -118,6 +132,7 @@ const TARGET_OF: Record<CurationAction['type'], TargetKind> = {
   add_to_index: 'page',
   accept_source: 'source',
   register_domain: 'wiki',
+  move: 'page',
 };
 
 /** Why these actions cannot be decided on this item, or null when they can. */

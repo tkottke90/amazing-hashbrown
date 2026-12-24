@@ -12,6 +12,7 @@ import {
   getOpenRunHandler,
   itemDetailHandler,
   listPagesHandler,
+  moveTargetsHandler,
   startRunHandler,
   type HandlerResult,
 } from './curation.handlers.js';
@@ -92,6 +93,14 @@ curationRouter.get(
   asyncRoute(async (req: Request, res: Response) => {
     const { itemId } = req.params as { itemId: string };
     send(res, await itemDetailHandler(await getCurationDeps(), itemId));
+  }),
+);
+
+curationRouter.get(
+  '/items/:itemId/move',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { itemId } = req.params as { itemId: string };
+    send(res, await moveTargetsHandler(await getCurationDeps(), itemId));
   }),
 );
 

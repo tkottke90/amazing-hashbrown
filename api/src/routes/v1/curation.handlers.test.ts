@@ -15,6 +15,7 @@ import {
   getOpenRunHandler,
   itemDetailHandler,
   listPagesHandler,
+  moveTargetsHandler,
   recoverRuns,
   startRunHandler,
   type CurationDeps,
@@ -780,6 +781,113 @@ describe('routes/v1/curation.handlers', () => {
       discardHandler(deps);
       if (started.ok) await started.data.collected;
       expect(aborted).to.equal(true);
+    });
+  });
+
+  describe('moving a page', () => {
+    const move = (to: string, dropTags: string[] = []) => ({ type: 'move', to, dropTags });
+    const decide = (target: CurationItem, decision: unknown) =>
+      decideHandler(deps, target.id, { decision });
+
+    async function nas() {
+      await homelab.editTaxonomy({ op: 'add', tag: 'keep-me' });
+      await homelab.editTaxonomy({ op: 'add', tag: 'junk' });
+      await page(homelab, 'Rack');
+      await homelab.commitPage({
+        type: 'entity',
+        title: 'Nas',
+        tags: ['dns', 'keep-me', 'junk'],
+        sources: [],
+        body: 'on the [[entities/rack]]',
+      });
+      await page(homelab, 'Ref', 'see [[entities/nas]]');
+      await page(other, 'Remote', 'see [[homelab:entities/nas]]');
+    }
+
+    // Nothing is wrong with the page, so the user adds it to the run.
+    async function startWithNas() {
+      const items = await start();
+      const added = await addPageHandler(deps, { wikiId: 'homelab', path: 'entities/nas.md' });
+      if (!added.ok) throw new Error(added.error);
+      return { items, target: added.data };
+    }
+
+    it('lists where a page can go and what it would bring [orchestration]', async () => {
+      await nas();
+      const { target } = await startWithNas();
+      const result = await moveTargetsHandler(deps, target.id);
+      expect(result).to.deep.equal({
+        ok: true,
+        data: {
+          targets: [{ wikiId: 'other', unknownTags: ['keep-me', 'junk'], problem: null }],
+        },
+      });
+      archived.add('other');
+      const none = await moveTargetsHandler(deps, target.id);
+      expect(none.ok && none.data.targets).to.deep.equal([]);
+    });
+
+    it('moves the page, its kept tags and every link to it [orchestration]', async () => {
+      await nas();
+      const { target } = await startWithNas();
+      accept(target, move('other', ['junk']));
+      const { run } = await apply();
+
+      expect(run?.status).to.equal('applied');
+      expect(deps.store.getItem(target.id)?.result).to.deep.equal({ status: 'applied' });
+      expect(await homelab.pageHash('entities/nas.md')).to.equal(null);
+      expect(read(other, 'entities/nas.md')).to.contain('[[homelab:entities/rack]]');
+      expect(read(other, 'entities/nas.md')).to.not.contain('junk');
+      expect((await deps.registry.load('other')).tags())
+        .to.include('keep-me')
+        .and.not.include('junk');
+      expect(read(homelab, 'entities/ref.md')).to.contain('[[other:entities/nas]]');
+      expect(read(other, 'entities/remote.md')).to.contain('[[entities/nas]]');
+      expect(read(other, 'index.md')).to.contain('[[entities/nas|Nas]]');
+      expect(read(homelab, 'index.md')).to.not.contain('[[entities/nas|');
+    });
+
+    it('writes nothing when the destination already has the page [orchestration]', async () => {
+      await nas();
+      await page(other, 'Nas', 'theirs');
+      const { target } = await startWithNas();
+      accept(target, move('other'));
+      await apply();
+
+      expect(deps.store.getItem(target.id)?.result?.status).to.equal('failed');
+      expect(read(other, 'entities/nas.md')).to.contain('theirs');
+      expect(await homelab.pageHash('entities/nas.md')).to.not.equal(null);
+      expect((await deps.registry.load('other')).tags()).to.not.include('keep-me');
+    });
+
+    it('refuses a move with nowhere to go, or with anything beside it [unit]', async () => {
+      await nas();
+      const { target } = await startWithNas();
+      const alone = (action: unknown) => ({ kind: 'accept', actions: [action] });
+      for (const decision of [
+        alone(move('homelab')),
+        alone(move('nowhere')),
+        { kind: 'accept', actions: [move('other'), { type: 'add_to_index' }] },
+        { kind: 'accept', actions: [move('other')], deferred: ['index:x'] },
+        { kind: 'accept', actions: [move('other')], instructions: { texts: ['x'] } },
+      ]) {
+        expect(decide(target, decision), JSON.stringify(decision)).to.include({ status: 400 });
+      }
+      archived.add('other');
+      expect(decide(target, alone(move('other')))).to.include({ status: 400 });
+    });
+
+    it('blocks apply when another decision links to the moving page [orchestration]', async () => {
+      await nas();
+      const { items, target } = await startWithNas();
+      accept(target, move('other'));
+      accept(item(items, 'entities/ref.md'), {
+        type: 'add_link',
+        from: ref('entities/nas.md'),
+        to: ref('entities/ref.md'),
+      });
+      const result = await applyHandler(deps);
+      expect(result).to.include({ ok: false, status: 409 });
     });
   });
 });

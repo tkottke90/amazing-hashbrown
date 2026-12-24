@@ -15,6 +15,7 @@ import {
   actionsProblem,
   DecisionSchema,
   PageRefSchema,
+  type CurationAction,
   type Instructions,
 } from '../../services/curation-actions.js';
 import { acceptedItems, applyAccepted, findConflicts } from '../../services/curation-apply.js';
@@ -206,6 +207,23 @@ function openForDecisions(deps: CurationDeps): CurationRun | null {
   return run && run.status !== 'applying' ? run : null;
 }
 
+/** Why a chosen move has nowhere to go, or null. */
+function moveProblem(
+  deps: CurationDeps,
+  item: CurationItem,
+  actions: CurationAction[],
+): string | null {
+  for (const action of actions) {
+    if (action.type !== 'move') continue;
+    if (action.to === item.wikiId) return 'The page is already in that wiki.';
+    if (!deps.registry.list().some((w) => w.id === action.to)) {
+      return `There is no wiki "${action.to}".`;
+    }
+    if (deps.isArchived(action.to)) return `The wiki "${action.to}" is archived.`;
+  }
+  return null;
+}
+
 export function decideHandler(
   deps: CurationDeps,
   itemId: string,
@@ -224,7 +242,9 @@ export function decideHandler(
       return fail(400, 'Only a page can be given an instruction.');
     }
     const drafted = decision.instructions?.draft?.actions ?? [];
-    const problem = actionsProblem(item, [...decision.actions, ...drafted]);
+    const problem =
+      actionsProblem(item, [...decision.actions, ...drafted]) ??
+      moveProblem(deps, item, decision.actions);
     if (problem) return fail(400, problem);
   }
   deps.store.setDecision(itemId, decision);
@@ -470,4 +490,39 @@ export async function listPagesHandler(deps: CurationDeps): Promise<HandlerResul
     }
   }
   return ok(out);
+}
+
+export interface MoveTarget {
+  wikiId: string;
+  /** Tags on the page that the wiki does not list. */
+  unknownTags: string[];
+  /** Why the page cannot go there, or null. */
+  problem: string | null;
+}
+
+/** Where a page could be moved to, and what moving it there would involve. */
+export async function moveTargetsHandler(
+  deps: CurationDeps,
+  itemId: string,
+): Promise<HandlerResult<{ targets: MoveTarget[] }>> {
+  const item = deps.store.getItem(itemId);
+  if (!item) return fail(404, `Item "${itemId}" not found.`);
+  if (item.targetKind !== 'page') return fail(400, 'Only a page can be moved.');
+  const source = await deps.registry.load(item.wikiId);
+  if ((await source.pageHash(item.path)) === null) {
+    return fail(404, `${item.path} is no longer there.`);
+  }
+  const targets: MoveTarget[] = [];
+  for (const { id } of deps.registry.list()) {
+    if (id === item.wikiId || deps.isArchived(id)) continue;
+    const wiki = await deps.registry.load(id);
+    const page = await source.exportPage(item.path, id);
+    const known = new Set(wiki.tags());
+    targets.push({
+      wikiId: id,
+      unknownTags: page.tags.filter((tag) => !known.has(tag.toLowerCase())),
+      problem: await wiki.importProblem(page),
+    });
+  }
+  return ok({ targets });
 }
