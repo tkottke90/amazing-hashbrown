@@ -26,6 +26,8 @@ export const PART_COLORS = [
 const SMALL = 'rounded border border-border px-2 text-xs disabled:opacity-40';
 
 interface SplitProps {
+  /** The footer's button; a proposal is saved, not accepted. */
+  saveLabel?: string;
   initial: Segment[];
   lines: string[];
   taxonomy: string[];
@@ -54,7 +56,13 @@ export function SplitModal({
   );
 }
 
-function SplitEditor({ initial, lines, taxonomy, onAccept }: SplitProps) {
+function SplitEditor({
+  initial,
+  lines,
+  taxonomy,
+  onAccept,
+  saveLabel = 'Save and accept',
+}: SplitProps) {
   const { close } = useDialog();
   // The start of the part whose form is open. Boundaries are frozen meanwhile,
   // because moving one would throw away what is being typed.
@@ -211,7 +219,7 @@ function SplitEditor({ initial, lines, taxonomy, onAccept }: SplitProps) {
             onAccept(toParts(list, total));
           }}
         >
-          Save and accept
+          {saveLabel}
         </Button>
       </div>
     </div>

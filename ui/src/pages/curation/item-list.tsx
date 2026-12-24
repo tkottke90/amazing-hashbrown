@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 import type { CurationItem } from '@/services/curation-api';
-import { itemKind } from './draft';
+import { itemKind, itemState, type ItemState } from './draft';
 
 const UNREGISTERED = 'Unregistered wikis';
 
@@ -14,10 +14,16 @@ export function groupItems(items: CurationItem[]): [string, CurationItem[]][] {
   return [...groups];
 }
 
+const MARKS: Record<ItemState, [string, string]> = {
+  accept: ['✓', 'Accepted'],
+  keep: ['–', 'Kept'],
+  pending: ['…', 'Pending'],
+  review: ['?', 'To review'],
+  undecided: ['●', 'Undecided'],
+};
+
 function mark(item: CurationItem): [string, string] {
-  if (item.decision?.kind === 'accept') return ['✓', 'Accepted'];
-  if (item.decision?.kind === 'keep') return ['–', 'Kept'];
-  return ['●', 'Undecided'];
+  return MARKS[itemState(item.decision)];
 }
 
 export function ItemList({

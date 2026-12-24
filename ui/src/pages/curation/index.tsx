@@ -3,7 +3,13 @@ import { useEffect } from 'preact/hooks';
 import { useSignal } from '@preact/signals';
 import { Layout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
-import { curationItems, curationLoaded, curationRun, refreshCuration } from '@/hooks/use-curation';
+import {
+  curationDrafting,
+  curationItems,
+  curationLoaded,
+  curationRun,
+  refreshCuration,
+} from '@/hooks/use-curation';
 import { useTitle } from '@/hooks/use-title';
 import { showToast } from '@/lib/toast';
 import {
@@ -11,6 +17,7 @@ import {
   applyRun,
   CurationError,
   discardRun,
+  draftInstructions,
   fetchPageOptions,
   postDecisions,
   putDecision,
@@ -20,14 +27,15 @@ import {
   type PageRef,
 } from '@/services/curation-api';
 import { FIELD, PagePicker } from './controls';
-import { checkLabel } from './draft';
+import { checkLabel, itemState, type ItemState } from './draft';
 import { ItemDetail } from './item-detail';
 import { ItemList } from './item-list';
+import { RunActions } from './run-actions';
 
-type StateFilter = 'all' | 'undecided' | 'accept' | 'keep';
+type StateFilter = 'all' | ItemState;
 
 const matchesState = (item: CurationItem, state: StateFilter) =>
-  state === 'all' || (item.decision?.kind ?? 'undecided') === state;
+  state === 'all' || itemState(item.decision) === state;
 
 function replaceItem(next: CurationItem) {
   curationItems.value = curationItems.value.map((i) => (i.id === next.id ? next : i));
@@ -155,6 +163,16 @@ export function CurationView(_props: { path?: string }) {
     }
   }
 
+  async function draft() {
+    try {
+      await draftInstructions();
+    } catch (err) {
+      showToast('error', (err as Error).message);
+    }
+    // Asked again, not taken from the reply, which may be older than a broadcast.
+    await refreshCuration();
+  }
+
   async function confirm() {
     busy.value = true;
     problems.value = [];
@@ -221,6 +239,7 @@ export function CurationView(_props: { path?: string }) {
                   <option value="undecided">Undecided</option>
                   <option value="accept">Accepted</option>
                   <option value="keep">Kept</option>
+                  <option value="review">To review</option>
                 </select>
               </div>
               <PagePicker
@@ -275,6 +294,8 @@ export function CurationView(_props: { path?: string }) {
           <div className="flex items-center gap-3">
             <span className="flex-1 text-sm text-muted-foreground">
               {count('accept')} accepted · {count('keep')} kept · {count('undecided')} undecided
+              {count('pending') > 0 && ` · ${count('pending')} pending`}
+              {count('review') > 0 && ` · ${count('review')} to review`}
             </span>
             {confirming.value ? (
               <>
@@ -305,14 +326,13 @@ export function CurationView(_props: { path?: string }) {
                 >
                   Discard run
                 </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={run.status !== 'ready'}
-                  onClick={() => (confirming.value = 'apply')}
-                >
-                  Apply &amp; close
-                </Button>
+                <RunActions
+                  status={run.status}
+                  drafting={curationDrafting.value}
+                  items={items}
+                  onDraft={() => void draft()}
+                  onApply={() => (confirming.value = 'apply')}
+                />
               </>
             )}
           </div>

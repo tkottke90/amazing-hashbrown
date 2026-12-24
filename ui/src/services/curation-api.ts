@@ -120,5 +120,6 @@ export const postDecisions = (itemIds: string[], decision: 'accept' | 'keep' | '
   request<RunView>('/decisions', 'POST', { itemIds, decision });
 export const addPage = (ref: PageRef) =>
   request<CurationItem>('/items', 'POST', { wikiId: ref.wikiId, path: ref.path });
+export const draftInstructions = () => request<RunView>('/draft', 'POST');
 export const applyRun = () => request<RunView>('/apply', 'POST');
 export const discardRun = () => request<RunView>('/discard', 'POST');

@@ -40,6 +40,12 @@ const suite: TestSuite = {
       expectedOutcome: 'The page name and decisions stay in view, and the text opens in a dialog',
       test: () => {},
     },
+    {
+      tags: ['@user-workflow'],
+      action: 'Give the agent an instruction, draft it, accept the draft and apply',
+      expectedOutcome: 'No model is asked until Draft, and nothing is applied before Accept',
+      test: () => {},
+    },
   ],
 };
 
@@ -231,5 +237,58 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     await expect(dialog.getByText('Line 1 of the NAS', { exact: true })).toBeInViewport();
     await dialog.getByText('Line 200 of the NAS').scrollIntoViewIfNeeded();
     await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport();
+  });
+
+  test('a user instructs the agent and reviews what it drafted', async ({ page }) => {
+    const target = item('e', 'entities/nas.md', 'orphans', null);
+    const seen = { drafts: 0, applied: 0 };
+    type Instructed = { actions: unknown[]; instructions: { texts: string[]; draft?: unknown } };
+    await page.route('**/api/v1/wiki/domains', (route: Route) => route.fulfill({ json: [] }));
+    await page.route('**/api/v1/curation/**', (route: Route) => {
+      const path = new URL(route.request().url()).pathname.replace('/api/v1/curation', '');
+      const view = { run: RUN, items: [target], drafting: false };
+      if (path === '/runs/open') return route.fulfill({ json: view });
+      if (path === '/pages') return route.fulfill({ json: [] });
+      if (path === '/draft') {
+        seen.drafts++;
+        (target.decision as Instructed).instructions.draft = {
+          actions: [{ type: 'replace_content', body: 'Drafted by the agent' }],
+          note: 'Removed the old schedule.',
+        };
+        return route.fulfill({ status: 202, json: view });
+      }
+      if (path === '/apply') {
+        seen.applied++;
+        return route.fulfill({ json: view });
+      }
+      if (path === '/items/e/decision') {
+        target.decision = (route.request().postDataJSON() as { decision: unknown }).decision;
+        return route.fulfill({ json: target });
+      }
+      return route.fulfill({ json: { content: 'text', frontmatter: {}, taxonomy: [] } });
+    });
+
+    await page.goto('/wiki/curation');
+    await page.getByText('Decisions').click();
+    await page.getByLabel('Instruction for the agent').fill('remove the 2025 schedule');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByText('Pending: “remove the 2025 schedule”')).toBeVisible();
+    expect(seen.drafts).toBe(0);
+
+    await page.getByRole('button', { name: 'Draft 1 instruction' }).click();
+    await expect(page.getByText('Drafted by the agent')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Apply & close' })).toBeDisabled();
+
+    await page.getByRole('button', { name: 'Accept', exact: true }).click();
+    await expect(page.getByText('1 accepted · 0 kept · 0 undecided')).toBeVisible();
+    await page.getByRole('button', { name: 'Apply & close' }).click();
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+
+    await expect(page.getByRole('heading', { name: 'Curation applied' })).toBeVisible();
+    expect(seen).toEqual({ drafts: 1, applied: 1 });
+    expect(target.decision).toEqual({
+      kind: 'accept',
+      actions: [{ type: 'replace_content', body: 'Drafted by the agent' }],
+    });
   });
 });

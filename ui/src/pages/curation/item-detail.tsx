@@ -14,6 +14,7 @@ import { currentActions, draftTags, toDecision, withAction } from './draft';
 import { FindingCard } from './finding-card';
 import { ItemHeader } from './item-header';
 import { bodyLines, fromParts, type Segment } from './split-draft';
+import { ProposalCard } from './proposal-card';
 import { SplitCard } from './split-card';
 import { SplitModal } from './split-editor';
 
@@ -77,6 +78,13 @@ export function ItemDetail({
               {error.value}
             </p>
           )}
+
+          <ProposalCard
+            name={item.path}
+            decision={item.decision}
+            detail={detail.value}
+            onDecide={onDecide}
+          />
 
           {rewrite?.type === 'replace_content' && (
             <Card title="Proposed text">
