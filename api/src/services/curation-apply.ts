@@ -16,6 +16,8 @@ const PHASES: CurationAction['type'][] = [
   'register_domain',
   'taxonomy',
   'replace_content',
+  // After content and before links, so a new link lands on the kept part.
+  'split',
   'add_link',
   'retarget_link',
   'set_metadata',
@@ -44,6 +46,14 @@ export function findConflicts(items: Accepted[]): string[] {
     const name = keyOf(item);
     if (deleted.has(name) && item.actions.length > 1) {
       conflicts.add(`${name} is being deleted and also changed.`);
+    }
+    // A split is decided against line numbers, and moves links off the page.
+    const moved = ['replace_content', 'retarget_link'];
+    if (
+      item.actions.some((a) => a.type === 'split') &&
+      item.actions.some((a) => moved.includes(a.type))
+    ) {
+      conflicts.add(`${name} is being split and its text or links also changed.`);
     }
     const fields = new Map<string, string>();
     for (const action of item.actions) {
@@ -161,6 +171,9 @@ export async function applyAccepted(
     switch (action.type) {
       case 'taxonomy':
         await wiki.editTaxonomy(action.change);
+        return;
+      case 'split':
+        await wiki.splitPage(self.path, action.parts);
         return;
       case 'replace_content':
         await wiki.updatePage(self.path, { body: action.body });

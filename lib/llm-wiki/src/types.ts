@@ -204,6 +204,12 @@ export interface PageRef {
   path: string;
 }
 
+/** One run of body lines in a split: a page to make, or lines to drop. Line
+ *  numbers count from 1 over the body, both ends included. */
+export type SplitPart = { start: number; end: number } & (
+  { drop: true } | { drop?: false; title: string; type: PageType; tags: string[]; text?: string }
+);
+
 export type TaxonomyChange =
   | { op: 'add'; tag: string }
   | { op: 'rename'; from: string; to: string }

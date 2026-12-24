@@ -128,4 +128,73 @@ describe('LlmWiki curation edits', () => {
     expect(await read(wiki, `${rel}/entities/router.md`)).to.contain('Router');
     expect(await rejects(() => read(wiki, `${rel}/.trash`))).to.equal(true);
   });
+
+  describe('splitPage', () => {
+    const BODY = ['intro', 'about disks', 'replace a disk', 'old notes'].join('\n');
+    const part = (start: number, end: number, title: string, type = 'concept' as const) => ({
+      start,
+      end,
+      title,
+      type,
+      tags: [],
+    });
+    const first = (end: number) => ({ ...part(1, end, 'Nas'), type: 'entity' as const });
+    const lines = async (wiki: LlmWiki, rel: string) =>
+      (await wiki.readPage(rel)).content.split('\n').map((l) => l.trim());
+
+    it('puts every line in one page or drops it, and links the new pages [unit]', async () => {
+      const wiki = await newWiki();
+      await add(wiki, 'Nas', BODY);
+      const made = await wiki.splitPage('entities/nas.md', [
+        first(1),
+        part(2, 3, 'Disks'),
+        { start: 4, end: 4, drop: true },
+      ]);
+      expect(made).to.deep.equal(['concepts/disks.md']);
+      expect(await lines(wiki, 'concepts/disks.md')).to.include.members([
+        'about disks',
+        'replace a disk',
+      ]);
+      const kept = (await lines(wiki, 'entities/nas.md')).join('\n');
+      expect(kept)
+        .to.contain('intro')
+        .and.match(/\[\[(concepts\/)?disks\]\]/);
+      expect(kept).to.not.contain('about disks').and.not.contain('old notes');
+      expect(await read(wiki, 'index.md')).to.match(/\[\[(concepts\/)?disks\|Disks\]\]/);
+    });
+
+    it('uses the text the user edited in place of the lines [unit]', async () => {
+      const wiki = await newWiki();
+      await add(wiki, 'Nas', 'one\ntwo');
+      await wiki.splitPage('entities/nas.md', [
+        first(1),
+        { ...part(2, 2, 'Disks'), text: 'rewritten by hand' },
+      ]);
+      expect(await lines(wiki, 'concepts/disks.md')).to.include('rewritten by hand');
+    });
+
+    it('writes nothing when a line is not covered [unit]', async () => {
+      const wiki = await newWiki();
+      await add(wiki, 'Nas', BODY);
+      const before = await read(wiki, 'entities/nas.md');
+      expect(
+        await rejects(() => wiki.splitPage('entities/nas.md', [first(1), part(3, 4, 'Disks')])),
+      ).to.equal(true);
+      expect(await read(wiki, 'entities/nas.md')).to.equal(before);
+    });
+
+    it('writes nothing when a new page would overwrite one [unit]', async () => {
+      const wiki = await newWiki();
+      await add(wiki, 'Nas', BODY);
+      await wiki.commitPage({ type: 'concept', title: 'Disks', tags: [], sources: [], body: 'x' });
+      const before = await read(wiki, 'entities/nas.md');
+      expect(
+        await rejects(() =>
+          wiki.splitPage('entities/nas.md', [first(1), part(2, 2, 'Fans'), part(3, 4, 'Disks')]),
+        ),
+      ).to.equal(true);
+      expect(await read(wiki, 'entities/nas.md')).to.equal(before);
+      expect(await rejects(() => wiki.readPage('concepts/fans.md'))).to.equal(true);
+    });
+  });
 });

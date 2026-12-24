@@ -23,6 +23,7 @@ import type {
   PageInput,
   PageRef,
   TaxonomyChange,
+  SplitPart,
   RankedResult,
   SemanticSearchOptions,
   Warning,
@@ -1123,6 +1124,72 @@ export class LlmWiki {
       INDEX_FILE,
       nav.setIndexMeta(index, { today: isoToday(), totalPages: paths.length }),
     );
+  }
+
+  /**
+   * Split a page by lines. The first part keeps the path, and links to the
+   * rest. Every line lands in exactly one part, so nothing is lost silently.
+   * Returns the new pages. Nothing is written if any part is invalid.
+   */
+  async splitPage(relPath: string, parts: SplitPart[]): Promise<string[]> {
+    this.assertContentPath(relPath);
+    await this.assertNotArchived();
+    const { data, body } = fm.parse(await fs.readFile(this.abs(relPath), 'utf8'));
+    // Trailing blank lines are not lines a person can see or assign.
+    const lines = body.trimEnd().split('\n');
+
+    let next = 1;
+    for (const part of parts) {
+      if (part.start !== next || part.end < part.start) {
+        throw new Error(`splitPage: the parts must cover every line once (line ${next}).`);
+      }
+      next = part.end + 1;
+    }
+    if (next !== lines.length + 1) {
+      throw new Error(`splitPage: the parts must cover all ${lines.length} lines.`);
+    }
+    const [first, ...rest] = parts;
+    if (!first || first.drop) throw new Error('splitPage: the first part cannot be dropped.');
+    if (first.type !== String(data.type)) {
+      throw new Error('splitPage: the first part keeps its type, since it keeps its path.');
+    }
+
+    const textOf = (part: SplitPart & { text?: string }) =>
+      part.text ?? lines.slice(part.start - 1, part.end).join('\n');
+    const today = isoToday();
+    const taken = new Set([relPath]);
+    const made: { rel: string; part: Extract<SplitPart, { title: string }> }[] = [];
+    for (const part of rest) {
+      if (part.drop) continue;
+      const asOf = part.type === 'episode' ? today : undefined;
+      const rel = pagePathFor(part.type, part.title, asOf);
+      this.assertContentPath(rel);
+      if (taken.has(rel) || (await this.readRawOrNull(rel)) !== null) {
+        throw new Error(`splitPage: ${rel} already exists.`);
+      }
+      taken.add(rel);
+      made.push({ rel, part });
+    }
+
+    for (const { rel, part } of made) {
+      await this.commitPage({
+        relPath: rel,
+        type: part.type,
+        title: part.title,
+        tags: part.tags,
+        sources: asStringArray(data.sources),
+        body: textOf(part),
+      });
+    }
+    const related = made.map(({ rel }) => `[[${pageStem(rel)}]]`);
+    const kept = textOf(first);
+    await this.updatePage(relPath, {
+      body: related.length
+        ? related.reduce((text, link) => insertRelatedLink(text, link), kept)
+        : kept,
+      metadata: { title: first.title, tags: first.tags },
+    });
+    return made.map((m) => m.rel);
   }
 
   /** Add, rename or remove a tag in SCHEMA.md. Rename and remove also retag

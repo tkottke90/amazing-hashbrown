@@ -1,7 +1,6 @@
 // The changes a curation decision can ask for. One member per action, each
 // with its own shape: see "Decisions and actions" in
-// docs/superpowers/specs/2026-12-23-wiki-curation-design.md. Split is not here
-// yet.
+// docs/superpowers/specs/2026-12-23-wiki-curation-design.md.
 import { z } from 'zod';
 import { WIKI_SUBDIRS } from '@tkottke90/llm-wiki';
 
@@ -37,6 +36,21 @@ export const MetadataSchema = z
   .partial()
   .refine((value) => Object.keys(value).length > 0, 'Name at least one field');
 
+const lineRange = { start: z.number().int().min(1), end: z.number().int().min(1) };
+
+// Line numbers count from 1 over the page body. `text` is only ever the user's.
+export const SplitPartSchema = z.union([
+  z.strictObject({ ...lineRange, drop: z.literal(true) }),
+  z.strictObject({
+    ...lineRange,
+    drop: z.literal(false).optional(),
+    title: z.string().trim().min(1),
+    type: z.enum(['entity', 'concept', 'comparison', 'query', 'summary', 'episode', 'runbook']),
+    tags: z.array(tag),
+    text: z.string().optional(),
+  }),
+]);
+
 const TaxonomyChangeSchema = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('add'), tag }),
   z.strictObject({ op: z.literal('rename'), from: tag, to: tag }),
@@ -51,6 +65,7 @@ export const CurationActionSchema = z.discriminatedUnion('type', [
     link: z.string().min(1),
     to: PageRefSchema.nullable(),
   }),
+  z.strictObject({ type: z.literal('split'), parts: z.array(SplitPartSchema).min(2) }),
   z.strictObject({ type: z.literal('delete'), replacement: PageRefSchema.optional() }),
   z.strictObject({ type: z.literal('set_metadata'), metadata: MetadataSchema }),
   z.strictObject({ type: z.literal('taxonomy'), change: TaxonomyChangeSchema }),
@@ -75,6 +90,7 @@ const TARGET_OF: Record<CurationAction['type'], TargetKind> = {
   add_link: 'page',
   retarget_link: 'page',
   delete: 'page',
+  split: 'page',
   set_metadata: 'page',
   taxonomy: 'page',
   replace_content: 'page',

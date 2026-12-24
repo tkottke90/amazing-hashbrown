@@ -393,6 +393,25 @@ describe('routes/v1/curation.handlers', () => {
       expect(items.some((i) => i.recommendation?.some((a) => a.type === 'delete'))).to.equal(true);
     });
 
+    it('splits a page on apply and keeps every part [orchestration]', async () => {
+      await page(homelab, 'Nas');
+      await homelab.updatePage('entities/nas.md', {
+        body: 'intro\ndisks',
+        metadata: { contested: true },
+      });
+      const target = item(await start(), 'entities/nas.md');
+      accept(target, {
+        type: 'split',
+        parts: [
+          { start: 1, end: 1, title: 'Nas', type: 'entity', tags: [] },
+          { start: 2, end: 2, title: 'Disks', type: 'concept', tags: [] },
+        ],
+      });
+      await apply();
+      expect(read(homelab, 'concepts/disks.md')).to.contain('disks');
+      expect(read(homelab, 'entities/nas.md')).to.match(/\[\[(concepts\/)?disks/);
+    });
+
     it('rejects a rewrite that carries no text [unit]', async () => {
       await page(homelab, 'Proxy', 'first half');
       await page(homelab, 'Proxy', 'second half', 'concept');
