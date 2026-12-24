@@ -38,6 +38,7 @@ const OutputSchema = z.object({
         link: z.string().nullish(),
         tags: z.array(z.string()).nullish(),
         body: z.string().nullish(),
+        keep: z.string().nullish(),
       }),
     )
     .default([]),
@@ -128,12 +129,18 @@ export async function gatherContext(
         body: content.slice(0, MAX_PAGE_CHARS),
         truncated: content.length > MAX_PAGE_CHARS,
       },
-      findings: item.findings.map((f) => ({
-        check: f.check,
-        message: f.message,
-        ...(f.detail?.kind === 'link' ? { link: f.detail.link } : {}),
-        ...(f.detail?.kind === 'tag' ? { tag: f.detail.tag } : {}),
-      })),
+      findings: item.findings.map((f) => {
+        // Lint names pages by path; the model may only use full ids.
+        const other = f.detail?.kind === 'page' ? f.detail.page : null;
+        return {
+          check: f.check,
+          message: other
+            ? f.message.replace(other, idOf({ wikiId: item.wikiId, path: other }))
+            : f.message,
+          ...(f.detail?.kind === 'link' ? { link: f.detail.link } : {}),
+          ...(f.detail?.kind === 'tag' ? { tag: f.detail.tag } : {}),
+        };
+      }),
       taxonomy: wiki.tags(),
       candidates,
     },
@@ -181,10 +188,12 @@ export function toRecommendation(
           to: entry.type === 'remove_link' ? null : ref,
         });
         break;
-      case 'delete':
-        if (!has('duplicate') || !ref || ref.wikiId !== item.wikiId) return invalid;
-        actions.push({ type: 'delete', replacement: ref });
+      case 'delete_this_page': {
+        const keep = entry.keep ? context.refs.get(entry.keep) : undefined;
+        if (!has('duplicate') || !keep || keep.wikiId !== item.wikiId) return invalid;
+        actions.push({ type: 'delete', replacement: keep });
         break;
+      }
       case 'set_tags': {
         const allowed = [...taxonomy, ...page.tags.filter((t) => !unknownTags.includes(t))];
         if (!has('tag_audit') || !entry.tags?.every((t) => allowed.includes(t))) return invalid;

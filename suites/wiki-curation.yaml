@@ -28,7 +28,7 @@ scenarios:
                   - add_link
                   - retarget_link
                   - remove_link
-                  - delete
+                  - delete_this_page
                   - set_tags
                   - add_tag
                   - clear_flags
@@ -43,8 +43,15 @@ scenarios:
                   type: string
               body:
                 type: string
+              keep:
+                type: string
             required:
               - type
+              - page
+              - link
+              - tags
+              - body
+              - keep
       required:
         - reason
         - actions
@@ -65,6 +72,9 @@ scenarios:
 
       - Put one short sentence in reason.
 
+      - In each action, fill the fields its rule shows. Set every other field to
+      an empty string or list.
+
 
       ## Problems
 
@@ -74,8 +84,8 @@ scenarios:
       ## How to resolve them
 
       - orphans: Nothing links to this page. If a candidate page clearly
-      discusses this subject, use add_link with page = that candidate. Otherwise
-      recommend nothing.
+      discusses this subject, use {"type":"add_link","page":"<id of the
+      candidate that should link to this page>"}. Otherwise recommend nothing.
 
 
       ## Page homelab:entities/ups.md
@@ -138,7 +148,7 @@ scenarios:
                   - add_link
                   - retarget_link
                   - remove_link
-                  - delete
+                  - delete_this_page
                   - set_tags
                   - add_tag
                   - clear_flags
@@ -153,8 +163,15 @@ scenarios:
                   type: string
               body:
                 type: string
+              keep:
+                type: string
             required:
               - type
+              - page
+              - link
+              - tags
+              - body
+              - keep
       required:
         - reason
         - actions
@@ -175,6 +192,9 @@ scenarios:
 
       - Put one short sentence in reason.
 
+      - In each action, fill the fields its rule shows. Set every other field to
+      an empty string or list.
+
 
       ## Problems
 
@@ -184,8 +204,8 @@ scenarios:
       ## How to resolve them
 
       - orphans: Nothing links to this page. If a candidate page clearly
-      discusses this subject, use add_link with page = that candidate. Otherwise
-      recommend nothing.
+      discusses this subject, use {"type":"add_link","page":"<id of the
+      candidate that should link to this page>"}. Otherwise recommend nothing.
 
 
       ## Page homelab:entities/aquarium.md
@@ -238,7 +258,7 @@ scenarios:
                   - add_link
                   - retarget_link
                   - remove_link
-                  - delete
+                  - delete_this_page
                   - set_tags
                   - add_tag
                   - clear_flags
@@ -253,8 +273,15 @@ scenarios:
                   type: string
               body:
                 type: string
+              keep:
+                type: string
             required:
               - type
+              - page
+              - link
+              - tags
+              - body
+              - keep
       required:
         - reason
         - actions
@@ -275,18 +302,21 @@ scenarios:
 
       - Put one short sentence in reason.
 
+      - In each action, fill the fields its rule shows. Set every other field to
+      an empty string or list.
+
 
       ## Problems
 
-      - duplicate: Looks like a duplicate of entities/pihole.md.
-      (entities/pihole.md)
+      - duplicate: Looks like a duplicate of homelab:entities/pihole.md.
 
 
       ## How to resolve them
 
-      - duplicate: This page may duplicate another. If this page adds nothing,
-      use delete with page = the other one. If both hold facts worth keeping,
-      use rewrite with the complete merged body for this page. If they are
+      - duplicate: This page may duplicate another. If this page holds nothing
+      the other lacks, use {"type":"delete_this_page","keep":"<id of the other
+      page, which stays>"}. If this page has facts the other lacks, use
+      {"type":"rewrite","body":"<the complete merged text>"}. If they are
       different subjects, recommend nothing.
 
 
@@ -318,8 +348,8 @@ scenarios:
     fieldChecks:
       - path: actions.0.type
         match: equals
-        value: delete
-      - path: actions.0.page
+        value: delete_this_page
+      - path: actions.0.keep
         match: equals
         value: homelab:entities/pihole.md
   - id: wcur-004-contradiction-ruling
@@ -343,7 +373,7 @@ scenarios:
                   - add_link
                   - retarget_link
                   - remove_link
-                  - delete
+                  - delete_this_page
                   - set_tags
                   - add_tag
                   - clear_flags
@@ -358,8 +388,15 @@ scenarios:
                   type: string
               body:
                 type: string
+              keep:
+                type: string
             required:
               - type
+              - page
+              - link
+              - tags
+              - body
+              - keep
       required:
         - reason
         - actions
@@ -380,6 +417,9 @@ scenarios:
 
       - Put one short sentence in reason.
 
+      - In each action, fill the fields its rule shows. Set every other field to
+      an empty string or list.
+
 
       ## Problems
 
@@ -389,8 +429,9 @@ scenarios:
       ## How to resolve them
 
       - quality: The page is marked contested. If the candidates show which
-      claim is right, use rewrite with the complete corrected body, and
-      clear_flags. If you cannot tell, recommend nothing.
+      claim is right, use {"type":"rewrite","body":"<the complete new text of
+      this page>"} and {"type":"clear_flags"}. The body is required. If you
+      cannot tell which claim is right, recommend nothing.
 
 
       ## Page homelab:entities/nas.md
@@ -445,7 +486,7 @@ scenarios:
                   - add_link
                   - retarget_link
                   - remove_link
-                  - delete
+                  - delete_this_page
                   - set_tags
                   - add_tag
                   - clear_flags
@@ -460,8 +501,15 @@ scenarios:
                   type: string
               body:
                 type: string
+              keep:
+                type: string
             required:
               - type
+              - page
+              - link
+              - tags
+              - body
+              - keep
       required:
         - reason
         - actions
@@ -482,6 +530,9 @@ scenarios:
 
       - Put one short sentence in reason.
 
+      - In each action, fill the fields its rule shows. Set every other field to
+      an empty string or list.
+
 
       ## Problems
 
@@ -492,7 +543,9 @@ scenarios:
       ## How to resolve them
 
       - broken_links: A link points nowhere. If a candidate is what it meant,
-      use retarget_link with link and page. Otherwise use remove_link with link.
+      use {"type":"retarget_link","link":"<the link text>","page":"<id of that
+      candidate>"}. Otherwise use {"type":"remove_link","link":"<the link
+      text>"}.
 
 
       ## Page homelab:entities/dns.md
@@ -550,7 +603,7 @@ scenarios:
                   - add_link
                   - retarget_link
                   - remove_link
-                  - delete
+                  - delete_this_page
                   - set_tags
                   - add_tag
                   - clear_flags
@@ -565,8 +618,15 @@ scenarios:
                   type: string
               body:
                 type: string
+              keep:
+                type: string
             required:
               - type
+              - page
+              - link
+              - tags
+              - body
+              - keep
       required:
         - reason
         - actions
@@ -587,6 +647,9 @@ scenarios:
 
       - Put one short sentence in reason.
 
+      - In each action, fill the fields its rule shows. Set every other field to
+      an empty string or list.
+
 
       ## Problems
 
@@ -596,8 +659,8 @@ scenarios:
       ## How to resolve them
 
       - tag_audit: A tag is not in the taxonomy. If an existing tag means the
-      same, use set_tags with the complete new tag list. If it is a useful new
-      tag, use add_tag with tags = [that tag].
+      same, use {"type":"set_tags","tags":[<every tag the page should have>]}.
+      If it is a useful new tag, use {"type":"add_tag","tags":["<that tag>"]}.
 
 
       ## Page homelab:entities/switch.md

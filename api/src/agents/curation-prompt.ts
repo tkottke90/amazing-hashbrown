@@ -15,7 +15,7 @@ export interface PromptPage {
 
 export interface PromptInput {
   page: PromptPage;
-  findings: { check: string; message: string; link?: string; tag?: string; page?: string }[];
+  findings: { check: string; message: string; link?: string; tag?: string }[];
   taxonomy: string[];
   candidates: { id: string; title: string; excerpt: string }[];
 }
@@ -38,7 +38,7 @@ export const RECOMMENDATION_SCHEMA = {
               'add_link',
               'retarget_link',
               'remove_link',
-              'delete',
+              'delete_this_page',
               'set_tags',
               'add_tag',
               'clear_flags',
@@ -49,29 +49,36 @@ export const RECOMMENDATION_SCHEMA = {
           link: { type: 'string' },
           tags: { type: 'array', items: { type: 'string' } },
           body: { type: 'string' },
+          keep: { type: 'string' },
         },
-        required: ['type'],
+        // All required: with only `type` required, models left out the fields
+        // that carry the answer, or split one action across two objects.
+        required: ['type', 'page', 'link', 'tags', 'body', 'keep'],
       },
     },
   },
   required: ['reason', 'actions'],
 };
 
+// Each rule names the fields to fill. Leaving them to be inferred from the
+// schema is what made models put the right answer in the wrong field.
+const REWRITE =
+  'use {"type":"rewrite","body":"<the complete new text of this page>"} and {"type":"clear_flags"}. The body is required. If you cannot tell which claim is right, recommend nothing.';
+
+const BROKEN =
+  'If a candidate is what it meant, use {"type":"retarget_link","link":"<the link text>","page":"<id of that candidate>"}. Otherwise use {"type":"remove_link","link":"<the link text>"}.';
+
 const RULES: Record<string, string> = {
   orphans:
-    'Nothing links to this page. If a candidate page clearly discusses this subject, use add_link with page = that candidate. Otherwise recommend nothing.',
-  broken_links:
-    'A link points nowhere. If a candidate is what it meant, use retarget_link with link and page. Otherwise use remove_link with link.',
-  cross_wiki_links:
-    'A link to another wiki points nowhere. If a candidate is what it meant, use retarget_link with link and page. Otherwise use remove_link with link.',
+    'Nothing links to this page. If a candidate page clearly discusses this subject, use {"type":"add_link","page":"<id of the candidate that should link to this page>"}. Otherwise recommend nothing.',
+  broken_links: `A link points nowhere. ${BROKEN}`,
+  cross_wiki_links: `A link to another wiki points nowhere. ${BROKEN}`,
   tag_audit:
-    'A tag is not in the taxonomy. If an existing tag means the same, use set_tags with the complete new tag list. If it is a useful new tag, use add_tag with tags = [that tag].',
-  contradictions:
-    'The page is marked as contradicting other information. If the candidates show which claim is right, use rewrite with the complete corrected body, and clear_flags. If you cannot tell, recommend nothing.',
-  quality:
-    'The page is marked contested. If the candidates show which claim is right, use rewrite with the complete corrected body, and clear_flags. If you cannot tell, recommend nothing.',
+    'A tag is not in the taxonomy. If an existing tag means the same, use {"type":"set_tags","tags":[<every tag the page should have>]}. If it is a useful new tag, use {"type":"add_tag","tags":["<that tag>"]}.',
+  contradictions: `The page is marked as contradicting other information. If the candidates show which claim is right, ${REWRITE}`,
+  quality: `The page is marked contested. If the candidates show which claim is right, ${REWRITE}`,
   duplicate:
-    'This page may duplicate another. If this page adds nothing, use delete with page = the other one. If both hold facts worth keeping, use rewrite with the complete merged body for this page. If they are different subjects, recommend nothing.',
+    'This page may duplicate another. If this page holds nothing the other lacks, use {"type":"delete_this_page","keep":"<id of the other page, which stays>"}. If this page has facts the other lacks, use {"type":"rewrite","body":"<the complete merged text>"}. If they are different subjects, recommend nothing.',
 };
 
 export const JUDGED_CHECKS = Object.keys(RULES);
@@ -81,10 +88,10 @@ export function buildCurationPrompt(input: PromptInput): string {
   const checks = [...new Set(findings.map((f) => f.check))].filter((c) => c in RULES);
   return [
     'You are cleaning up a personal wiki. Recommend how to resolve the problems found on one page. A person reviews every recommendation before anything changes.',
-    'Rules:\n- Use only page ids listed below. Never invent one.\n- Recommend only what the evidence below supports. An empty actions list is a good answer when you are unsure.\n- Never invent facts.\n- Put one short sentence in reason.',
+    'Rules:\n- Use only page ids listed below. Never invent one.\n- Recommend only what the evidence below supports. An empty actions list is a good answer when you are unsure.\n- Never invent facts.\n- Put one short sentence in reason.\n- In each action, fill the fields its rule shows. Set every other field to an empty string or list.',
     `## Problems\n${findings
       .map((f) => {
-        const extra = [f.link && `link: ${f.link}`, f.tag && `tag: ${f.tag}`, f.page]
+        const extra = [f.link && `link: ${f.link}`, f.tag && `tag: ${f.tag}`]
           .filter(Boolean)
           .join(', ');
         return `- ${f.check}: ${f.message}${extra ? ` (${extra})` : ''}`;

@@ -74,8 +74,7 @@ export const CURATION_EVAL_CASES: CurationEvalCase[] = [
       findings: [
         {
           check: 'duplicate',
-          message: 'Looks like a duplicate of entities/pihole.md.',
-          page: 'entities/pihole.md',
+          message: 'Looks like a duplicate of homelab:entities/pihole.md.',
         },
       ],
       taxonomy: ['network'],
@@ -89,8 +88,8 @@ export const CURATION_EVAL_CASES: CurationEvalCase[] = [
       ],
     },
     fieldChecks: [
-      { path: 'actions.0.type', match: 'equals', value: 'delete' },
-      { path: 'actions.0.page', match: 'equals', value: 'homelab:entities/pihole.md' },
+      { path: 'actions.0.type', match: 'equals', value: 'delete_this_page' },
+      { path: 'actions.0.keep', match: 'equals', value: 'homelab:entities/pihole.md' },
     ],
   },
   {

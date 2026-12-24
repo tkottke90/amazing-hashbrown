@@ -357,6 +357,28 @@ describe('routes/v1/curation.handlers', () => {
       expect(ups.note).to.contain('not valid');
     });
 
+    it('rejects a delete that would keep the page being deleted [unit]', async () => {
+      await page(homelab, 'Proxy', 'first half');
+      await page(homelab, 'Proxy', 'second half', 'concept');
+      useModel((prompt) => {
+        const self = prompt.includes('## Page homelab:concepts/proxy.md')
+          ? 'homelab:concepts/proxy.md'
+          : 'homelab:entities/proxy.md';
+        return answers({ type: 'delete_this_page', keep: self });
+      });
+      const items = await start();
+      expect(items.some((i) => i.recommendation?.some((a) => a.type === 'delete'))).to.equal(false);
+      expect(prompts[0]).to.contain('duplicate of homelab:entities/proxy.md');
+    });
+
+    it('rejects a rewrite that carries no text [unit]', async () => {
+      await page(homelab, 'Proxy', 'first half');
+      await page(homelab, 'Proxy', 'second half', 'concept');
+      useModel(() => answers({ type: 'rewrite', body: '' }, { type: 'clear_flags' }));
+      const items = await start();
+      expect(items.every((i) => i.recommendation === null)).to.equal(true);
+    });
+
     it('answers a duplicate pair with one call [orchestration]', async () => {
       await page(homelab, 'Proxy', 'first half');
       await page(homelab, 'Proxy', 'second half', 'concept');
@@ -375,7 +397,7 @@ describe('routes/v1/curation.handlers', () => {
         const other = prompt.includes('## Page homelab:concepts/proxy.md')
           ? 'homelab:entities/proxy.md'
           : 'homelab:concepts/proxy.md';
-        return answers({ type: 'delete', page: other });
+        return answers({ type: 'delete_this_page', keep: other });
       });
       const items = await start();
       const deletes = items.filter((i) => i.recommendation?.some((a) => a.type === 'delete'));
