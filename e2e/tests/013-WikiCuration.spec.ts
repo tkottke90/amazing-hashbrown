@@ -48,6 +48,12 @@ const suite: TestSuite = {
     },
     {
       tags: ['@user-workflow'],
+      action: 'Move a page to another wiki, keeping one of its tags and dropping one, then apply',
+      expectedOutcome: 'The move is saved only on Move, settles the card and is applied',
+      test: () => {},
+    },
+    {
+      tags: ['@user-workflow'],
       action: 'Give the agent an instruction, draft it, accept the draft and apply',
       expectedOutcome: 'No model is asked until Draft, and nothing is applied before Accept',
       test: () => {},
@@ -101,6 +107,7 @@ async function mockCuration(page: Page): Promise<{ applied: number; started: num
       items[0]!.result = { status: 'applied' };
       return route.fulfill({ json: { run: { ...RUN, status: 'applied' }, items } });
     }
+    if (path.endsWith('/move')) return route.fulfill({ json: { targets: [] } });
     const [, , id, decision] = path.split('/');
     const found = items.find((i) => i.id === id)!;
     if (decision) {
@@ -339,5 +346,51 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
       actions: [],
       deferred: ['tombstone:The page is empty'],
     });
+  });
+
+  test('a user moves a page to another wiki', async ({ page }, testInfo) => {
+    const target = item('m', 'entities/nas.md', 'index', null);
+    let applied = 0;
+    await page.route('**/api/v1/wiki/domains', (route: Route) => route.fulfill({ json: [] }));
+    await page.route('**/api/v1/curation/**', (route: Route) => {
+      const path = new URL(route.request().url()).pathname.replace('/api/v1/curation', '');
+      if (path === '/runs/open') return route.fulfill({ json: { run: RUN, items: [target] } });
+      if (path === '/pages') return route.fulfill({ json: [] });
+      if (path === '/items/m/move') {
+        return route.fulfill({
+          json: { targets: [{ wikiId: 'work', unknownTags: ['nas', 'junk'], problem: null }] },
+        });
+      }
+      if (path === '/items/m/decision') {
+        target.decision = (route.request().postDataJSON() as { decision: unknown }).decision;
+        return route.fulfill({ json: target });
+      }
+      if (path === '/apply') {
+        applied++;
+        target.result = { status: 'applied' };
+        return route.fulfill({ json: { run: { ...RUN, status: 'applied' }, items: [target] } });
+      }
+      return route.fulfill({ json: { content: 'text', frontmatter: {}, taxonomy: [] } });
+    });
+
+    await page.goto('/wiki/curation');
+    await page.getByLabel('Move to wiki').selectOption('work');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('checkbox', { name: 'junk' }).uncheck();
+    expect(target.decision).toBeNull();
+    await dialog.getByRole('button', { name: 'Move' }).click();
+
+    const cards = page.getByTestId('curation-cards');
+    await expect(cards.getByText('Move to work')).toBeVisible();
+    expect(target.decision).toEqual({
+      kind: 'accept',
+      actions: [{ type: 'move', to: 'work', dropTags: ['junk'] }],
+    });
+
+    await page.getByRole('button', { name: 'Apply & close' }).click();
+    await pauseBeforeAction(page, testInfo);
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(page.getByText('1 applied, 0 skipped, 0 failed.')).toBeVisible();
+    expect(applied).toBe(1);
   });
 });

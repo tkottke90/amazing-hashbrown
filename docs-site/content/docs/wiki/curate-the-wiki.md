@@ -39,6 +39,22 @@ Cards that say "Use Edit metadata below" turn green after any other metadata edi
 
 A kept item comes back in the next run if the problem is still there.
 
+## Move a page to another wiki
+
+If a note was filed in the wrong wiki, choose **Move to wiki…** under **Other changes** and pick where it belongs. The list leaves out archived wikis. Nothing is recorded until you choose **Move** in the dialog.
+
+Each wiki has its own list of tags. The dialog shows the page's tags that the other wiki doesn't have: ticked ones are added to it, and unticked ones come off the page.
+
+A move replaces your other choices for that page. On **Apply**:
+
+- the page goes to the same folder in the other wiki
+- links to it from every wiki follow it, and its own links still point at the pages they did
+- the source files it cites are copied. The originals stay.
+
+You can't move a page if the other wiki already has one with that filename, or a different source file with the same name. Rename one of them first. A page with instructions waiting can't be moved, and Curation never suggests a move itself.
+
+If a move fails part-way, the result says the page is now in both wikis. Check the new copy, then delete the old one.
+
 ## Split a page
 
 An oversized page gets a **Split this page** card listing the parts, often with a suggested split. To accept a suggestion, choose **Accept recommendation**. To change the parts, choose **Adjust boundaries**. On any other page, choose **Split page**. The model only chooses where each new page starts, so your text is moved, not rewritten.

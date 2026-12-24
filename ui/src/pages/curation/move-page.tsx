@@ -27,7 +27,7 @@ export function MovePage({
 
   useEffect(() => {
     fetchMoveTargets(itemId).then(
-      (data) => (targets.value = data.targets),
+      (data) => (targets.value = data.targets ?? []),
       (err: Error) => (error.value = err.message),
     );
   }, [itemId]);
