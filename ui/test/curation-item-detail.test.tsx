@@ -4,6 +4,7 @@ import { ItemDetail } from '../src/pages/curation/item-detail';
 import type { CurationItem } from '../src/services/curation-api';
 
 jest.mock('../src/services/curation-api', () => ({
+  fetchMoveTargets: () => Promise.resolve({ targets: [] }),
   fetchItemDetail: () =>
     Promise.resolve({ content: 'intro\nmore', frontmatter: { title: 'Nas' }, taxonomy: [] }),
 }));

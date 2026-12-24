@@ -82,8 +82,9 @@ export function dealtWith(
   card: CardRef,
   actions: CurationAction[],
 ): CurationAction[] {
-  const deleting = actions.filter((a) => a.type === 'delete');
-  if (deleting.length) return deleting;
+  // A page that is leaving has nothing else to decide.
+  const leaving = actions.filter((a) => a.type === 'delete' || a.type === 'move');
+  if (leaving.length) return leaving;
   const of = (type: CurationAction['type']) => actions.filter((a) => a.type === type);
   if (card.key === TEXT_KEY) return of('replace_content');
   const { finding } = card;

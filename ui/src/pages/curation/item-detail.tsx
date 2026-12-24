@@ -21,7 +21,8 @@ import {
   type CardRef,
 } from './cards';
 import { Card, MetadataEditor, PagePicker, TextEditor } from './controls';
-import { currentActions, currentDeferred, draftTags } from './draft';
+import { currentActions, currentDeferred, currentInstructions, draftTags } from './draft';
+import { MovePage } from './move-page';
 import { FindingCard } from './finding-card';
 import { ItemHeader } from './item-header';
 import { CHOSEN, DecisionCard, type Settling } from './settled-card';
@@ -205,6 +206,14 @@ export function ItemDetail({
                     >
                       Delete page
                     </Button>
+                    <MovePage
+                      key={item.id}
+                      itemId={item.id}
+                      name={item.path}
+                      blocked={Boolean(currentInstructions(item.decision))}
+                      // Replaces everything: there is nothing to keep beside a move.
+                      onMove={(action) => onDecide({ kind: 'accept', actions: [action] })}
+                    />
                     <PagePicker
                       label="Delete and move links to"
                       pages={pages}

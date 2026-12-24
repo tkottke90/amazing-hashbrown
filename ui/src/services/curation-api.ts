@@ -31,7 +31,16 @@ export type CurationAction =
   | { type: 'replace_content'; body: string }
   | { type: 'add_to_index' }
   | { type: 'accept_source' }
-  | { type: 'register_domain' };
+  | { type: 'register_domain' }
+  | { type: 'move'; to: string; dropTags: string[] };
+
+export interface MoveTarget {
+  wikiId: string;
+  /** Tags on the page that the wiki does not list. */
+  unknownTags: string[];
+  /** Why the page cannot go there, or null. */
+  problem: string | null;
+}
 
 export interface Instructions {
   texts: string[];
@@ -114,6 +123,8 @@ export const fetchOpenRun = () => request<RunView>('/runs/open');
 export const startRun = (choice: { provider: string; model: string } | null) =>
   request<CurationRun>('/runs', 'POST', choice ?? {});
 export const fetchItemDetail = (id: string) => request<ItemDetail>(`/items/${id}`);
+export const fetchMoveTargets = (id: string) =>
+  request<{ targets: MoveTarget[] }>(`/items/${id}/move`);
 export const fetchPageOptions = () => request<PageOption[]>('/pages');
 export const putDecision = (id: string, decision: Decision | null) =>
   request<CurationItem>(`/items/${id}/decision`, 'PUT', { decision });

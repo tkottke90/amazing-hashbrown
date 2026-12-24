@@ -23,10 +23,10 @@ export function currentActions(decision: Decision | null): CurationAction[] {
   return decision?.kind === 'accept' ? decision.actions : [];
 }
 
-/** Add a choice. A delete stands alone, and metadata changes merge. */
+/** Add a choice. A delete or a move stands alone, and metadata changes merge. */
 export function withAction(actions: CurationAction[], next: CurationAction): CurationAction[] {
-  if (next.type === 'delete') return [next];
-  let rest = actions.filter((a) => a.type !== 'delete');
+  if (next.type === 'delete' || next.type === 'move') return [next];
+  let rest = actions.filter((a) => a.type !== 'delete' && a.type !== 'move');
   // A split is decided on line numbers, which these two would change.
   const clashes = ['replace_content', 'retarget_link'];
   if (next.type === 'split') rest = rest.filter((a) => !clashes.includes(a.type));
@@ -74,7 +74,9 @@ export function acceptActions(previous: Decision | null, actions: CurationAction
 // A draft answers one exact list of texts, so changing the list discards it.
 export function addInstruction(decision: Decision | null, text: string): Decision {
   const texts = [...(currentInstructions(decision)?.texts ?? []), text];
-  return build(currentActions(decision), { texts }, currentDeferred(decision))!;
+  // A move cannot be combined with anything, so the newer choice wins.
+  const actions = currentActions(decision).filter((a) => a.type !== 'move');
+  return build(actions, { texts }, currentDeferred(decision))!;
 }
 
 export function removeInstruction(decision: Decision | null, index: number): Decision | null {
@@ -128,6 +130,8 @@ export function describeAction(action: CurationAction): string {
       return action.replacement
         ? `Delete this page and move its links to ${refKey(action.replacement)}`
         : 'Delete this page';
+    case 'move':
+      return `Move to ${action.to}`;
     case 'set_metadata':
       return `Set ${Object.entries(action.metadata)
         .map(([field, value]) =>
