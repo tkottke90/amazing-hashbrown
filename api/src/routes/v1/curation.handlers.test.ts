@@ -12,6 +12,7 @@ import {
   bulkDecideHandler,
   decideHandler,
   discardHandler,
+  draftHandler,
   getOpenRunHandler,
   itemDetailHandler,
   listPagesHandler,
@@ -524,6 +525,138 @@ describe('routes/v1/curation.handlers', () => {
           const result = await applyHandler(deps);
           expect(result).to.include({ ok: false, status: 409 });
           expect(read(homelab, 'entities/later.md')).to.contain('see');
+        });
+      });
+
+      describe('drafting instructions', () => {
+        async function instructed(texts = ['tidy it'], actions: unknown[] = []) {
+          useModel(() => answers());
+          const { id } = await added();
+          const decision = { kind: 'accept', actions, instructions: { texts } };
+          expect(decideHandler(deps, id, { decision }).ok).to.equal(true);
+          prompts = [];
+          return id;
+        }
+
+        async function draft() {
+          const result = draftHandler(deps);
+          if (!result.ok) throw new Error(result.error);
+          await result.data.drafted;
+        }
+
+        const instructions = (id: string) => {
+          const decision = deps.store.getItem(id)!.decision;
+          return decision?.kind === 'accept' ? decision.instructions! : null;
+        };
+
+        it('saves a proposal and writes nothing [orchestration]', async () => {
+          const id = await instructed();
+          useModel(() => answers({ type: 'rewrite', body: 'tidied' }));
+          await draft();
+          expect(instructions(id)!.draft).to.deep.equal({
+            actions: [{ type: 'replace_content', body: 'tidied' }],
+            note: 'because',
+          });
+          expect(read(homelab, 'entities/later.md')).to.not.contain('tidied');
+        });
+
+        it('puts several instructions to the model at once, numbered [orchestration]', async () => {
+          await instructed(['tidy it', 'date it']);
+          useModel(() => answers());
+          await draft();
+          expect(prompts).to.have.length(1);
+          expect(prompts[0]).to.contain('1. tidy it\n2. date it');
+        });
+
+        it('drafts from the text the user edited by hand [orchestration]', async () => {
+          await instructed(['tidy it'], [{ type: 'replace_content', body: 'my own words' }]);
+          useModel(() => answers());
+          await draft();
+          expect(prompts[0]).to.contain('my own words');
+        });
+
+        it('drops a result for instructions that changed meanwhile [orchestration]', async () => {
+          const id = await instructed();
+          useModel(() => {
+            decideHandler(deps, id, {
+              decision: { kind: 'accept', actions: [], instructions: { texts: ['other'] } },
+            });
+            return answers({ type: 'rewrite', body: 'tidied' });
+          });
+          await draft();
+          expect(instructions(id)).to.deep.equal({ texts: ['other'] });
+        });
+
+        it('says why when the model fails or proposes nothing [unit]', async () => {
+          const id = await instructed();
+          useModel(() => {
+            throw new Error('connection refused');
+          });
+          await draft();
+          expect(instructions(id)!.error).to.equal('connection refused');
+          useModel(() => answers());
+          await draft();
+          expect(instructions(id)!.error).to.contain('proposed nothing');
+        });
+
+        it('stops asking after three failures in a row [unit]', async () => {
+          await instructed();
+          const runId = deps.store.getOpenRun()!.id;
+          for (const title of ['Alpha', 'Bravo', 'Charlie', 'Delta']) {
+            await page(homelab, title);
+            const path = `entities/${title.toLowerCase()}.md`;
+            const result = await addPageHandler(deps, { wikiId: 'homelab', path });
+            if (!result.ok) throw new Error(result.error);
+            decideHandler(deps, result.data.id, {
+              decision: { kind: 'accept', actions: [], instructions: { texts: ['x'] } },
+            });
+          }
+          useModel(() => {
+            throw new Error('down');
+          });
+          await draft();
+          expect(prompts).to.have.length(3);
+          const errors = deps.store
+            .listItems(runId)
+            .flatMap((i) => instructions(i.id)?.error ?? []);
+          expect(errors).to.have.length(5);
+        });
+
+        it('refuses a second start while one is going [unit]', async () => {
+          await instructed();
+          useModel(() => answers());
+          const first = draftHandler(deps);
+          expect(first.ok && first.data.view.drafting).to.equal(true);
+          expect(draftHandler(deps)).to.include({ ok: false, status: 409 });
+          if (first.ok) await first.data.drafted;
+          const after = getOpenRunHandler(deps);
+          expect(after.ok && after.data.drafting).to.equal(false);
+        });
+
+        it('has nothing to start without a pending instruction [unit]', async () => {
+          useModel(() => answers());
+          await added();
+          expect(draftHandler(deps)).to.include({ ok: false, status: 409 });
+        });
+
+        it('cancels the call in flight on discard [orchestration]', async () => {
+          await instructed();
+          let aborted = false;
+          let asked: () => void;
+          const called = new Promise<void>((resolve) => (asked = resolve));
+          deps.createInvoker = () => (_prompt, _schema, signal) =>
+            new Promise((_resolve, reject) => {
+              signal.addEventListener('abort', () => {
+                aborted = true;
+                reject(new Error('aborted'));
+              });
+              asked();
+            });
+          const result = draftHandler(deps);
+          await called;
+          discardHandler(deps);
+          if (result.ok) await result.data.drafted;
+          expect(aborted).to.equal(true);
         });
       });
 

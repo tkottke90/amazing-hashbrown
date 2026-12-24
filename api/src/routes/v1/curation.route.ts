@@ -9,6 +9,7 @@ import {
   bulkDecideHandler,
   decideHandler,
   discardHandler,
+  draftHandler,
   getOpenRunHandler,
   itemDetailHandler,
   listPagesHandler,
@@ -69,6 +70,15 @@ curationRouter.post(
   '/decisions',
   asyncRoute(async (req: Request, res: Response) => {
     send(res, bulkDecideHandler(await getCurationDeps(), req.body));
+  }),
+);
+
+curationRouter.post(
+  '/draft',
+  asyncRoute(async (_req: Request, res: Response) => {
+    const result = draftHandler(await getCurationDeps());
+    // Drafting carries on after the response; it records its own failures.
+    send(res, result.ok ? { ok: true, data: result.data.view } : result, 202);
   }),
 );
 

@@ -11,7 +11,12 @@ import {
   withoutSettled,
   type StructuredInvoke,
 } from '../../agents/curation-analyzer.js';
-import { actionsProblem, DecisionSchema, PageRefSchema } from '../../services/curation-actions.js';
+import {
+  actionsProblem,
+  DecisionSchema,
+  PageRefSchema,
+  type Instructions,
+} from '../../services/curation-actions.js';
 import { acceptedItems, applyAccepted, findConflicts } from '../../services/curation-apply.js';
 import { collectDrafts } from '../../services/curation-collect.js';
 import type { CurationItem, CurationRun, CurationStore } from '../../services/curation-store.js';
@@ -34,6 +39,8 @@ export type HandlerResult<T> =
 export interface RunView {
   run: CurationRun | null;
   items: CurationItem[];
+  /** Instructions are being drafted. Held in memory: a restart just stops it. */
+  drafting: boolean;
 }
 
 const ok = <T>(data: T): HandlerResult<T> => ({ ok: true, data });
@@ -58,11 +65,18 @@ function announce(deps: CurationDeps, runId: string): void {
 }
 
 function view(deps: CurationDeps, runId: string): RunView {
-  return { run: deps.store.getRun(runId), items: deps.store.listItems(runId) };
+  return {
+    run: deps.store.getRun(runId),
+    items: deps.store.listItems(runId),
+    drafting: drafting.has(runId),
+  };
 }
 
 // A model that is down would otherwise be asked about every item in turn.
 const MAX_CONSECUTIVE_FAILURES = 3;
+
+// Runs with a drafting pass going.
+const drafting = new Set<string>();
 
 // Lets Discard cancel the calls in flight.
 const inFlight = new Map<string, Set<AbortController>>();
@@ -185,7 +199,7 @@ export function startRunHandler(
 
 export function getOpenRunHandler(deps: CurationDeps): HandlerResult<RunView> {
   const run = deps.store.getOpenRun();
-  return ok(run ? view(deps, run.id) : { run: null, items: [] });
+  return ok(run ? view(deps, run.id) : { run: null, items: [], drafting: false });
 }
 
 function openForDecisions(deps: CurationDeps): CurationRun | null {
@@ -336,7 +350,7 @@ export async function directHandler(
       deps.registry,
       deps.isArchived,
       item,
-      parsed.data.text,
+      { texts: [parsed.data.text] },
       controller.signal,
     );
     // Discarded or applied while the model was thinking.
@@ -351,6 +365,111 @@ export async function directHandler(
   }
   announce(deps, run.id);
   return ok(deps.store.getItem(itemId)!);
+}
+
+/** The item's instructions, when they have no draft yet. */
+function pendingInstructions(item: CurationItem | null) {
+  if (item?.decision?.kind !== 'accept') return null;
+  const { actions, instructions } = item.decision;
+  return instructions && !instructions.draft ? { actions, instructions } : null;
+}
+
+/** Record what one attempt produced, unless the instructions changed meanwhile. */
+function saveAttempt(
+  deps: CurationDeps,
+  runId: string,
+  itemId: string,
+  texts: string[],
+  attempt: Pick<Instructions, 'draft' | 'error'>,
+): void {
+  if (openForDecisions(deps)?.id !== runId) return;
+  const now = pendingInstructions(deps.store.getItem(itemId));
+  if (!now || JSON.stringify(now.instructions.texts) !== JSON.stringify(texts)) return;
+  deps.store.setDecision(itemId, {
+    kind: 'accept',
+    actions: now.actions,
+    instructions: { texts, ...attempt },
+  });
+}
+
+async function draftPages(
+  deps: CurationDeps,
+  runId: string,
+  invoke: StructuredInvoke,
+): Promise<void> {
+  const { controller, done } = track(runId);
+  let failures = 0;
+  let gaveUp = '';
+  try {
+    for (const { id } of deps.store.listItems(runId).filter(pendingInstructions)) {
+      const item = deps.store.getItem(id);
+      const pending = pendingInstructions(item);
+      if (!item || !pending || openForDecisions(deps)?.id !== runId) continue;
+      const { texts } = pending.instructions;
+      if (gaveUp) {
+        saveAttempt(deps, runId, id, texts, { error: gaveUp });
+        continue;
+      }
+      const edited = pending.actions.find((a) => a.type === 'replace_content');
+      try {
+        const result = await directItem(
+          invoke,
+          deps.registry,
+          deps.isArchived,
+          item,
+          { texts, body: edited?.type === 'replace_content' ? edited.body : undefined },
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        saveAttempt(
+          deps,
+          runId,
+          id,
+          texts,
+          result.actions?.length
+            ? { draft: { actions: result.actions, note: result.note } }
+            : { error: `The agent proposed nothing: ${result.note}` },
+        );
+        failures = 0;
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        const reason = (err as Error).message;
+        saveAttempt(deps, runId, id, texts, { error: reason });
+        if (++failures >= MAX_CONSECUTIVE_FAILURES) {
+          gaveUp = `Stopped asking the model after ${failures} failures: ${reason}`;
+        }
+      }
+      announce(deps, runId);
+    }
+  } finally {
+    done();
+    drafting.delete(runId);
+    announce(deps, runId);
+  }
+}
+
+/** Start drafting every pending instruction. Nothing is written to a wiki. */
+export function draftHandler(
+  deps: CurationDeps,
+): HandlerResult<{ view: RunView; drafted: Promise<void> }> {
+  const run = deps.store.getOpenRun();
+  if (!run) return fail(409, NO_RUN);
+  if (run.status !== 'ready') return fail(409, `The run is still ${run.status}.`);
+  if (drafting.has(run.id)) return fail(409, 'Drafting is already going.');
+  if (!deps.store.listItems(run.id).some(pendingInstructions)) {
+    return fail(409, 'No instruction is waiting to be drafted.');
+  }
+  if (!deps.createInvoker) return fail(409, 'No model is available.');
+  let invoke: StructuredInvoke;
+  try {
+    invoke = deps.createInvoker(run);
+  } catch (err) {
+    return fail(409, `No model is available: ${(err as Error).message}`);
+  }
+  drafting.add(run.id);
+  announce(deps, run.id);
+  const started = view(deps, run.id);
+  return ok({ view: started, drafted: draftPages(deps, run.id, invoke) });
 }
 
 export interface ItemDetail {

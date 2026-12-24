@@ -74,6 +74,7 @@ export interface CurationRun {
 export interface RunView {
   run: CurationRun | null;
   items: CurationItem[];
+  drafting: boolean;
 }
 
 export interface ItemDetail {

@@ -342,20 +342,40 @@ export async function analyseItem(
   return { ...result, actions: [...item.recommendation, ...(result.actions ?? [])] };
 }
 
+export const joinDirections = (texts: string[]) =>
+  texts.length === 1 ? texts[0]! : texts.map((text, i) => `${i + 1}. ${text}`).join('\n');
+
 /** A new proposal for what the user asked. Nothing here carries it out. */
 export async function directItem(
   invoke: StructuredInvoke,
   registry: WikiRegistry,
   isArchived: (wikiId: string) => boolean,
   item: CurationItem,
-  direction: string,
+  /** `body` is the user's own unsaved edit of the page, when there is one. */
+  request: { texts: string[]; body?: string },
   signal: AbortSignal,
 ): Promise<Recommendation> {
-  const context = await gatherContext(registry, isArchived, item, direction);
+  const saved = await gatherContext(registry, isArchived, item, joinDirections(request.texts));
+  const { body } = request;
+  const context =
+    body === undefined
+      ? saved
+      : {
+          ...saved,
+          input: {
+            ...saved.input,
+            page: {
+              ...saved.input.page,
+              body: body.slice(0, MAX_PAGE_CHARS),
+              truncated: body.length > MAX_PAGE_CHARS,
+            },
+          },
+        };
   const raw = await invoke(buildCurationPrompt(context.input), DIRECTION_SCHEMA, signal);
   const parsed = OutputSchema.safeParse(raw);
   if (parsed.success && parsed.data.actions.some((a) => a.type === 'split')) {
-    return proposeSplit(invoke, context, signal);
+    // Split line numbers have to match the file, so this reads the saved page.
+    return proposeSplit(invoke, saved, signal);
   }
   return toRecommendation(raw, item, context, true);
 }
