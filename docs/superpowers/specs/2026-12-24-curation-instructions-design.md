@@ -1,7 +1,7 @@
 # Curation instructions as pending decisions
 
 Date: 2026-12-24
-Status: design approved, spec awaiting review
+Status: approved
 Builds on: `2026-12-24-curation-detail-layout-design.md`
 
 ## Problem
