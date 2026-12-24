@@ -207,12 +207,19 @@ export function decideHandler(
 
   const { decision } = parsed.data;
   if (decision?.kind === 'accept') {
-    const problem = actionsProblem(item, decision.actions);
+    if (decision.instructions && item.targetKind !== 'page') {
+      return fail(400, 'Only a page can be given an instruction.');
+    }
+    const drafted = decision.instructions?.draft?.actions ?? [];
+    const problem = actionsProblem(item, [...decision.actions, ...drafted]);
     if (problem) return fail(400, problem);
   }
   deps.store.setDecision(itemId, decision);
   return ok(deps.store.getItem(itemId)!);
 }
+
+const hasInstructions = (item: CurationItem) =>
+  item.decision?.kind === 'accept' && Boolean(item.decision.instructions);
 
 /** Set many selections at once. Nothing is applied. */
 export function bulkDecideHandler(deps: CurationDeps, body: unknown): HandlerResult<RunView> {
@@ -224,7 +231,8 @@ export function bulkDecideHandler(deps: CurationDeps, body: unknown): HandlerRes
   const { itemIds, decision } = parsed.data;
   const wanted = new Set(itemIds);
   for (const item of deps.store.listItems(run.id)) {
-    if (!wanted.has(item.id)) continue;
+    // A bulk choice must not throw away something the user typed.
+    if (!wanted.has(item.id) || hasInstructions(item)) continue;
     if (decision === 'clear') deps.store.setDecision(item.id, null);
     else if (decision === 'keep') deps.store.setDecision(item.id, { kind: 'keep' });
     else if (item.recommendation) {
@@ -239,7 +247,10 @@ export async function applyHandler(deps: CurationDeps): Promise<HandlerResult<Ru
   if (!run) return fail(409, NO_RUN);
   if (run.status !== 'ready') return fail(409, `The run is still ${run.status}.`);
 
-  const accepted = acceptedItems(deps.store.listItems(run.id));
+  const items = deps.store.listItems(run.id);
+  const waiting = items.filter(hasInstructions).length;
+  if (waiting) return fail(409, `${waiting} pages have instructions to draft or review.`);
+  const accepted = acceptedItems(items);
   const conflicts = findConflicts(accepted);
   if (conflicts.length) return fail(409, 'Some decisions conflict.', conflicts);
   if (!deps.store.setStatus(run.id, ['ready'], 'applying')) return fail(409, NO_RUN);

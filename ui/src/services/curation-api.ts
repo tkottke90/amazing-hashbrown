@@ -33,7 +33,15 @@ export type CurationAction =
   | { type: 'accept_source' }
   | { type: 'register_domain' };
 
-export type Decision = { kind: 'accept'; actions: CurationAction[] } | { kind: 'keep' };
+export interface Instructions {
+  texts: string[];
+  draft?: { actions: CurationAction[]; note: string };
+  /** Why the last attempt produced no draft. */
+  error?: string;
+}
+
+export type Decision =
+  { kind: 'accept'; actions: CurationAction[]; instructions?: Instructions } | { kind: 'keep' };
 
 export interface Finding {
   check: string;

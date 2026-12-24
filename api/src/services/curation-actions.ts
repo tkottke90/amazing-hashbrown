@@ -75,13 +75,32 @@ export const CurationActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('register_domain') }),
 ]);
 
+/** What the user asked in words. The model drafts it; only the user accepts it. */
+const InstructionsSchema = z.strictObject({
+  texts: z.array(z.string().trim().min(1).max(2000)).min(1).max(20),
+  draft: z
+    .strictObject({ actions: z.array(CurationActionSchema).min(1), note: z.string() })
+    .optional(),
+  /** Why the last attempt produced no draft. */
+  error: z.string().optional(),
+});
+
 export const DecisionSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('accept'), actions: z.array(CurationActionSchema).min(1) }),
+  z
+    .strictObject({
+      kind: z.literal('accept'),
+      actions: z.array(CurationActionSchema),
+      instructions: InstructionsSchema.optional(),
+    })
+    .refine((d) => d.actions.length > 0 || d.instructions, {
+      message: 'Choose an action or give an instruction.',
+    }),
   z.strictObject({ kind: z.literal('keep') }),
 ]);
 
 export type CurationAction = z.infer<typeof CurationActionSchema>;
 export type Decision = z.infer<typeof DecisionSchema>;
+export type Instructions = z.infer<typeof InstructionsSchema>;
 export type PageRef = z.infer<typeof PageRefSchema>;
 /** What an item is about: a page, a raw source file, or an unregistered wiki. */
 export type TargetKind = 'page' | 'source' | 'wiki';

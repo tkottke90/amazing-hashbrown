@@ -471,6 +471,62 @@ describe('routes/v1/curation.handlers', () => {
         expect(next.recommendation!.map((a) => a.type)).to.deep.equal(['split']);
       });
 
+      describe('instructions on a decision', () => {
+        const instructed = (texts = ['tidy it'], actions: unknown[] = []) => ({
+          decision: { kind: 'accept', actions, instructions: { texts } },
+        });
+
+        async function target() {
+          useModel(() => answers());
+          return added();
+        }
+
+        it('saves an instruction with no other action [unit]', async () => {
+          const { id } = await target();
+          expect(decideHandler(deps, id, instructed()).ok).to.equal(true);
+          expect(deps.store.getItem(id)!.decision).to.deep.include({ actions: [] });
+        });
+
+        it('refuses a decision with neither an action nor an instruction [unit]', async () => {
+          const { id } = await target();
+          const result = decideHandler(deps, id, { decision: { kind: 'accept', actions: [] } });
+          expect(result).to.include({ ok: false, status: 400 });
+        });
+
+        it('refuses an instruction on something that is not a page [unit]', async () => {
+          const { id, runId } = await target();
+          deps.store.addItem(runId, {
+            wikiId: 'loose',
+            targetKind: 'wiki',
+            path: '',
+            contentHash: '',
+            findings: [],
+            recommendation: null,
+          });
+          const wiki = deps.store.listItems(runId).find((i) => i.targetKind === 'wiki')!;
+          expect(wiki.id).to.not.equal(id);
+          expect(decideHandler(deps, wiki.id, instructed())).to.include({ status: 400 });
+        });
+
+        for (const decision of ['accept', 'keep', 'clear'] as const) {
+          it(`leaves an instruction alone on bulk ${decision} [unit]`, async () => {
+            const { id } = await target();
+            decideHandler(deps, id, instructed());
+            deps.store.setAnalysis(id, [{ type: 'add_to_index' }], '');
+            bulkDecideHandler(deps, { itemIds: [id], decision });
+            expect(deps.store.getItem(id)!.decision).to.deep.equal(instructed().decision);
+          });
+        }
+
+        it('applies nothing while an instruction is waiting [orchestration]', async () => {
+          const { id } = await target();
+          decideHandler(deps, id, instructed(['tidy it'], [{ type: 'delete' }]));
+          const result = await applyHandler(deps);
+          expect(result).to.include({ ok: false, status: 409 });
+          expect(read(homelab, 'entities/later.md')).to.contain('see');
+        });
+      });
+
       it('refuses a page already in the run [unit]', async () => {
         useModel(() => answers());
         const target = await added();
