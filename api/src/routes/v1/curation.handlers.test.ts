@@ -499,6 +499,51 @@ describe('routes/v1/curation.handlers', () => {
         });
       });
 
+      describe('deferred findings', () => {
+        const deferred = { kind: 'accept', actions: [], deferred: ['index:not listed'] };
+
+        async function setAside() {
+          useModel(() => answers());
+          const { id } = await added();
+          expect(decideHandler(deps, id, { decision: deferred }).ok).to.equal(true);
+          return id;
+        }
+
+        it('records a decision made only of deferrals [unit]', async () => {
+          const id = await setAside();
+          expect(deps.store.getItem(id)!.decision).to.deep.equal(deferred);
+          const empty = { decision: { kind: 'accept', actions: [], deferred: [] } };
+          expect(decideHandler(deps, id, empty)).to.include({ ok: false, status: 400 });
+        });
+
+        it('writes nothing for a page that only has deferrals [orchestration]', async () => {
+          const id = await setAside();
+          const before = read(homelab, 'entities/later.md');
+          expect((await applyHandler(deps)).ok).to.equal(true);
+          expect(read(homelab, 'entities/later.md')).to.equal(before);
+          expect(deps.store.getItem(id)!.result).to.equal(null);
+        });
+
+        it('is not overwritten by a bulk choice [unit]', async () => {
+          const id = await setAside();
+          bulkDecideHandler(deps, { itemIds: [id], decision: 'keep' });
+          expect(deps.store.getItem(id)!.decision).to.deep.equal(deferred);
+        });
+
+        it('survives drafting an instruction [orchestration]', async () => {
+          const id = await setAside();
+          decideHandler(deps, id, {
+            decision: { ...deferred, instructions: { texts: ['tidy it'] } },
+          });
+          useModel(() => answers({ type: 'rewrite', body: 'tidied' }));
+          const result = draftHandler(deps);
+          if (result.ok) await result.data.drafted;
+          expect(deps.store.getItem(id)!.decision).to.have.deep.property('deferred', [
+            'index:not listed',
+          ]);
+        });
+      });
+
       describe('drafting instructions', () => {
         async function instructed(texts = ['tidy it'], actions: unknown[] = []) {
           useModel(() => answers());

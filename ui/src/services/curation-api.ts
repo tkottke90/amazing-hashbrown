@@ -41,7 +41,8 @@ export interface Instructions {
 }
 
 export type Decision =
-  { kind: 'accept'; actions: CurationAction[]; instructions?: Instructions } | { kind: 'keep' };
+  | { kind: 'accept'; actions: CurationAction[]; instructions?: Instructions; deferred?: string[] }
+  | { kind: 'keep' };
 
 export interface Finding {
   check: string;

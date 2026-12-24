@@ -29,8 +29,11 @@ const PHASES: CurationAction['type'][] = [
 const keyOf = (ref: PageRef) => `${ref.wikiId}:${ref.path}`;
 
 export function acceptedItems(items: CurationItem[]): Accepted[] {
+  // An item with nothing but deferrals is left alone, the same as a kept one.
   return items.flatMap((item) =>
-    item.decision?.kind === 'accept' ? [{ ...item, actions: item.decision.actions }] : [],
+    item.decision?.kind === 'accept' && item.decision.actions.length
+      ? [{ ...item, actions: item.decision.actions }]
+      : [],
   );
 }
 

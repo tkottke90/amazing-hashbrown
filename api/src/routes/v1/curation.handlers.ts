@@ -234,6 +234,9 @@ export function decideHandler(
 const hasInstructions = (item: CurationItem) =>
   item.decision?.kind === 'accept' && Boolean(item.decision.instructions);
 
+const hasDeferrals = (item: CurationItem) =>
+  item.decision?.kind === 'accept' && Boolean(item.decision.deferred?.length);
+
 /** Set many selections at once. Nothing is applied. */
 export function bulkDecideHandler(deps: CurationDeps, body: unknown): HandlerResult<RunView> {
   const run = openForDecisions(deps);
@@ -244,8 +247,8 @@ export function bulkDecideHandler(deps: CurationDeps, body: unknown): HandlerRes
   const { itemIds, decision } = parsed.data;
   const wanted = new Set(itemIds);
   for (const item of deps.store.listItems(run.id)) {
-    // A bulk choice must not throw away something the user typed.
-    if (!wanted.has(item.id) || hasInstructions(item)) continue;
+    // A bulk choice must not throw away something the user typed or set aside.
+    if (!wanted.has(item.id) || hasInstructions(item) || hasDeferrals(item)) continue;
     if (decision === 'clear') deps.store.setDecision(item.id, null);
     else if (decision === 'keep') deps.store.setDecision(item.id, { kind: 'keep' });
     else if (item.recommendation) {
@@ -329,8 +332,8 @@ export async function addPageHandler(
 /** The item's instructions, when they have no draft yet. */
 function pendingInstructions(item: CurationItem | null) {
   if (item?.decision?.kind !== 'accept') return null;
-  const { actions, instructions } = item.decision;
-  return instructions && !instructions.draft ? { actions, instructions } : null;
+  const { instructions } = item.decision;
+  return instructions && !instructions.draft ? { ...item.decision, instructions } : null;
 }
 
 /** Record what one attempt produced, unless the instructions changed meanwhile. */
@@ -344,11 +347,7 @@ function saveAttempt(
   if (openForDecisions(deps)?.id !== runId) return;
   const now = pendingInstructions(deps.store.getItem(itemId));
   if (!now || JSON.stringify(now.instructions.texts) !== JSON.stringify(texts)) return;
-  deps.store.setDecision(itemId, {
-    kind: 'accept',
-    actions: now.actions,
-    instructions: { texts, ...attempt },
-  });
+  deps.store.setDecision(itemId, { ...now, instructions: { texts, ...attempt } });
 }
 
 async function draftPages(

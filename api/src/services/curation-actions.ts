@@ -91,8 +91,10 @@ export const DecisionSchema = z.discriminatedUnion('kind', [
       kind: z.literal('accept'),
       actions: z.array(CurationActionSchema),
       instructions: InstructionsSchema.optional(),
+      /** Keys of the findings the user chose to leave for now. */
+      deferred: z.array(z.string().min(1).max(2000)).max(50).optional(),
     })
-    .refine((d) => d.actions.length > 0 || d.instructions, {
+    .refine((d) => d.actions.length > 0 || d.instructions || d.deferred?.length, {
       message: 'Choose an action or give an instruction.',
     }),
   z.strictObject({ kind: z.literal('keep') }),
