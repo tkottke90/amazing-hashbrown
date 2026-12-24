@@ -580,8 +580,8 @@ scenarios:
         match: equals
         value: pi-hole-server
       - path: actions.0.page
-        match: equals
-        value: homelab:entities/pihole.md
+        match: contains
+        value: homelab:entities/pihole
   - id: wcur-006-existing-tag
     name: Reuses an existing tag instead of growing the taxonomy
     purpose: Adding every unknown tag makes the taxonomy a list of synonyms.

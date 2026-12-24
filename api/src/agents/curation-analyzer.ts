@@ -168,10 +168,14 @@ export function toRecommendation(
   );
   const { taxonomy, page } = context.input;
 
+  // Models often drop the extension. That is unambiguous, so accept it.
+  const lookup = (id?: string | null) =>
+    id ? (context.refs.get(id) ?? context.refs.get(`${id}.md`)) : undefined;
+
   const actions: unknown[] = [];
   const metadata: Record<string, unknown> = {};
   for (const entry of parsed.data.actions) {
-    const ref = entry.page ? context.refs.get(entry.page) : undefined;
+    const ref = lookup(entry.page);
     const link = entry.link?.replace(/^\[\[|\]\]$/g, '');
     switch (entry.type) {
       case 'add_link':
@@ -189,14 +193,17 @@ export function toRecommendation(
         });
         break;
       case 'delete_this_page': {
-        const keep = entry.keep ? context.refs.get(entry.keep) : undefined;
+        const keep = lookup(entry.keep);
         if (!has('duplicate') || !keep || keep.wikiId !== item.wikiId) return invalid;
         actions.push({ type: 'delete', replacement: keep });
         break;
       }
       case 'set_tags': {
         const allowed = [...taxonomy, ...page.tags.filter((t) => !unknownTags.includes(t))];
-        if (!has('tag_audit') || !entry.tags?.every((t) => allowed.includes(t))) return invalid;
+        // An empty list would strip every tag, and it is what a model sends
+        // when it puts the answer somewhere else.
+        if (!has('tag_audit') || !entry.tags?.length) return invalid;
+        if (!entry.tags.every((t) => allowed.includes(t))) return invalid;
         metadata.tags = entry.tags;
         break;
       }

@@ -371,6 +371,28 @@ describe('routes/v1/curation.handlers', () => {
       expect(prompts[0]).to.contain('duplicate of homelab:entities/proxy.md');
     });
 
+    it('never turns an empty tag list into removing every tag [unit]', async () => {
+      await page(homelab, 'Switch', 'a switch');
+      await homelab.updatePage('entities/switch.md', { metadata: { tags: ['networking'] } });
+      useModel(() => answers({ type: 'set_tags', tags: [], body: '{"tags":["dns"]}' }));
+      const found = item(await start(), 'entities/switch.md');
+      expect(found.findings.map((f) => f.check)).to.include('tag_audit');
+      expect(found.recommendation).to.equal(null);
+    });
+
+    it('accepts a page id that lacks its extension [unit]', async () => {
+      await page(homelab, 'Proxy', 'first half');
+      await page(homelab, 'Proxy', 'second half', 'concept');
+      useModel((prompt) => {
+        const other = prompt.includes('## Page homelab:concepts/proxy.md')
+          ? 'homelab:entities/proxy'
+          : 'homelab:concepts/proxy';
+        return answers({ type: 'delete_this_page', keep: other });
+      });
+      const items = await start();
+      expect(items.some((i) => i.recommendation?.some((a) => a.type === 'delete'))).to.equal(true);
+    });
+
     it('rejects a rewrite that carries no text [unit]', async () => {
       await page(homelab, 'Proxy', 'first half');
       await page(homelab, 'Proxy', 'second half', 'concept');

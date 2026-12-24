@@ -142,7 +142,8 @@ export const CURATION_EVAL_CASES: CurationEvalCase[] = [
     fieldChecks: [
       { path: 'actions.0.type', match: 'equals', value: 'retarget_link' },
       { path: 'actions.0.link', match: 'equals', value: 'pi-hole-server' },
-      { path: 'actions.0.page', match: 'equals', value: 'homelab:entities/pihole.md' },
+      // The app accepts the id with or without its extension.
+      { path: 'actions.0.page', match: 'contains', value: 'homelab:entities/pihole' },
     ],
   },
   {
