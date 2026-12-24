@@ -180,6 +180,10 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     expect(width).toBeGreaterThan(page.viewportSize()!.width * 0.9);
     await dialog.getByRole('button', { name: 'Split at line 2' }).click();
     await dialog.getByRole('button', { name: 'Edit Disks' }).click();
+    // Reachable without scrolling, though the form is taller than its column.
+    await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({
+      ratio: 1,
+    });
     await dialog.getByLabel('Name').fill('Storage');
     await dialog.getByRole('checkbox', { name: 'storage' }).check();
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();

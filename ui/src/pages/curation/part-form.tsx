@@ -99,7 +99,8 @@ export function PartForm({ initial, original, first, onSave, onCancel, taxonomy 
           </button>
         </p>
       )}
-      <div className="flex justify-end gap-2">
+      {/* Stuck to the bottom of the column, so it is in reach however long the form. */}
+      <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border bg-background py-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
           Cancel
         </Button>
