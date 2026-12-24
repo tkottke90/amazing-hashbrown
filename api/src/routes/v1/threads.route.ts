@@ -33,6 +33,7 @@ import {
   clearWikiOrientationHandler,
   toClientMessage,
 } from './threads.handlers.js';
+import { asyncRoute } from './async-route.js';
 
 export const threadsRouter = Router();
 
@@ -117,16 +118,19 @@ threadsRouter.get('/:id/after-agent-status', (req: Request, res: Response) => {
   res.json(result.data);
 });
 
-threadsRouter.get('/:id/report', async (req: Request, res: Response) => {
-  const { id } = req.params as { id: string };
-  const result = await generateThreadReportHandler(getThreadStore(), id);
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(result.data.html);
-});
+threadsRouter.get(
+  '/:id/report',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { id } = req.params as { id: string };
+    const result = await generateThreadReportHandler(getThreadStore(), id);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(result.data.html);
+  }),
+);
 
 threadsRouter.patch('/:id', (req: Request, res: Response) => {
   const { id } = req.params as { id: string };
@@ -175,21 +179,24 @@ threadsRouter.post('/:id/unarchive', (req: Request, res: Response) => {
 // Mechanical (non-LLM) wiki orientation — see GLOSSARY.md's "Wiki
 // Orientation" section and
 // docs/superpowers/specs/2026-11-16-chat-wiki-orientation-menu-design.md.
-threadsRouter.post('/:id/wiki-orientation', async (req: Request, res: Response) => {
-  const { id } = req.params as { id: string };
-  const { wikiId } = req.body as { wikiId?: string };
-  if (typeof wikiId !== 'string' || !wikiId.trim()) {
-    res.status(400).json({ error: 'wikiId is required' });
-    return;
-  }
-  const registry = await getWikiRegistry();
-  const result = setWikiOrientationHandler(getThreadStore(), registry, id, wikiId);
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.json(toClientMessage(result.data));
-});
+threadsRouter.post(
+  '/:id/wiki-orientation',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { id } = req.params as { id: string };
+    const { wikiId } = req.body as { wikiId?: string };
+    if (typeof wikiId !== 'string' || !wikiId.trim()) {
+      res.status(400).json({ error: 'wikiId is required' });
+      return;
+    }
+    const registry = await getWikiRegistry();
+    const result = setWikiOrientationHandler(getThreadStore(), registry, id, wikiId);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(toClientMessage(result.data));
+  }),
+);
 
 threadsRouter.post('/:id/wiki-orientation/clear', (req: Request, res: Response) => {
   const { id } = req.params as { id: string };
@@ -201,17 +208,20 @@ threadsRouter.post('/:id/wiki-orientation/clear', (req: Request, res: Response) 
   res.json(toClientMessage(result.data));
 });
 
-threadsRouter.delete('/:id', async (req: Request, res: Response) => {
-  const { id } = req.params as { id: string };
-  const result = await deleteThreadHandler(getThreadStore(), getCheckpointer(), id);
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  // The thread's wake-up rows cascaded away; drop any timer still armed.
-  getWakeupRegistry().clearThread(id);
-  res.status(204).end();
-});
+threadsRouter.delete(
+  '/:id',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { id } = req.params as { id: string };
+    const result = await deleteThreadHandler(getThreadStore(), getCheckpointer(), id);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    // The thread's wake-up rows cascaded away; drop any timer still armed.
+    getWakeupRegistry().clearThread(id);
+    res.status(204).end();
+  }),
+);
 
 // Wake-up card actions (issue #191). The handler validates; the registry
 // settles — Trigger now also starts the resumed turn. Both return the
@@ -268,20 +278,23 @@ threadsRouter.post('/:id/eval-export', (req: Request, res: Response) => {
     .send(result.data.yaml);
 });
 
-threadsRouter.post('/:id/fork', async (req: Request, res: Response) => {
-  const { id } = req.params as { id: string };
-  const { atSeq } = req.body as { atSeq?: number };
-  if (typeof atSeq !== 'number') {
-    res.status(400).json({ error: 'atSeq is required' });
-    return;
-  }
-  const result = await forkThreadHandler(getThreadStore(), getCheckpointer(), id, atSeq);
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.json(result.data);
-});
+threadsRouter.post(
+  '/:id/fork',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { id } = req.params as { id: string };
+    const { atSeq } = req.body as { atSeq?: number };
+    if (typeof atSeq !== 'number') {
+      res.status(400).json({ error: 'atSeq is required' });
+      return;
+    }
+    const result = await forkThreadHandler(getThreadStore(), getCheckpointer(), id, atSeq);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(result.data);
+  }),
+);
 
 threadsRouter.get('/:id/tools', (req: Request, res: Response) => {
   const { id } = req.params as { id: string };
@@ -329,24 +342,27 @@ threadsRouter.delete('/:id/tools', (req: Request, res: Response) => {
   res.json(result.data);
 });
 
-threadsRouter.post('/:id/generate-title', async (req: Request, res: Response) => {
-  const { id } = req.params as { id: string };
-  const { provider, model: modelName } = req.body as { provider?: string; model?: string };
+threadsRouter.post(
+  '/:id/generate-title',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { id } = req.params as { id: string };
+    const { provider, model: modelName } = req.body as { provider?: string; model?: string };
 
-  let model;
-  try {
-    model = createProvider(provider, modelName);
-  } catch (err) {
-    res.status(500).json({
-      error: `No provider available: ${err instanceof Error ? err.message : String(err)}`,
-    });
-    return;
-  }
+    let model;
+    try {
+      model = createProvider(provider, modelName);
+    } catch (err) {
+      res.status(500).json({
+        error: `No provider available: ${err instanceof Error ? err.message : String(err)}`,
+      });
+      return;
+    }
 
-  const result = await generateTitleHandler(getThreadStore(), model, id, provider, modelName);
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.json(result.data);
-});
+    const result = await generateTitleHandler(getThreadStore(), model, id, provider, modelName);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(result.data);
+  }),
+);

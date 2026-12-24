@@ -12,6 +12,7 @@ import { unmaskApiKey } from './settings.handlers.js';
 import { resolveAvailableFavorites } from '../../services/favorite-models.js';
 import { OllamaEmbeddingProvider, OpenAIEmbeddingProvider } from '@tkottke90/llm-wiki/providers';
 import { getOidcTokenCache } from '../../services/oidc-token-cache.js';
+import { asyncRoute } from './async-route.js';
 
 // Shared by the revoke and test-oidc-token endpoints below: a Provider is
 // OIDC-authenticated if it's the Azure OpenAI Provider, or an
@@ -25,54 +26,64 @@ function usesOidcAuth(provider: AnyProviderConfig): boolean {
 
 export const providersRouter = Router();
 
-providersRouter.get('/', async (_req, res) => {
-  const results = await Promise.all(
-    env.providers.map(async (p) => {
-      const liveIds = await listModels(p);
-      // Fetched once per provider (not once per model below) so an
-      // openai-type provider with N models doesn't refetch its entire
-      // /models list N times just to read each one's labels.
-      const rawDetailsById =
-        p.type === 'openai' || p.type === 'openai-compatible'
-          ? new Map((await fetchModelDetails(p)).map((d) => [d.id, d]))
-          : new Map<string, RawModelDetails>();
-      const pricingMap = new Map((p.models ?? []).map((m) => [m.id, m]));
-      const models = await Promise.all(
-        liveIds.map(async (id) => {
-          const pricing = pricingMap.get(id);
-          const imageInput = await resolveVisionCapabilityFromConfig(p, id, rawDetailsById.get(id));
-          return {
-            id,
-            imageInput,
-            ...(pricing
-              ? { inputPricePerM: pricing.inputPricePerM, outputPricePerM: pricing.outputPricePerM }
-              : {}),
-          };
-        }),
-      );
-      return {
-        name: p.name,
-        type: p.type,
-        // The Azure OpenAI Provider has no defaultModel field — its
-        // Deployment Name is its one "model" (see GLOSSARY.md "Deployment
-        // Name"), reported here the same way defaultModel normally is.
-        defaultModel: p.type === 'azure-openai' ? p.deploymentName : p.defaultModel,
-        models,
-        // Stable config, not live state — mirrors ProviderQueue's own
-        // default (resolveMaxConcurrencyFromEnv in provider-queue.ts) so
-        // the Provider Activity Monitor's bar sizing matches what actually
-        // gates requests.
-        maxConcurrency: p.maxConcurrency ?? 1,
-      };
-    }),
-  );
+providersRouter.get(
+  '/',
+  asyncRoute(async (_req, res) => {
+    const results = await Promise.all(
+      env.providers.map(async (p) => {
+        const liveIds = await listModels(p);
+        // Fetched once per provider (not once per model below) so an
+        // openai-type provider with N models doesn't refetch its entire
+        // /models list N times just to read each one's labels.
+        const rawDetailsById =
+          p.type === 'openai' || p.type === 'openai-compatible'
+            ? new Map((await fetchModelDetails(p)).map((d) => [d.id, d]))
+            : new Map<string, RawModelDetails>();
+        const pricingMap = new Map((p.models ?? []).map((m) => [m.id, m]));
+        const models = await Promise.all(
+          liveIds.map(async (id) => {
+            const pricing = pricingMap.get(id);
+            const imageInput = await resolveVisionCapabilityFromConfig(
+              p,
+              id,
+              rawDetailsById.get(id),
+            );
+            return {
+              id,
+              imageInput,
+              ...(pricing
+                ? {
+                    inputPricePerM: pricing.inputPricePerM,
+                    outputPricePerM: pricing.outputPricePerM,
+                  }
+                : {}),
+            };
+          }),
+        );
+        return {
+          name: p.name,
+          type: p.type,
+          // The Azure OpenAI Provider has no defaultModel field — its
+          // Deployment Name is its one "model" (see GLOSSARY.md "Deployment
+          // Name"), reported here the same way defaultModel normally is.
+          defaultModel: p.type === 'azure-openai' ? p.deploymentName : p.defaultModel,
+          models,
+          // Stable config, not live state — mirrors ProviderQueue's own
+          // default (resolveMaxConcurrencyFromEnv in provider-queue.ts) so
+          // the Provider Activity Monitor's bar sizing matches what actually
+          // gates requests.
+          maxConcurrency: p.maxConcurrency ?? 1,
+        };
+      }),
+    );
 
-  res.json({
-    providers: results,
-    defaultProvider: env.defaultProvider,
-    favoriteModels: resolveAvailableFavorites(env.favoriteModels, results),
-  });
-});
+    res.json({
+      providers: results,
+      defaultProvider: env.defaultProvider,
+      favoriteModels: resolveAvailableFavorites(env.favoriteModels, results),
+    });
+  }),
+);
 
 interface ListModelsBody {
   type?: string;
@@ -171,109 +182,112 @@ function describeModelListError(err: unknown): string {
 // providers by name, and unlike listModels(), errors are reported instead
 // of swallowed into an empty list, since the modal needs to tell the user
 // why loading failed.
-providersRouter.post('/models', async (req, res) => {
-  const {
-    type,
-    baseUrl,
-    apiKey,
-    name,
-    source,
-    capability,
-    authMode,
-    tokenUrl,
-    clientId,
-    clientSecret,
-    scope,
-    grantType,
-  } = req.body as ListModelsBody;
+providersRouter.post(
+  '/models',
+  asyncRoute(async (req, res) => {
+    const {
+      type,
+      baseUrl,
+      apiKey,
+      name,
+      source,
+      capability,
+      authMode,
+      tokenUrl,
+      clientId,
+      clientSecret,
+      scope,
+      grantType,
+    } = req.body as ListModelsBody;
 
-  // 4-value allow-list: 'azure-openai' is still deliberately excluded — the
-  // provider modal never probes a live model list for it (no model picker
-  // for that type — see the design doc §4.4/GLOSSARY.md "Deployment Name").
-  if (
-    type !== 'ollama' &&
-    type !== 'openai' &&
-    type !== 'anthropic' &&
-    type !== 'openai-compatible'
-  ) {
-    res.status(400).json({ ok: false, error: 'Unknown provider type.' });
-    return;
-  }
+    // 4-value allow-list: 'azure-openai' is still deliberately excluded — the
+    // provider modal never probes a live model list for it (no model picker
+    // for that type — see the design doc §4.4/GLOSSARY.md "Deployment Name").
+    if (
+      type !== 'ollama' &&
+      type !== 'openai' &&
+      type !== 'anthropic' &&
+      type !== 'openai-compatible'
+    ) {
+      res.status(400).json({ ok: false, error: 'Unknown provider type.' });
+      return;
+    }
 
-  if (type !== 'anthropic' && !baseUrl?.trim()) {
-    res.status(400).json({ ok: false, error: 'Base URL is required.' });
-    return;
-  }
+    if (type !== 'anthropic' && !baseUrl?.trim()) {
+      res.status(400).json({ ok: false, error: 'Base URL is required.' });
+      return;
+    }
 
-  // apiKey/clientSecret arrive masked ('****') when the caller was seeded
-  // from a saved config's GET response and the user hasn't retyped them —
-  // resolve back to the real stored value, same as the settings PATCH
-  // handler. `name` (a saved provider) and `source: 'embeddings'` (the
-  // embeddings section's own key) are the two places a stored value can
-  // come from.
-  const stored: AnyProviderConfig | { apiKey?: string } | undefined = name
-    ? env.providers.find((p) => p.name === name)
-    : source === 'embeddings'
-      ? { apiKey: env.embeddings.apiKey }
-      : undefined;
+    // apiKey/clientSecret arrive masked ('****') when the caller was seeded
+    // from a saved config's GET response and the user hasn't retyped them —
+    // resolve back to the real stored value, same as the settings PATCH
+    // handler. `name` (a saved provider) and `source: 'embeddings'` (the
+    // embeddings section's own key) are the two places a stored value can
+    // come from.
+    const stored: AnyProviderConfig | { apiKey?: string } | undefined = name
+      ? env.providers.find((p) => p.name === name)
+      : source === 'embeddings'
+        ? { apiKey: env.embeddings.apiKey }
+        : undefined;
 
-  const storedApiKey =
-    stored && 'type' in stored
-      ? stored.type === 'openai-compatible' && stored.authMode === 'apiKey'
-        ? stored.apiKey
-        : stored.type === 'azure-openai' || stored.type === 'openai-compatible'
-          ? undefined
-          : stored.apiKey
-      : stored?.apiKey;
-  const resolvedApiKey = unmaskApiKey(apiKey, storedApiKey);
+    const storedApiKey =
+      stored && 'type' in stored
+        ? stored.type === 'openai-compatible' && stored.authMode === 'apiKey'
+          ? stored.apiKey
+          : stored.type === 'azure-openai' || stored.type === 'openai-compatible'
+            ? undefined
+            : stored.apiKey
+        : stored?.apiKey;
+    const resolvedApiKey = unmaskApiKey(apiKey, storedApiKey);
 
-  const storedClientSecret =
-    stored && 'type' in stored
-      ? stored.type === 'azure-openai'
-        ? stored.auth.clientSecret
-        : stored.type === 'openai-compatible' && stored.authMode === 'oidc'
-          ? stored.auth?.clientSecret
-          : undefined
-      : undefined;
-  const resolvedClientSecret = unmaskApiKey(clientSecret, storedClientSecret);
+    const storedClientSecret =
+      stored && 'type' in stored
+        ? stored.type === 'azure-openai'
+          ? stored.auth.clientSecret
+          : stored.type === 'openai-compatible' && stored.authMode === 'oidc'
+            ? stored.auth?.clientSecret
+            : undefined
+        : undefined;
+    const resolvedClientSecret = unmaskApiKey(clientSecret, storedClientSecret);
 
-  let provider: AnyProviderConfig;
-  if (type === 'openai-compatible' && authMode === 'oidc') {
-    provider = {
-      name: name ?? '',
-      type: 'openai-compatible',
-      baseUrl: baseUrl ?? '',
-      authMode: 'oidc',
-      auth: {
-        tokenUrl: tokenUrl ?? '',
-        clientId: clientId ?? '',
-        clientSecret: resolvedClientSecret,
-        scope,
-        grantType: grantType ?? 'client_credentials',
-      },
-    };
-  } else if (type === 'openai-compatible') {
-    provider = {
-      name: name ?? '',
-      type: 'openai-compatible',
-      baseUrl: baseUrl ?? '',
-      authMode: 'apiKey',
-      apiKey: resolvedApiKey,
-    };
-  } else {
-    provider = { name: name ?? '', type, baseUrl, apiKey: resolvedApiKey };
-  }
+    let provider: AnyProviderConfig;
+    if (type === 'openai-compatible' && authMode === 'oidc') {
+      provider = {
+        name: name ?? '',
+        type: 'openai-compatible',
+        baseUrl: baseUrl ?? '',
+        authMode: 'oidc',
+        auth: {
+          tokenUrl: tokenUrl ?? '',
+          clientId: clientId ?? '',
+          clientSecret: resolvedClientSecret,
+          scope,
+          grantType: grantType ?? 'client_credentials',
+        },
+      };
+    } else if (type === 'openai-compatible') {
+      provider = {
+        name: name ?? '',
+        type: 'openai-compatible',
+        baseUrl: baseUrl ?? '',
+        authMode: 'apiKey',
+        apiKey: resolvedApiKey,
+      };
+    } else {
+      provider = { name: name ?? '', type, baseUrl, apiKey: resolvedApiKey };
+    }
 
-  try {
-    const models =
-      capability === 'embedding'
-        ? await listEmbeddingModels(provider)
-        : await listModelsOrThrow(provider);
-    res.json({ ok: true, data: { models } });
-  } catch (err) {
-    res.status(502).json({ ok: false, error: describeModelListError(err) });
-  }
-});
+    try {
+      const models =
+        capability === 'embedding'
+          ? await listEmbeddingModels(provider)
+          : await listModelsOrThrow(provider);
+      res.json({ ok: true, data: { models } });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: describeModelListError(err) });
+    }
+  }),
+);
 
 interface TestEmbeddingsBody {
   type?: string;
@@ -286,42 +300,45 @@ interface TestEmbeddingsBody {
 // provider and returns the vector dimensionality and round-trip latency.
 // This exercises the full embedding code path — not just reachability — so
 // a 404 "model not loaded" from Ollama surfaces here too.
-providersRouter.post('/embeddings/test', async (req, res) => {
-  const { type, baseUrl, apiKey, model } = req.body as TestEmbeddingsBody;
+providersRouter.post(
+  '/embeddings/test',
+  asyncRoute(async (req, res) => {
+    const { type, baseUrl, apiKey, model } = req.body as TestEmbeddingsBody;
 
-  const resolvedApiKey = unmaskApiKey(apiKey, env.embeddings.apiKey);
-  const resolvedModel = (model ?? '').trim() || env.embeddings.model;
-  const resolvedBaseUrl = (baseUrl ?? '').trim() || env.embeddings.baseUrl;
+    const resolvedApiKey = unmaskApiKey(apiKey, env.embeddings.apiKey);
+    const resolvedModel = (model ?? '').trim() || env.embeddings.model;
+    const resolvedBaseUrl = (baseUrl ?? '').trim() || env.embeddings.baseUrl;
 
-  if (!resolvedModel) {
-    res.status(400).json({ ok: false, error: 'No model selected.' });
-    return;
-  }
-
-  try {
-    const embeddingProvider =
-      type === 'openai'
-        ? new OpenAIEmbeddingProvider({
-            apiKey: resolvedApiKey,
-            baseURL: resolvedBaseUrl,
-            model: resolvedModel,
-          })
-        : new OllamaEmbeddingProvider({ baseUrl: resolvedBaseUrl, model: resolvedModel });
-
-    const start = Date.now();
-    const [vector] = await embeddingProvider.embed(['embedding test']);
-    const durationMs = Date.now() - start;
-
-    if (!vector || vector.length === 0) {
-      res.status(502).json({ ok: false, error: 'Provider returned an empty embedding vector.' });
+    if (!resolvedModel) {
+      res.status(400).json({ ok: false, error: 'No model selected.' });
       return;
     }
 
-    res.json({ ok: true, dims: vector.length, durationMs });
-  } catch (err) {
-    res.status(502).json({ ok: false, error: describeModelListError(err) });
-  }
-});
+    try {
+      const embeddingProvider =
+        type === 'openai'
+          ? new OpenAIEmbeddingProvider({
+              apiKey: resolvedApiKey,
+              baseURL: resolvedBaseUrl,
+              model: resolvedModel,
+            })
+          : new OllamaEmbeddingProvider({ baseUrl: resolvedBaseUrl, model: resolvedModel });
+
+      const start = Date.now();
+      const [vector] = await embeddingProvider.embed(['embedding test']);
+      const durationMs = Date.now() - start;
+
+      if (!vector || vector.length === 0) {
+        res.status(502).json({ ok: false, error: 'Provider returned an empty embedding vector.' });
+        return;
+      }
+
+      res.json({ ok: true, dims: vector.length, durationMs });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: describeModelListError(err) });
+    }
+  }),
+);
 
 interface TestOidcTokenBody {
   // Resolves a masked ('****') clientSecret against this saved provider's
@@ -342,37 +359,40 @@ interface TestOidcTokenBody {
 // exist yet and never leaves a stray cache entry. Shared by both
 // OIDC-authenticated provider types (the Azure OpenAI Provider, and the
 // OpenAI-Compatible Provider in oidc mode).
-providersRouter.post('/test-oidc-token', async (req, res) => {
-  const { providerName, tokenUrl, clientId, clientSecret, scope, grantType } =
-    req.body as TestOidcTokenBody;
+providersRouter.post(
+  '/test-oidc-token',
+  asyncRoute(async (req, res) => {
+    const { providerName, tokenUrl, clientId, clientSecret, scope, grantType } =
+      req.body as TestOidcTokenBody;
 
-  const stored = providerName ? env.providers.find((p) => p.name === providerName) : undefined;
-  const storedClientSecret =
-    stored && usesOidcAuth(stored)
-      ? stored.type === 'azure-openai'
-        ? stored.auth.clientSecret
-        : stored.type === 'openai-compatible'
-          ? stored.auth?.clientSecret
-          : undefined
-      : undefined;
-  const resolvedClientSecret = unmaskApiKey(clientSecret, storedClientSecret);
+    const stored = providerName ? env.providers.find((p) => p.name === providerName) : undefined;
+    const storedClientSecret =
+      stored && usesOidcAuth(stored)
+        ? stored.type === 'azure-openai'
+          ? stored.auth.clientSecret
+          : stored.type === 'openai-compatible'
+            ? stored.auth?.clientSecret
+            : undefined
+        : undefined;
+    const resolvedClientSecret = unmaskApiKey(clientSecret, storedClientSecret);
 
-  try {
-    const { expiresInSeconds } = await getOidcTokenCache().testToken({
-      tokenUrl: tokenUrl ?? '',
-      clientId: clientId ?? '',
-      clientSecret: resolvedClientSecret,
-      scope,
-      grantType: grantType ?? 'client_credentials',
-    });
-    res.json({ ok: true, expiresInSeconds });
-  } catch (err) {
-    res.status(502).json({
-      ok: false,
-      error: err instanceof Error ? err.message : 'Failed to verify credentials.',
-    });
-  }
-});
+    try {
+      const { expiresInSeconds } = await getOidcTokenCache().testToken({
+        tokenUrl: tokenUrl ?? '',
+        clientId: clientId ?? '',
+        clientSecret: resolvedClientSecret,
+        scope,
+        grantType: grantType ?? 'client_credentials',
+      });
+      res.json({ ok: true, expiresInSeconds });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Failed to verify credentials.',
+      });
+    }
+  }),
+);
 
 // Revoke: clears the cached Access Token for an OIDC-authenticated Provider
 // only (the Azure OpenAI Provider, or an OpenAI-Compatible Provider in oidc
