@@ -1,6 +1,6 @@
 # Curation: move a page to another wiki
 
-Status: awaiting review
+Status: approved
 
 ## Problem
 
@@ -29,6 +29,7 @@ A new action: `{ type: 'move', to: <wikiId>, dropTags: string[] }`, for pages on
   deferrals, and choosing another action replaces it.
 - It deals with every card on the page, with the headline "Move to <wiki>".
 - A page with instructions pending or to review cannot be moved. The control says why.
+  Giving an instruction on a page already marked to move drops the move.
 - Apply reports a conflict if another decision links to or deletes a moving page, or
   two moves would land on one path.
 
