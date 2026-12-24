@@ -39,6 +39,19 @@ Cards that say "Use Edit metadata below" turn green after any other metadata edi
 
 A kept item comes back in the next run if the problem is still there.
 
+## Link an orphan page
+
+An orphan is a page nothing links to. Curation suggests pages that could link to it, in two groups:
+
+- **Hub pages** tie a topic together and should list it.
+- **Related pages** have a subject that should point the reader to it.
+
+Each comes with a short reason. Tick the ones you want and choose **Add links**. **Other page…** adds any page to the list. On **Apply**, each ticked page gets a link under **Related Pages**.
+
+**Accept recommendation** and **Accept all** take only the model's best pick in each group. With no model, or when nothing fits, you only get **Other page…**.
+
+The suggestions come from a shortlist: pages the orphan links to, pages that mention its title, search results, pages sharing its tags and one page from each other wiki. A good page can be missed.
+
 ## Move a page to another wiki
 
 If a note was filed in the wrong wiki, choose **Move to wiki…** under **Other changes** and pick where it belongs. The list leaves out archived wikis. Nothing is recorded until you choose **Move** in the dialog.

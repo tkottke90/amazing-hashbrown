@@ -54,6 +54,12 @@ const suite: TestSuite = {
     },
     {
       tags: ['@user-workflow'],
+      action: 'Tick two suggested pages for an orphan, add the links, reload and apply',
+      expectedOutcome: 'Both links are saved together, the card stays settled and is applied',
+      test: () => {},
+    },
+    {
+      tags: ['@user-workflow'],
       action: 'Give the agent an instruction, draft it, accept the draft and apply',
       expectedOutcome: 'No model is asked until Draft, and nothing is applied before Accept',
       test: () => {},
@@ -385,6 +391,68 @@ test.describe(suite.name, { tag: suite.tags, annotation: suiteAnnotations(suite)
     expect(target.decision).toEqual({
       kind: 'accept',
       actions: [{ type: 'move', to: 'work', dropTags: ['junk'] }],
+    });
+
+    await page.getByRole('button', { name: 'Apply & close' }).click();
+    await pauseBeforeAction(page, testInfo);
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(page.getByText('1 applied, 0 skipped, 0 failed.')).toBeVisible();
+    expect(applied).toBe(1);
+  });
+
+  test('a user links an orphan from two suggested pages', async ({ page }, testInfo) => {
+    const self = { wikiId: 'homelab', path: 'entities/ups.md' };
+    const power = { wikiId: 'homelab', path: 'concepts/power.md' };
+    const rack = { wikiId: 'homelab', path: 'entities/rack.md' };
+    const target = {
+      ...item('o', self.path, 'orphans', null),
+      suggestions: [
+        { from: power, role: 'hub', reason: 'Lists the power gear.', best: true },
+        { from: rack, role: 'related', reason: 'The rack runs on it.', best: false },
+      ],
+    };
+    let applied = 0;
+    await page.route('**/api/v1/wiki/domains', (route: Route) => route.fulfill({ json: [] }));
+    await page.route('**/api/v1/curation/**', (route: Route) => {
+      const path = new URL(route.request().url()).pathname.replace('/api/v1/curation', '');
+      if (path === '/runs/open') return route.fulfill({ json: { run: RUN, items: [target] } });
+      if (path === '/pages') {
+        return route.fulfill({
+          json: [
+            { ...power, title: 'Power' },
+            { ...rack, title: 'Rack' },
+          ],
+        });
+      }
+      if (path === '/items/o/move') return route.fulfill({ json: { targets: [] } });
+      if (path === '/items/o/decision') {
+        target.decision = (route.request().postDataJSON() as { decision: unknown }).decision;
+        return route.fulfill({ json: target });
+      }
+      if (path === '/apply') {
+        applied++;
+        target.result = { status: 'applied' };
+        return route.fulfill({ json: { run: { ...RUN, status: 'applied' }, items: [target] } });
+      }
+      return route.fulfill({ json: { content: 'text', frontmatter: {}, taxonomy: [] } });
+    });
+
+    await page.goto('/wiki/curation');
+    const cards = page.getByTestId('curation-cards');
+    await cards.getByRole('checkbox', { name: 'Power' }).check();
+    await cards.getByRole('checkbox', { name: 'Rack' }).check();
+    expect(target.decision).toBeNull();
+    await cards.getByRole('button', { name: 'Add links' }).click();
+    await expect(cards.getByText('Add 2 links')).toBeVisible();
+
+    await page.reload();
+    await expect(cards.getByText('Add 2 links')).toBeVisible();
+    expect(target.decision).toEqual({
+      kind: 'accept',
+      actions: [
+        { type: 'add_link', from: power, to: self },
+        { type: 'add_link', from: rack, to: self },
+      ],
     });
 
     await page.getByRole('button', { name: 'Apply & close' }).click();
