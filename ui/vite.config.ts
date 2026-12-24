@@ -20,7 +20,7 @@ export default defineConfig({
     port: Number(process.env.DEV_UI_PORT ?? 5173),
     host: '0.0.0.0',
     proxy: {
-      '/api': 'http://localhost:3030',
+      '/api': process.env.DEV_API_URL ?? 'http://localhost:3000',
     },
   },
 });
