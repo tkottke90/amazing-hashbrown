@@ -4,6 +4,7 @@ import { describe, it } from 'mocha';
 import { expect } from 'chai';
 import { parse } from 'yaml';
 import { CURATION_EVAL_CASES, renderCase } from './curation-eval-cases.js';
+import { buildCurationPrompt } from './curation-prompt.js';
 
 const suitePath = fileURLToPath(new URL('../../../suites/wiki-curation.yaml', import.meta.url));
 
@@ -24,4 +25,20 @@ describe('agents/curation-prompt', () => {
       expect(scenario.outputSchema).to.deep.equal(schema);
     });
   }
+});
+
+describe('curation prompt scope', () => {
+  const input = {
+    page: { id: 'w:a.md', title: 'A', type: 'entity', tags: [], body: 'x', truncated: false },
+    findings: [],
+    taxonomy: [],
+    candidates: [],
+  };
+
+  it('tells the model to do only what a direction asks [unit]', () => {
+    expect(buildCurationPrompt({ ...input, direction: 'tidy' })).to.contain(
+      'Change nothing it does not ask for',
+    );
+    expect(buildCurationPrompt(input)).to.not.contain('Change nothing it does not ask for');
+  });
 });

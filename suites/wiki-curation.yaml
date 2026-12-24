@@ -893,6 +893,10 @@ scenarios:
       next step.
 
 
+      Use only the actions the direction needs. Change nothing it does not ask
+      for, even if the page could be better.
+
+
       ## Page homelab:entities/backups.md
 
       Title: Backups
@@ -1019,6 +1023,10 @@ scenarios:
       - {"type":"split"} to divide this page, or to move part of it to a new
       page. No new page id is needed: titles and boundaries are chosen in the
       next step.
+
+
+      Use only the actions the direction needs. Change nothing it does not ask
+      for, even if the page could be better.
 
 
       ## Page homelab:entities/backups.md
@@ -1151,6 +1159,10 @@ scenarios:
       next step.
 
 
+      Use only the actions the direction needs. Change nothing it does not ask
+      for, even if the page could be better.
+
+
       ## Page homelab:entities/backups.md
 
       Title: Backups
@@ -1174,6 +1186,9 @@ scenarios:
 
       none
     fieldChecks:
+      - path: actions.length
+        match: equals
+        value: 1
       - path: actions.0.type
         match: equals
         value: rewrite

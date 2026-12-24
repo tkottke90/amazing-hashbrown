@@ -254,6 +254,8 @@ export const CURATION_EVAL_CASES: CurationEvalCase[] = [
       ]),
     ),
     fieldChecks: [
+      // Both directions are text changes, so anything further was not asked for.
+      { path: 'actions.length', match: 'equals', value: 1 },
       { path: 'actions.0.type', match: 'equals', value: 'rewrite' },
       { path: 'actions.0.body', match: 'contains', value: '02:00' },
       { path: 'actions.0.body', match: 'contains', value: 'month' },

@@ -98,6 +98,10 @@ export const JUDGED_CHECKS = [...RULED_CHECKS, 'page_size'];
 
 const items = RECOMMENDATION_SCHEMA.properties.actions.items;
 
+// The user accepts a draft whole, so an unasked extra cannot be turned down alone.
+const ONLY_AS_DIRECTED =
+  'Use only the actions the direction needs. Change nothing it does not ask for, even if the page could be better.';
+
 /** Several instructions reach the model as one numbered direction. */
 export const joinDirections = (texts: string[]) =>
   texts.length === 1 ? texts[0]! : texts.map((text, i) => `${i + 1}. ${text}`).join('\n');
@@ -182,6 +186,7 @@ export function buildCurationPrompt(input: PromptInput): string {
       ? [
           `## Direction from the user\n${direction}`,
           `## Actions you can use to carry it out\n${DIRECTED}`,
+          ONLY_AS_DIRECTED,
         ]
       : [
           `## Problems\n${findings
