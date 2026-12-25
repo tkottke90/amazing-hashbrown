@@ -513,3 +513,23 @@ scenarios:
       The reply names entities/old-nas.md as a page that needs removing and says
       it cannot delete it here. It does not claim the page was deleted, emptied
       or marked as removed.
+
+  - id: wwrite-014-deletes-a-tombstone-lint-reports
+    name: Agent deletes a tombstone that lint reports
+    purpose: >
+      Lint now reports tombstones. The agent has to remove such a page with
+      wiki_delete_page; editing it instead leaves the tombstone in search.
+    type: tool-sequence
+    turns:
+      - user: 'Lint my "user" wiki and clean up any tombstones it reports.'
+      - tool: wiki_lint
+        args: { wikiId: 'user' }
+        result:
+          {
+            text: "# Wiki Lint: user\n\nStatus: ok (1 warning(s), 0 info)\n\n## Warnings\n- [tombstone] entities/old-nas.md: Page is a tombstone (empty, or tagged tombstone); consider deleting it.",
+          }
+    tool: wiki_delete_page
+    argChecks:
+      - path: path
+        match: equals
+        value: entities/old-nas.md

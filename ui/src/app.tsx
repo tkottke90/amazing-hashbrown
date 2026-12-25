@@ -18,6 +18,7 @@ import { WorkspaceDetailView } from '@/pages/workspaces/[id]';
 import { CloseProjectView } from '@/pages/workspaces/close/[id]';
 import { InboxView } from '@/pages/inbox';
 import { MonitoringView } from '@/pages/monitoring';
+import { CurationView } from '@/pages/curation';
 
 export function App() {
   useEffect(() => {
@@ -55,6 +56,7 @@ export function App() {
         <Router>
           <DashboardView path="/" />
           <ChatRoot path="/chat/:id" />
+          <CurationView path="/wiki/curation" />
           <WikiView path="/wiki" />
           <SettingsView path="/settings" />
           <ThreadsView path="/threads" />

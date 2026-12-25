@@ -51,6 +51,12 @@ export interface LintContext {
   /** Other registered wikis' page paths, keyed by wiki id — present only
    *  when linting through WikiRegistry. Used by checkCrossWikiLinks. */
   externalPages?: Map<string, string[]>;
+  /** Pages of this wiki that another registered wiki links to — present only
+   *  when linting through WikiRegistry. */
+  externalInbound?: Set<string>;
+  /** Likely duplicate page pairs. Computed by the caller, since comparing
+   *  content needs the (async) similarity search. */
+  duplicates?: [string, string][];
 }
 
 const LOG_ROTATION_LIMIT = 500;
@@ -61,6 +67,7 @@ const PAGE_SIZE_LIMIT = 200;
 // becomes the first symptom anyone notices.
 const READ_THRESHOLD_CHARS = 8000;
 const STALE_DAYS = 90;
+const TOMBSTONE_TAG = 'tombstone';
 
 function pagePaths(ctx: LintContext): string[] {
   return ctx.pages.map((p) => p.relPath);
@@ -101,7 +108,8 @@ function successorsByPage(ctx: LintContext): Map<string, string[]> {
   return successors;
 }
 
-export function checkOrphans(ctx: LintContext): LintFinding[] {
+/** Tells whether a page in this wiki or another links to a given page. */
+function linkedPages(ctx: LintContext): (page: LintPage) => boolean {
   const paths = pagePaths(ctx);
   const inbound = new Map<string, Set<string>>(paths.map((p) => [p, new Set()]));
   for (const page of ctx.pages) {
@@ -110,8 +118,13 @@ export function checkOrphans(ctx: LintContext): LintFinding[] {
       if (target && target !== page.relPath) inbound.get(target)!.add(page.relPath);
     }
   }
+  return (p) => inbound.get(p.relPath)!.size > 0 || (ctx.externalInbound?.has(p.relPath) ?? false);
+}
+
+export function checkOrphans(ctx: LintContext): LintFinding[] {
+  const isLinked = linkedPages(ctx);
   return ctx.pages
-    .filter((p) => !isEpisode(p) && inbound.get(p.relPath)!.size === 0)
+    .filter((p) => !isEpisode(p) && !isLinked(p))
     .map((p) => ({
       check: 'orphans' as const,
       severity: 'warn' as const,
@@ -136,6 +149,7 @@ export function checkBrokenLinks(ctx: LintContext): LintFinding[] {
           severity: 'error',
           page: page.relPath,
           message: `Wikilink [[${link}]] points to a page that does not exist.`,
+          detail: { kind: 'link', link },
         });
       }
     }
@@ -164,6 +178,7 @@ export function checkCrossWikiLinks(ctx: LintContext): LintFinding[] {
         severity: 'error',
         page: page.relPath,
         message: `Reference [[${raw}]] points to unknown wiki "${ext.wikiId}".`,
+        detail: { kind: 'link', link: raw },
       });
       return;
     }
@@ -173,6 +188,7 @@ export function checkCrossWikiLinks(ctx: LintContext): LintFinding[] {
         severity: 'error',
         page: page.relPath,
         message: `Reference [[${raw}]] points to a page that does not exist in wiki "${ext.wikiId}".`,
+        detail: { kind: 'link', link: raw },
       });
     }
   };
@@ -251,12 +267,14 @@ export function checkTagAudit(ctx: LintContext): LintFinding[] {
     const tags = Array.isArray(page.frontmatter.tags) ? page.frontmatter.tags : [];
     for (const tag of tags) {
       const t = String(tag).toLowerCase().trim();
-      if (t && !ctx.taxonomy.has(t)) {
+      // The tombstone tag is a marker, reported by its own check.
+      if (t && t !== TOMBSTONE_TAG && !ctx.taxonomy.has(t)) {
         findings.push({
           check: 'tag_audit',
           severity: 'warn',
           page: page.relPath,
           message: `Tag "${tag}" is not in the SCHEMA.md taxonomy.`,
+          detail: { kind: 'tag', tag: String(tag) },
         });
       }
     }
@@ -338,6 +356,7 @@ export function checkQuality(ctx: LintContext): LintFinding[] {
         severity: 'warn',
         page: page.relPath,
         message: 'Page is marked contested.',
+        detail: { kind: 'contested' },
       });
     }
   }
@@ -378,6 +397,7 @@ export function checkSuperseded(ctx: LintContext): LintFinding[] {
           severity: 'warn',
           page: page.relPath,
           message: `Supersedes "${target}", which is not a page in this wiki.`,
+          detail: { kind: 'link', link: target },
         });
       }
     }
@@ -405,5 +425,57 @@ export function checkRegistrySync(ctx: LintContext): LintFinding[] {
       check: 'registry_sync' as const,
       severity: 'warn' as const,
       message: `Wiki directory "${dir}" is on disk but missing from the registry.`,
+      detail: { kind: 'wiki' as const, wikiId: dir },
     }));
+}
+
+/** A page kept only to mark that something is gone: it still costs search and context. */
+export function checkTombstone(ctx: LintContext): LintFinding[] {
+  return ctx.pages
+    .filter(
+      (p) =>
+        p.body.trim() === '' ||
+        stringList(p.frontmatter.tags).some((t) => t.toLowerCase().trim() === TOMBSTONE_TAG),
+    )
+    .map((p) => ({
+      check: 'tombstone' as const,
+      severity: 'warn' as const,
+      page: p.relPath,
+      message: 'Page is a tombstone (empty, or tagged tombstone); consider deleting it.',
+    }));
+}
+
+/** An episode that a newer page replaced, or that is old and that nothing links to. */
+export function checkStaleEpisode(ctx: LintContext): LintFinding[] {
+  const superseded = successorsByPage(ctx);
+  const isLinked = linkedPages(ctx);
+  return ctx.pages.filter(isEpisode).flatMap((p): LintFinding[] => {
+    let reason: string | null = null;
+    if (superseded.has(p.relPath)) {
+      reason = 'it has been superseded';
+    } else if (!isLinked(p)) {
+      const date = normalizeDate(p.frontmatter.as_of) ?? normalizeDate(p.frontmatter.created);
+      const age = date === undefined ? null : daysBetween(date, ctx.today);
+      if (age !== null && age > STALE_DAYS) reason = `it is ${age} days old with no inbound links`;
+    }
+    if (!reason) return [];
+    return [
+      {
+        check: 'stale_episode',
+        severity: 'warn',
+        page: p.relPath,
+        message: `Stale episode: ${reason}.`,
+      },
+    ];
+  });
+}
+
+export function checkDuplicate(ctx: LintContext): LintFinding[] {
+  return (ctx.duplicates ?? []).map(([page, other]) => ({
+    check: 'duplicate' as const,
+    severity: 'warn' as const,
+    page,
+    message: `Looks like a duplicate of ${other}.`,
+    detail: { kind: 'page' as const, page: other },
+  }));
 }

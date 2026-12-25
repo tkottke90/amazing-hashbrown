@@ -335,3 +335,26 @@ describe('WikiRegistry', () => {
     expect(report.checks.filter((c) => c.check === 'cross_wiki_links')).to.have.length(0);
   });
 });
+
+describe('WikiRegistry lint across wikis', () => {
+  async function twoWikis(linkFromOther: string) {
+    const registry = await createWikiRegistry({ wikiRoot: await tmpRoot() });
+    const homelab = await registry.create({ id: 'homelab', domain: 'infrastructure' });
+    const other = await registry.create({ id: 'other', domain: 'other-domain' });
+    const entity = { type: 'entity' as const, tags: [], sources: [] };
+    await homelab.commitPage({ ...entity, title: 'Target', body: 'no links' });
+    await other.commitPage({ ...entity, title: 'Source', body: linkFromOther });
+    const report = await registry.lint('homelab');
+    return report.checks.filter((c) => c.check === 'orphans').map((c) => c.page);
+  }
+
+  it('does not call a page an orphan when another wiki links to it [orchestration]', async () => {
+    expect(await twoWikis('See [[homelab:entities/target]].')).to.have.length(0);
+  });
+
+  it('ignores a link that points at a third wiki [orchestration]', async () => {
+    expect(await twoWikis('See [[elsewhere:entities/target]].')).to.deep.equal([
+      'entities/target.md',
+    ]);
+  });
+});

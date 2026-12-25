@@ -271,4 +271,20 @@ describe('routes/v1/chat.route — archived threads', () => {
     expect(res.status).to.equal(409);
     expect(await res.json()).to.deep.equal({ error: 'Archived threads are read-only' });
   });
+
+  for (const [what, suffix] of [
+    ['message', ''],
+    ['retry', '/retry'],
+  ]) {
+    it(`rejects a ${what} on a curation thread with 409 [orchestration]`, async () => {
+      getThreadStore().upsertThreadOnFirstMessage('curation-thread', 'Curation', 'curation');
+      const res = await fetch(`${baseUrl}/curation-thread${suffix}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ content: 'hello?' }),
+      });
+      expect(res.status).to.equal(409);
+      expect(await res.json()).to.deep.equal({ error: 'Curation threads are read-only' });
+    });
+  }
 });

@@ -15,6 +15,7 @@ import {
 } from '../../services/wiki-upload-store.js';
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
+import { asyncRoute } from './async-route.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -287,6 +288,7 @@ export async function processUpload(
     setUploadState(jobId, { stage: 'linting' });
     let lintReport;
     try {
+      // The report is shown to the uploader, so it keeps every check.
       lintReport = await registry.lint(wikiId);
     } catch (err) {
       setUploadState(jobId, {
@@ -364,7 +366,7 @@ wikiUploadRouter.post(
       next();
     });
   },
-  async (req, res) => {
+  asyncRoute(async (req, res) => {
     const jobId = (req as RequestWithJobId).jobId;
 
     if (!req.file) {
@@ -404,7 +406,7 @@ wikiUploadRouter.post(
 
     // Fire-and-forget — response already sent
     void processUpload(jobId, wikiId, req.file.path);
-  },
+  }),
 );
 
 // GET /:jobId — poll for status

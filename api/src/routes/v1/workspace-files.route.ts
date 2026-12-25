@@ -11,6 +11,7 @@ import {
   createDirectoryHandler,
   createFileHandler,
 } from './workspace-files.handlers.js';
+import { asyncRoute } from './async-route.js';
 
 // mergeParams is required so the parent router's :id (workspaces.route.ts's
 // `/:id/files` mount) is visible on req.params here.
@@ -25,82 +26,94 @@ const upload = multer({
   limits: { fileSize: 50 * 1024 * 1024, files: 20 },
 });
 
-workspaceFilesRouter.get('/', async (req: Request, res: Response) => {
-  const result = await getFileTreeHandler(getWorkspaceStore(), req.params['id'] as string);
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.json(result.data);
-});
+workspaceFilesRouter.get(
+  '/',
+  asyncRoute(async (req: Request, res: Response) => {
+    const result = await getFileTreeHandler(getWorkspaceStore(), req.params['id'] as string);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(result.data);
+  }),
+);
 
 // Express is pinned to 4.19.0 (not 5) — a bare `*` wildcard, captured as
 // req.params[0], NOT the Express-5-only named `*path` notation. `/*/content`
 // captures the full nested relative path before the literal "/content"
 // suffix (path-to-regexp@0.1.x's `*` is a greedy, slash-crossing capture).
-workspaceFilesRouter.get('/*/content', async (req: Request, res: Response) => {
-  const relativePath = req.params[0] as string;
-  const result = await getFileContentHandler(
-    getWorkspaceStore(),
-    req.params['id'] as string,
-    relativePath,
-  );
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  // ETag carries the content hash uniformly across both branches below —
-  // the text branch is a plain-text body (not JSON) and the binary branch
-  // is fetched natively by <img>/<audio>/<video>, so a header is the one
-  // place both can expose it without restructuring either response.
-  res.setHeader('ETag', `"${result.data.contentHash}"`);
-  if (result.data.kind === 'text') {
-    res.type('text/plain').send(result.data.content);
-  } else {
-    res.setHeader('Content-Type', result.data.contentType);
-    res.send(result.data.buffer);
-  }
-});
+workspaceFilesRouter.get(
+  '/*/content',
+  asyncRoute(async (req: Request, res: Response) => {
+    const relativePath = req.params[0] as string;
+    const result = await getFileContentHandler(
+      getWorkspaceStore(),
+      req.params['id'] as string,
+      relativePath,
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    // ETag carries the content hash uniformly across both branches below —
+    // the text branch is a plain-text body (not JSON) and the binary branch
+    // is fetched natively by <img>/<audio>/<video>, so a header is the one
+    // place both can expose it without restructuring either response.
+    res.setHeader('ETag', `"${result.data.contentHash}"`);
+    if (result.data.kind === 'text') {
+      res.type('text/plain').send(result.data.content);
+    } else {
+      res.setHeader('Content-Type', result.data.contentType);
+      res.send(result.data.buffer);
+    }
+  }),
+);
 
-workspaceFilesRouter.patch('/*/content', async (req: Request, res: Response) => {
-  const relativePath = req.params[0] as string;
-  const result = await patchFileContentHandler(
-    getWorkspaceStore(),
-    req.params['id'] as string,
-    relativePath,
-    req.body as Record<string, unknown>,
-  );
-  if (!result.ok) {
-    // patchFileContentHandler's 409 case returns a currentHash alongside the
-    // error — same optional-field pass-through idiom the upload route below
-    // uses for `conflicts`.
-    const currentHash = (result as { currentHash?: string }).currentHash;
-    res
-      .status(result.status)
-      .json({ error: result.error, ...(currentHash !== undefined ? { currentHash } : {}) });
-    return;
-  }
-  res.json(result.data);
-});
+workspaceFilesRouter.patch(
+  '/*/content',
+  asyncRoute(async (req: Request, res: Response) => {
+    const relativePath = req.params[0] as string;
+    const result = await patchFileContentHandler(
+      getWorkspaceStore(),
+      req.params['id'] as string,
+      relativePath,
+      req.body as Record<string, unknown>,
+    );
+    if (!result.ok) {
+      // patchFileContentHandler's 409 case returns a currentHash alongside the
+      // error — same optional-field pass-through idiom the upload route below
+      // uses for `conflicts`.
+      const currentHash = (result as { currentHash?: string }).currentHash;
+      res
+        .status(result.status)
+        .json({ error: result.error, ...(currentHash !== undefined ? { currentHash } : {}) });
+      return;
+    }
+    res.json(result.data);
+  }),
+);
 
 // Bare `/*` (not `/*/content`) — deletes a file or directory anywhere under
 // the workspace. Never collides with the literal POST routes below
 // (different HTTP method), and resolveFilePathUnderWorkspace's existing
 // empty-path rejection is what keeps this from ever targeting the workspace
 // root itself.
-workspaceFilesRouter.delete('/*', async (req: Request, res: Response) => {
-  const relativePath = req.params[0] as string;
-  const result = await deleteFileEntryHandler(
-    getWorkspaceStore(),
-    req.params['id'] as string,
-    relativePath,
-  );
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.json(result.data);
-});
+workspaceFilesRouter.delete(
+  '/*',
+  asyncRoute(async (req: Request, res: Response) => {
+    const relativePath = req.params[0] as string;
+    const result = await deleteFileEntryHandler(
+      getWorkspaceStore(),
+      req.params['id'] as string,
+      relativePath,
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(result.data);
+  }),
+);
 
 // These three are literal top-level POST routes — they never collide with
 // the GET/PATCH '/*/content' wildcard above (different HTTP methods), even
@@ -118,7 +131,7 @@ workspaceFilesRouter.post(
       next();
     });
   },
-  async (req: Request, res: Response) => {
+  asyncRoute(async (req: Request, res: Response) => {
     const dir = typeof req.query['dir'] === 'string' ? req.query['dir'] : '';
     const files = ((req.files as Express.Multer.File[] | undefined) ?? []).map((f) => ({
       name: f.originalname,
@@ -140,43 +153,49 @@ workspaceFilesRouter.post(
       return;
     }
     res.status(201).json(result.data);
-  },
+  }),
 );
 
-workspaceFilesRouter.post('/directory', async (req: Request, res: Response) => {
-  const { dir, name } = req.body as { dir?: string; name?: string };
-  if (typeof name !== 'string') {
-    res.status(400).json({ error: 'name is required' });
-    return;
-  }
-  const result = await createDirectoryHandler(
-    getWorkspaceStore(),
-    req.params['id'] as string,
-    dir ?? '',
-    name,
-  );
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.status(201).json(result.data);
-});
+workspaceFilesRouter.post(
+  '/directory',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { dir, name } = req.body as { dir?: string; name?: string };
+    if (typeof name !== 'string') {
+      res.status(400).json({ error: 'name is required' });
+      return;
+    }
+    const result = await createDirectoryHandler(
+      getWorkspaceStore(),
+      req.params['id'] as string,
+      dir ?? '',
+      name,
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.status(201).json(result.data);
+  }),
+);
 
-workspaceFilesRouter.post('/file', async (req: Request, res: Response) => {
-  const { dir, name } = req.body as { dir?: string; name?: string };
-  if (typeof name !== 'string') {
-    res.status(400).json({ error: 'name is required' });
-    return;
-  }
-  const result = await createFileHandler(
-    getWorkspaceStore(),
-    req.params['id'] as string,
-    dir ?? '',
-    name,
-  );
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.status(201).json(result.data);
-});
+workspaceFilesRouter.post(
+  '/file',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { dir, name } = req.body as { dir?: string; name?: string };
+    if (typeof name !== 'string') {
+      res.status(400).json({ error: 'name is required' });
+      return;
+    }
+    const result = await createFileHandler(
+      getWorkspaceStore(),
+      req.params['id'] as string,
+      dir ?? '',
+      name,
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.status(201).json(result.data);
+  }),
+);

@@ -20,9 +20,9 @@ export * from './types.js';
 
 // Page kind (fact | episode | runbook) for a page type, and date normalisation for
 // frontmatter dates that a YAML parser may have turned into a Date.
-export { kindOf, typesOfKind, WIKI_SUBDIRS } from './internal/paths.js';
+export { kindOf, typesOfKind, pagePathFor, WIKI_SUBDIRS } from './internal/paths.js';
 export { normalizeDate } from './internal/dates.js';
 
 // Cross-wiki reference parsing ("<wiki-id>:<path>"), used by callers that
 // need to resolve such a reference themselves (e.g. api/'s wiki_add_cross_link tool).
-export { parseExternalRef } from './internal/wikilinks.js';
+export { extractWikilinks, parseExternalRef, resolveLinkTarget } from './internal/wikilinks.js';

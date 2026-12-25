@@ -576,7 +576,6 @@ export async function runAfterAgentPipeline(params: RunAfterAgentPipelineParams)
       content: turnText,
       sourceUrl: `conversation:${threadId}`,
       path: prep.suggestedRawPath,
-      sha256: prep.sha256,
     });
 
     const existingMatch = prep.existingPages[0];
@@ -660,7 +659,8 @@ export async function runAfterAgentPipeline(params: RunAfterAgentPipelineParams)
     // already-successful 'identified' outcome. Own try/catch, deliberately
     // separate from the pipeline's outer one.
     try {
-      const lintReport = await registry.lint(domainEntry.id);
+      // Only errors and a count are logged, so skip the costly duplicate search.
+      const lintReport = await registry.lint(domainEntry.id, { duplicates: false });
       const errors = lintReport.checks.filter((c) => c.severity === 'error');
       if (errors.length) {
         logger.warn('after-agent: lint found errors after write', {

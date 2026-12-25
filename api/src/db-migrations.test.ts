@@ -9,6 +9,7 @@ import { EvaluationsStore } from '@tkottke90/evaluations';
 import { ThreadStore } from './services/thread-store.js';
 import { ShellAuditStore } from './services/shell-audit.js';
 import { WorkspaceStore } from './services/workspace-store.js';
+import { CurationStore } from './services/curation-store.js';
 
 // Every BaseStore subclass below shares ONE physical db connection in
 // production (see index.ts) and therefore one schema_migrations table
@@ -41,6 +42,7 @@ describe('shared-database migrations (cross-store)', () => {
     new ThreadStore(db);
     new ShellAuditStore(db);
     new WorkspaceStore(db);
+    new CurationStore(db);
 
     const tables = (
       db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as Array<{
@@ -63,6 +65,8 @@ describe('shared-database migrations (cross-store)', () => {
       'tasks',
       'task_queue',
       'task_progress_entries',
+      'curation_runs',
+      'curation_items',
     ];
     for (const table of expectedTables) {
       expect(tables, `expected table "${table}" in: ${JSON.stringify(tables)}`).to.include(table);

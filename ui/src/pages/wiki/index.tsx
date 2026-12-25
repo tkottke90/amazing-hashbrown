@@ -2,6 +2,7 @@ import { Layout } from '@/components/layout';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTitle } from '@/hooks/use-title';
+import { CurationButton } from '@/pages/wiki/curation-button';
 import { DocumentView } from '@/pages/wiki/document-view';
 import { DomainFilter } from '@/pages/wiki/domain-filter';
 import { GraphView } from '@/pages/wiki/graph-view';
@@ -159,6 +160,7 @@ export function WikiView(_props: { path?: string }) {
                       )}
                     </>
                   )}
+                  <CurationButton />
                   <Tooltip>
                     <TooltipTrigger
                       type="button"

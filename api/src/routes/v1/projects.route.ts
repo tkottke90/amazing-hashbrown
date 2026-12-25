@@ -10,6 +10,7 @@ import {
   snapshotProjectHandler,
   completeCloseProjectHandler,
 } from './projects.handlers.js';
+import { asyncRoute } from './async-route.js';
 
 export const projectsRouter = Router();
 
@@ -22,17 +23,20 @@ projectsRouter.get('/', (_req: Request, res: Response) => {
   res.json(result.data);
 });
 
-projectsRouter.post('/', async (req: Request, res: Response) => {
-  const result = await createProjectHandler(
-    getWorkspaceStore(),
-    req.body as Record<string, unknown>,
-  );
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.status(201).json(result.data);
-});
+projectsRouter.post(
+  '/',
+  asyncRoute(async (req: Request, res: Response) => {
+    const result = await createProjectHandler(
+      getWorkspaceStore(),
+      req.body as Record<string, unknown>,
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.status(201).json(result.data);
+  }),
+);
 
 projectsRouter.get('/:id', (req: Request, res: Response) => {
   const result = getProjectHandler(getWorkspaceStore(), req.params['id'] as string);
@@ -69,20 +73,29 @@ projectsRouter.post('/:id/close', (req: Request, res: Response) => {
   res.json(result.data);
 });
 
-projectsRouter.post('/:id/snapshot', async (req: Request, res: Response) => {
-  const result = await snapshotProjectHandler(getWorkspaceStore(), req.params['id'] as string);
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.json(result.data);
-});
+projectsRouter.post(
+  '/:id/snapshot',
+  asyncRoute(async (req: Request, res: Response) => {
+    const result = await snapshotProjectHandler(getWorkspaceStore(), req.params['id'] as string);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(result.data);
+  }),
+);
 
-projectsRouter.post('/:id/complete-close', async (req: Request, res: Response) => {
-  const result = await completeCloseProjectHandler(getWorkspaceStore(), req.params['id'] as string);
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.json(result.data);
-});
+projectsRouter.post(
+  '/:id/complete-close',
+  asyncRoute(async (req: Request, res: Response) => {
+    const result = await completeCloseProjectHandler(
+      getWorkspaceStore(),
+      req.params['id'] as string,
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(result.data);
+  }),
+);

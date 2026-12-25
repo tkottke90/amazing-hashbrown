@@ -54,4 +54,17 @@ Pages written about code carry a record of the repository and commit they were w
 - A write the agent is unsure about can be turned into a task for you to review instead of being written straight away.
 - The wiki has a lint check that finds broken structure, so a corrupted page does not silently poison searches.
 
+## What the lint check finds
+
+Ask the agent to lint a wiki domain. It reports problems such as these:
+
+- links that point to a page that does not exist
+- tags that are not in the domain's tag list
+- pages that nothing links to, counting links from your other wiki domains
+- empty pages, and pages tagged `tombstone`
+- episodes that a newer page replaced, or that are over 90 days old with nothing linking to them
+- pages that look like duplicates of each other
+
+The check only reports. It does not change anything. To act on what it finds, [curate the wiki](/docs/wiki/curate-the-wiki/).
+
 Next: [Use the wiki](/docs/wiki/use-the-wiki/).
