@@ -1,7 +1,7 @@
 /** Frontmatter parse/serialize (via gray-matter) + validation. Pure on strings. */
 
 import matter from 'gray-matter';
-import type { PageFrontmatter, PageType } from '../types.js';
+import type { PageFrontmatter, PageType, TaxonomyChange } from '../types.js';
 import { normalizeDate } from './dates.js';
 
 /** Frontmatter fields every content page must define. */
@@ -81,4 +81,44 @@ export function parseTaxonomy(schema: string): Set<string> {
     }
   }
   return tags;
+}
+
+/**
+ * Apply one tag change to the `## Tag Taxonomy` section of a SCHEMA.md,
+ * keeping any `Group:` labels. The section is created when missing.
+ */
+export function editTaxonomySection(schema: string, change: TaxonomyChange): string {
+  const lines = schema.split('\n');
+  let start = lines.findIndex((l) => /^##\s*Tag Taxonomy\s*$/.test(l));
+  if (start === -1) {
+    lines.push('', '## Tag Taxonomy', '');
+    start = lines.length - 2;
+  }
+  let end = lines.findIndex((l, i) => i > start && /^##?\s/.test(l));
+  if (end === -1) end = lines.length;
+
+  const target = (change.op === 'rename' ? change.from : change.tag).trim().toLowerCase();
+  // The scaffold's "(define 10-20 tags…)" bullet is not a tag.
+  const section = lines.slice(start + 1, end).filter((l) => !/^\s*-\s*\(define /.test(l));
+
+  const edited = section.flatMap((line) => {
+    const bullet = /^(\s*-\s+)([^:]*:\s*)?(.*)$/.exec(line);
+    if (!bullet || change.op === 'add') return [line];
+    const [, dash = '', label = '', rest = ''] = bullet;
+    const tokens = rest.split(',').map((t) => t.trim());
+    if (!tokens.some((t) => t.toLowerCase() === target)) return [line];
+    const next = tokens.flatMap((t) => {
+      if (t.toLowerCase() !== target) return [t];
+      return change.op === 'rename' ? [change.to] : [];
+    });
+    return next.length ? [`${dash}${label}${next.join(', ')}`] : [];
+  });
+
+  if (change.op === 'add' && !parseTaxonomy(schema).has(target)) {
+    let last = edited.length;
+    while (last > 0 && edited[last - 1]!.trim() === '') last--;
+    edited.splice(last, 0, `- ${change.tag.trim()}`);
+  }
+
+  return [...lines.slice(0, start + 1), ...edited, ...lines.slice(end)].join('\n');
 }

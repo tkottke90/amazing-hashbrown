@@ -13,6 +13,7 @@ import type {
   CommitResult,
   DeletePreview,
   DeleteResult,
+  ExportedPage,
   GraphEdge,
   GraphNode,
   GraphResult,
@@ -21,6 +22,9 @@ import type {
   Logger,
   OrientResult,
   PageInput,
+  PageRef,
+  TaxonomyChange,
+  SplitPart,
   RankedResult,
   SemanticSearchOptions,
   Warning,
@@ -107,8 +111,8 @@ export interface LoadOptions {
 export interface SaveRawOptions {
   content: string;
   sourceUrl: string;
-  sha256: string;
-  /** Explicit path relative to the wiki root; defaults to a suggested raw path. */
+  /** Preferred path relative to the wiki root; defaults to a suggested raw path.
+   *  A different source already saved there is kept: this one gets a suffix. */
   path?: string;
 }
 
@@ -130,6 +134,31 @@ export interface BuildGraphOptions {
    *  real cross-wiki edges via a lookup through this registry. Omitted:
    *  external references are left unresolved (no edge, no throw). */
   registry?: WikiRegistry;
+}
+
+/** The hash lint will compute once `content` is written to a raw source file:
+ *  serialization normalizes newlines, so hashing `content` itself would differ. */
+function rawSourceSha(content: string): string {
+  return sha256Body(fm.serialize({ sha256: '' }, content));
+}
+
+function serializeRawSource(sourceUrl: string, content: string): string {
+  const today = isoToday();
+  return fm.serialize(
+    {
+      source_url: sourceUrl || `conversation:${today}`,
+      ingested: today,
+      sha256: rawSourceSha(content),
+    },
+    content,
+  );
+}
+
+/** Same origin and same text; the ingest date alone does not make a new source. */
+function isSameRawSource(a: string, b: string): boolean {
+  const left = fm.parse(a);
+  const right = fm.parse(b);
+  return left.data.source_url === right.data.source_url && left.body === right.body;
 }
 
 export class LlmWiki {
@@ -190,6 +219,11 @@ export class LlmWiki {
     return new LlmWiki(base, wikiId, fm.parseTaxonomy(schema), logger, opts.embeddingProvider);
   }
 
+  /** The tag taxonomy from SCHEMA.md, lowercased. */
+  tags(): string[] {
+    return [...this.taxonomy];
+  }
+
   // ── Read / orient ───────────────────────────────────────────────────────────
 
   /** Load the wiki's current state: schema, index, and recent log entries. */
@@ -232,28 +266,36 @@ export class LlmWiki {
     proposedTitle: string,
     keywords: string[],
     proposedBody: string,
+    /** Page text already read, keyed by path; bulk callers pass it to avoid
+     *  re-reading every page once per lookup. `exclude` drops the page being
+     *  compared from its own results. */
+    known?: { pages: Map<string, string>; exclude: string },
   ): Promise<string[]> {
-    const shortlist = await this.searchByTitle(proposedTitle);
+    const found = await this.searchByTitle(proposedTitle, known?.pages);
+    const shortlist = found.filter((rel) => rel !== known?.exclude);
     if (shortlist.length === 0) return [];
 
     const normalizedProposed = proposedTitle.trim().toLowerCase();
     const exact: string[] = [];
     const partial: string[] = [];
     for (const rel of shortlist) {
-      const raw = await readFileOr(this.abs(rel), '');
-      const { data } = fm.parse(raw);
+      const { data } = fm.parse(await this.pageText(rel, known?.pages));
       const existingTitle = String(data.title ?? pageStem(rel)).toLowerCase();
       (existingTitle === normalizedProposed ? exact : partial).push(rel);
     }
     if (partial.length === 0) return exact;
-    return [...exact, ...(await this.confirmByContent(proposedBody, partial))];
+    return [...exact, ...(await this.confirmByContent(proposedBody, partial, known?.pages))];
   }
 
   /** Confirms (or rejects) title-shortlisted candidates by comparing actual
    *  body content: embedding cosine similarity when a provider is available,
    *  falling back to lexical word overlap on failure or when none is
    *  configured. */
-  private async confirmByContent(proposedBody: string, candidates: string[]): Promise<string[]> {
+  private async confirmByContent(
+    proposedBody: string,
+    candidates: string[],
+    pages?: Map<string, string>,
+  ): Promise<string[]> {
     if (this.embeddingProvider) {
       try {
         return await this.confirmByEmbedding(this.embeddingProvider, proposedBody, candidates);
@@ -265,7 +307,7 @@ export class LlmWiki {
         );
       }
     }
-    return this.confirmByLexicalOverlap(proposedBody, candidates);
+    return this.confirmByLexicalOverlap(proposedBody, candidates, pages);
   }
 
   /** Content confirmation via embedding cosine similarity between the
@@ -296,13 +338,13 @@ export class LlmWiki {
   private async confirmByLexicalOverlap(
     proposedBody: string,
     candidates: string[],
+    pages?: Map<string, string>,
   ): Promise<string[]> {
     const proposedWords = significantWords(proposedBody);
     if (proposedWords.size === 0) return [];
     const matches: string[] = [];
     for (const rel of candidates) {
-      const raw = await readFileOr(this.abs(rel), '');
-      const candidateWords = significantWords(extractBody(raw));
+      const candidateWords = significantWords(extractBody(await this.pageText(rel, pages)));
       const overlap = [...proposedWords].filter((w) => candidateWords.has(w)).length;
       if (overlap / proposedWords.size >= MIN_BODY_WORD_OVERLAP) matches.push(rel);
     }
@@ -341,17 +383,19 @@ export class LlmWiki {
    *  ≤2-word special case (threshold=1) is removed for the same reason: a
    *  2-word title with 60% = ceil(1.2) = 2 required matches is fine and
    *  avoids matching a page that shares only one word. */
-  private async searchByTitle(proposedTitle: string): Promise<string[]> {
+  private async searchByTitle(
+    proposedTitle: string,
+    pages?: Map<string, string>,
+  ): Promise<string[]> {
     const words = proposedTitle
       .toLowerCase()
       .split(/[^a-z0-9]+/)
       .filter((w) => w.length > 2);
     if (words.length === 0) return [];
-    const paths = await this.listContentPaths();
+    const paths = pages ? [...pages.keys()] : await this.listContentPaths();
     const matches: string[] = [];
     for (const rel of paths) {
-      const raw = await readFileOr(this.abs(rel), '');
-      const { data } = fm.parse(raw);
+      const { data } = fm.parse(await this.pageText(rel, pages));
       const existingTitle = String(data.title ?? pageStem(rel)).toLowerCase();
       const existingWords = new Set(existingTitle.split(/[^a-z0-9]+/).filter((w) => w.length > 0));
       const hits = words.filter((w) => existingWords.has(w)).length;
@@ -359,6 +403,10 @@ export class LlmWiki {
       if (hits >= threshold) matches.push(rel);
     }
     return matches;
+  }
+
+  private async pageText(rel: string, pages?: Map<string, string>): Promise<string> {
+    return pages?.get(rel) ?? (await readFileOr(this.abs(rel), ''));
   }
 
   /**
@@ -498,6 +546,7 @@ export class LlmWiki {
 
   /** Read and parse a single page by its path relative to the wiki root. */
   async readPage(relPath: string): Promise<WikiFile> {
+    this.assertInside(relPath);
     const raw = await fs.readFile(this.abs(relPath), 'utf8');
     const stat = await fs.stat(this.abs(relPath));
     const { data, body } = fm.parse(raw);
@@ -617,7 +666,7 @@ export class LlmWiki {
   /** Pre-flight checks before ingesting a source: hash, drift, existing pages. */
   async ingestPrep(input: IngestPrepInput): Promise<IngestPrep> {
     const today = isoToday();
-    const sha256 = sha256Body(input.content);
+    const sha256 = rawSourceSha(input.content);
     const url = input.url?.trim() ?? '';
 
     let existingRaw: string | null = null;
@@ -625,7 +674,9 @@ export class LlmWiki {
     let drift = false;
 
     if (url) {
-      existingRaw = await this.findRawByUrl(url);
+      const versions = await this.findRawsByUrl(url);
+      existingRaw =
+        versions.find((v) => v.sha256 === sha256)?.path ?? versions.at(-1)?.path ?? null;
       if (existingRaw) {
         const raw = await readFileOr(this.abs(existingRaw), '');
         const stored = String(fm.parse(raw).data.sha256 ?? '').trim();
@@ -663,27 +714,35 @@ export class LlmWiki {
     if (raw === null)
       throw Object.assign(new Error(`Raw file not found: ${relPath}`), { code: 'ENOENT' });
     const { data, body } = fm.parse(raw);
-    const newSha = sha256Body(raw);
-    return this.saveRawSource({
-      path: relPath,
-      sourceUrl: String(data.source_url ?? ''),
-      sha256: newSha,
-      content: body,
-    });
+    await this.writeFileRel(relPath, serializeRawSource(String(data.source_url ?? ''), body));
+    this.logger.debug(`Rebaselined raw source ${relPath}`);
+    return { path: relPath };
   }
 
-  /** Write an immutable raw source file with provenance frontmatter. */
+  /**
+   * Write an immutable raw source file with provenance frontmatter. An existing
+   * file is never replaced: the same source is reused, a different one is saved
+   * beside it. Returns the path actually used.
+   */
   async saveRawSource(opts: SaveRawOptions): Promise<{ path: string }> {
-    const today = isoToday();
-    const rel = opts.path ?? suggestRawPath({ url: opts.sourceUrl, today });
-    const frontmatter = {
-      source_url: opts.sourceUrl || `conversation:${today}`,
-      ingested: today,
-      sha256: opts.sha256,
-    };
-    await this.writeFileRel(rel, fm.serialize(frontmatter, opts.content));
-    this.logger.debug(`Saved raw source ${rel}`);
-    return { path: rel };
+    await this.assertNotArchived();
+    const preferred = opts.path ?? suggestRawPath({ url: opts.sourceUrl, today: isoToday() });
+    const content = serializeRawSource(opts.sourceUrl, opts.content);
+
+    for (let attempt = 1; ; attempt++) {
+      const rel = attempt === 1 ? preferred : preferred.replace(/(\.md)?$/, `-${attempt}$1`);
+      const target = this.abs(rel);
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      try {
+        // `wx` fails if the file exists, so two concurrent saves cannot collide.
+        await fs.writeFile(target, content, { encoding: 'utf8', flag: 'wx' });
+        this.logger.debug(`Saved raw source ${rel}`);
+        return { path: rel };
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      }
+      if (isSameRawSource(await readFileOr(target, ''), content)) return { path: rel };
+    }
   }
 
   // ── Write ─────────────────────────────────────────────────────────────────
@@ -938,6 +997,369 @@ export class LlmWiki {
     return { title, isTarget, others: pages.filter((p) => p !== relPath) };
   }
 
+  // ── Curation edits ────────────────────────────────────────────────────────
+  // Mechanical changes a reviewed decision needs. Unlike commitPage() they
+  // keep frontmatter keys they do not know about.
+
+  /** Hash of a file as it is now, or null when it does not exist. */
+  async pageHash(relPath: string): Promise<string | null> {
+    this.assertInside(relPath);
+    const raw = await this.readRawOrNull(relPath);
+    return raw === null ? null : sha256Body(raw);
+  }
+
+  /** Copy the whole wiki, bar dot files, under `.trash/curation-<runId>/`. */
+  async backup(runId: string): Promise<string> {
+    const rel = `.trash/curation-${runId}`;
+    this.assertInside(rel);
+    await fs.mkdir(this.abs(rel), { recursive: true });
+    for (const name of await fs.readdir(this.basePath)) {
+      if (name.startsWith('.')) continue;
+      await fs.cp(this.abs(name), this.abs(`${rel}/${name}`), { recursive: true });
+    }
+    return rel;
+  }
+
+  /** Replace a page's body, frontmatter fields, or both. A `null` metadata
+   *  value removes that field. */
+  async updatePage(
+    relPath: string,
+    change: { body?: string; metadata?: Record<string, unknown> },
+  ): Promise<void> {
+    this.assertContentPath(relPath);
+    const { data, body } = fm.parse(await fs.readFile(this.abs(relPath), 'utf8'));
+    const merged: Record<string, unknown> = { ...data, updated: isoToday(), ...change.metadata };
+    for (const [key, value] of Object.entries(merged)) {
+      if (value === null || value === undefined) delete merged[key];
+    }
+    const missing = fm.missingRequired(merged);
+    if (missing.length) {
+      throw new Error(`updatePage: missing required frontmatter: ${missing.join(', ')}.`);
+    }
+    await this.writeFileRel(relPath, fm.serialize(merged, change.body ?? body));
+
+    const title = String(merged.title);
+    if (title !== String(data.title)) {
+      const stem = pageStem(relPath);
+      const index = await readFileOr(this.abs(INDEX_FILE), '');
+      await this.writeFileRel(
+        INDEX_FILE,
+        index.split(`[[${stem}|${String(data.title)}]]`).join(`[[${stem}|${title}]]`),
+      );
+    }
+    await this.appendLog({ action: 'update', subject: title, files: [relPath] });
+  }
+
+  /**
+   * Point every reference to `target` (body wikilinks, `contradictions`,
+   * `supersedes`) at `replacement`, or turn it into plain text when there is
+   * none. `target` may live in another wiki; `target.pages` is that wiki's page
+   * list, taken before the target is moved or deleted. Returns edited pages.
+   */
+  async rewriteLinks(
+    target: PageRef & { pages: string[] },
+    replacement: PageRef | null,
+  ): Promise<string[]> {
+    const matches = (link: string): boolean => {
+      const ext = parseExternalRef(link);
+      if ((ext?.wikiId ?? this.wikiId) !== target.wikiId) return false;
+      return resolveLinkTarget(ext ? ext.pagePath : link, target.pages) === target.path;
+    };
+    const edited: string[] = [];
+    for (const rel of await this.listContentPaths()) {
+      // The replacement must not end up linking to itself.
+      const self = replacement?.wikiId === this.wikiId && replacement.path === rel;
+      const to = self ? null : replacement;
+      if (await this.rewritePageLinks(rel, matches, to, pageStem(target.path))) edited.push(rel);
+    }
+    return edited;
+  }
+
+  /** Retarget one link, as written in `relPath`, or turn it into plain text. */
+  async retargetLink(relPath: string, link: string, to: PageRef | null): Promise<void> {
+    this.assertContentPath(relPath);
+    const wanted = normalizeLink(link);
+    const changed = await this.rewritePageLinks(relPath, (l) => l === wanted, to, wanted);
+    if (!changed) throw new Error(`retargetLink: ${relPath} has no link to ${link}.`);
+  }
+
+  /** Rename a page and its index entry. Rewrite links with rewriteLinks() first. */
+  async movePage(from: string, to: string): Promise<void> {
+    this.assertContentPath(from);
+    this.assertContentPath(to);
+    await this.assertNotArchived();
+    if ((await this.readRawOrNull(to)) !== null) {
+      throw new Error(`movePage: ${to} already exists.`);
+    }
+    await fs.mkdir(path.dirname(this.abs(to)), { recursive: true });
+    await fs.rename(this.abs(from), this.abs(to));
+
+    const index = await readFileOr(this.abs(INDEX_FILE), '');
+    const oldStem = pageStem(from);
+    await this.writeFileRel(
+      INDEX_FILE,
+      nav.removeIndexEntry(index, (link) => link === oldStem),
+    );
+    await this.addToIndex(to);
+    await this.appendLog({ action: 'update', subject: `move ${from} → ${to}`, files: [to] });
+  }
+
+  // ── Moving a page to another wiki ─────────────────────────────────────────
+  // exportPage() here, importPage() there, then rewriteLinks() and deletePage().
+
+  /** Read a page as it should look in `toWikiId`: without `dropTags`, and with
+   *  its own links still pointing where they did. Writes nothing. */
+  async exportPage(
+    relPath: string,
+    toWikiId: string,
+    dropTags: string[] = [],
+  ): Promise<ExportedPage> {
+    this.assertContentPath(relPath);
+    const { data, body } = fm.parse(await fs.readFile(this.abs(relPath), 'utf8'));
+    const pages = await this.listContentPaths();
+
+    /** The link as the other wiki must write it, or null to leave it alone. */
+    const moved = (link: string): string | null => {
+      const normalized = normalizeLink(link);
+      const ext = parseExternalRef(normalized);
+      if (ext?.wikiId === toWikiId) return ext.pagePath;
+      if (ext && ext.wikiId !== this.wikiId) return null;
+      const found = resolveLinkTarget(ext ? ext.pagePath : normalized, pages);
+      if (!found) return null;
+      return found === relPath ? pageStem(found) : `${this.wikiId}:${pageStem(found)}`;
+    };
+
+    for (const key of ['contradictions', 'supersedes']) {
+      if (data[key] === undefined) continue;
+      data[key] = asStringArray(data[key]).map((value) => moved(value) ?? value);
+    }
+    const newBody = body.replace(/\[\[([^\]]+)\]\]/g, (whole, inner: string) => {
+      const next = moved(inner);
+      if (next === null) return whole;
+      const alias = inner.split('|').slice(1).join('|');
+      return `[[${next}${alias ? `|${alias}` : ''}]]`;
+    });
+
+    const dropped = new Set(dropTags.map((t) => t.toLowerCase()));
+    const tags = asStringArray(data.tags).filter((t) => !dropped.has(t.toLowerCase()));
+    if (data.tags !== undefined) data.tags = tags;
+
+    const sources: ExportedPage['sources'] = [];
+    const raw = this.abs('raw') + path.sep;
+    for (const source of unique(asStringArray(data.sources))) {
+      if (!path.resolve(this.basePath, source).startsWith(raw)) continue;
+      const bytes = await fs.readFile(this.abs(source)).catch(() => null);
+      if (bytes) sources.push({ path: source, data: new Uint8Array(bytes) });
+    }
+    return { path: relPath, content: fm.serialize(data, newBody), tags, sources };
+  }
+
+  /** Why a page cannot be imported here, or null when it can. */
+  async importProblem(page: ExportedPage): Promise<string | null> {
+    this.assertContentPath(page.path);
+    if ((await this.readRawOrNull(page.path)) !== null) return `${page.path} already exists.`;
+    for (const source of page.sources) {
+      this.assertInside(source.path);
+      const existing = await fs.readFile(this.abs(source.path)).catch(() => null);
+      if (existing && !existing.equals(source.data)) {
+        return `A different ${source.path} already exists.`;
+      }
+    }
+    return null;
+  }
+
+  /** Write an exported page and its sources. Overwrites nothing. */
+  async importPage(page: ExportedPage): Promise<void> {
+    await this.assertNotArchived();
+    const problem = await this.importProblem(page);
+    if (problem) throw new Error(`importPage: ${problem}`);
+    for (const source of page.sources) {
+      await fs.mkdir(path.dirname(this.abs(source.path)), { recursive: true });
+      await fs.writeFile(this.abs(source.path), source.data);
+    }
+    await this.writeFileRel(page.path, page.content);
+    await this.addToIndex(page.path);
+    await this.appendLog({
+      action: 'create',
+      subject: `moved in ${page.path}`,
+      files: [page.path],
+    });
+  }
+
+  /** List a page in index.md under the section for its type. */
+  async addToIndex(relPath: string): Promise<void> {
+    this.assertContentPath(relPath);
+    const { data } = fm.parse(await fs.readFile(this.abs(relPath), 'utf8'));
+    const paths = await this.listContentPaths();
+    const title = String(data.title ?? pageStem(relPath));
+    let index = await readFileOr(this.abs(INDEX_FILE), '');
+    if (kindOfPage(relPath, data.type) === 'episode') {
+      index = nav.upsertEpisodePointer(index, await this.episodePointer(paths));
+    } else {
+      index = nav.upsertIndexEntry(index, {
+        type: fm.toFrontmatter(data).type,
+        stem: pageStem(relPath),
+        title,
+        summary: title,
+      });
+    }
+    await this.writeFileRel(
+      INDEX_FILE,
+      nav.setIndexMeta(index, { today: isoToday(), totalPages: paths.length }),
+    );
+  }
+
+  /**
+   * Split a page by lines. The first part keeps the path, and links to the
+   * rest. Every line lands in exactly one part, so nothing is lost silently.
+   * Returns the new pages. Nothing is written if any part is invalid.
+   */
+  async splitPage(relPath: string, parts: SplitPart[]): Promise<string[]> {
+    this.assertContentPath(relPath);
+    await this.assertNotArchived();
+    const { data, body } = fm.parse(await fs.readFile(this.abs(relPath), 'utf8'));
+    // Trailing blank lines are not lines a person can see or assign.
+    const lines = body.trimEnd().split('\n');
+
+    let next = 1;
+    for (const part of parts) {
+      if (part.start !== next || part.end < part.start) {
+        throw new Error(`splitPage: the parts must cover every line once (line ${next}).`);
+      }
+      next = part.end + 1;
+    }
+    if (next !== lines.length + 1) {
+      throw new Error(`splitPage: the parts must cover all ${lines.length} lines.`);
+    }
+    const [first, ...rest] = parts;
+    if (!first || first.drop) throw new Error('splitPage: the first part cannot be dropped.');
+    if (first.type !== String(data.type)) {
+      throw new Error('splitPage: the first part keeps its type, since it keeps its path.');
+    }
+
+    const textOf = (part: SplitPart & { text?: string }) =>
+      part.text ?? lines.slice(part.start - 1, part.end).join('\n');
+    const today = isoToday();
+    const taken = new Set([relPath]);
+    const made: { rel: string; part: Extract<SplitPart, { title: string }> }[] = [];
+    for (const part of rest) {
+      if (part.drop) continue;
+      const asOf = part.type === 'episode' ? today : undefined;
+      const rel = pagePathFor(part.type, part.title, asOf);
+      this.assertContentPath(rel);
+      if (taken.has(rel) || (await this.readRawOrNull(rel)) !== null) {
+        throw new Error(`splitPage: ${rel} already exists.`);
+      }
+      taken.add(rel);
+      made.push({ rel, part });
+    }
+
+    for (const { rel, part } of made) {
+      await this.commitPage({
+        relPath: rel,
+        type: part.type,
+        title: part.title,
+        tags: part.tags,
+        sources: asStringArray(data.sources),
+        body: textOf(part),
+      });
+    }
+    const related = made.map(({ rel }) => `[[${pageStem(rel)}]]`);
+    const kept = textOf(first);
+    await this.updatePage(relPath, {
+      body: related.length
+        ? related.reduce((text, link) => insertRelatedLink(text, link), kept)
+        : kept,
+      metadata: { title: first.title, tags: first.tags },
+    });
+    return made.map((m) => m.rel);
+  }
+
+  /** Add, rename or remove a tag in SCHEMA.md. Rename and remove also retag
+   *  every page that carries it. */
+  async editTaxonomy(change: TaxonomyChange): Promise<void> {
+    const schema = await readFileOr(this.abs(SCHEMA_FILE), '');
+    await this.writeFileRel(SCHEMA_FILE, fm.editTaxonomySection(schema, change));
+    this.taxonomy = fm.parseTaxonomy(await readFileOr(this.abs(SCHEMA_FILE), ''));
+
+    if (change.op !== 'add') {
+      const old = (change.op === 'rename' ? change.from : change.tag).toLowerCase();
+      for (const rel of await this.listContentPaths()) {
+        const { data } = fm.parse(await fs.readFile(this.abs(rel), 'utf8'));
+        const tags = asStringArray(data.tags);
+        if (!tags.some((t) => t.toLowerCase() === old)) continue;
+        const next = tags.flatMap((t) => {
+          if (t.toLowerCase() !== old) return [t];
+          return change.op === 'rename' ? [change.to] : [];
+        });
+        await this.updatePage(rel, { metadata: { tags: unique(next) } });
+      }
+    }
+    await this.appendLog({ action: 'update', subject: `taxonomy ${change.op}` });
+  }
+
+  private async rewritePageLinks(
+    rel: string,
+    matches: (normalized: string) => boolean,
+    to: PageRef | null,
+    fallbackLabel: string,
+  ): Promise<boolean> {
+    const { data, body } = fm.parse(await fs.readFile(this.abs(rel), 'utf8'));
+    const next =
+      to === null
+        ? null
+        : `${to.wikiId === this.wikiId ? '' : `${to.wikiId}:`}${pageStem(to.path)}`;
+    let changed = false;
+
+    for (const key of ['contradictions', 'supersedes']) {
+      const values = asStringArray(data[key]);
+      if (!values.some((v) => matches(normalizeLink(v)))) continue;
+      const kept = unique(
+        values.flatMap((v) => (matches(normalizeLink(v)) ? (next ? [next] : []) : [v])),
+      );
+      if (kept.length) data[key] = kept;
+      else delete data[key];
+      changed = true;
+    }
+
+    let newBody = body;
+    if (extractWikilinks(body).some((link) => matches(normalizeLink(link)))) {
+      newBody =
+        next === null
+          ? unlink(body, matches, fallbackLabel)
+          : body.replace(/\[\[([^\]]+)\]\]/g, (whole, inner: string) => {
+              if (!matches(normalizeLink(inner))) return whole;
+              const alias = inner.split('|').slice(1).join('|');
+              return `[[${next}${alias ? `|${alias}` : ''}]]`;
+            });
+      changed = true;
+    }
+
+    if (changed) await this.writeFileRel(rel, fm.serialize(data, newBody));
+    return changed;
+  }
+
+  /** Reject a path that leaves the wiki directory. */
+  private assertInside(relPath: string): void {
+    const full = path.resolve(this.basePath, relPath);
+    if (!full.startsWith(this.basePath + path.sep)) {
+      throw Object.assign(new Error(`Path is outside the wiki: ${relPath}`), { code: 'EINVAL' });
+    }
+  }
+
+  /** Reject anything but `<page dir>/<name>.md`. */
+  private assertContentPath(relPath: string): void {
+    const [dir = '', name = '', ...rest] = relPath.split('/');
+    if (
+      rest.length > 0 ||
+      !(WIKI_SUBDIRS as readonly string[]).includes(dir) ||
+      !name.endsWith('.md') ||
+      /^[_.]/.test(name)
+    ) {
+      throw Object.assign(new Error(`Not a wiki page path: ${relPath}`), { code: 'EINVAL' });
+    }
+  }
+
   // ── Bookkeeping / health ────────────────────────────────────────────────────
 
   /** Append a `## [date] action | subject` entry to log.md. */
@@ -956,13 +1378,54 @@ export class LlmWiki {
   }
 
   /** Run all applicable lint checks and return a structured report. */
-  async lint(registry?: {
-    wikiIds: string[];
-    onDiskDirs: string[];
-    externalPages?: Map<string, string[]>;
-  }): Promise<LintReport> {
+  async lint(
+    registry?: {
+      wikiIds: string[];
+      onDiskDirs: string[];
+      externalPages?: Map<string, string[]>;
+      externalInbound?: Set<string>;
+    },
+    /** `duplicates: false` skips the similarity search, the one costly check. */
+    opts: { duplicates?: boolean } = {},
+  ): Promise<LintReport> {
     const ctx = await this.buildLintContext(registry);
+    if (opts.duplicates !== false) ctx.duplicates = await this.findDuplicatePairs(ctx.pages);
     return runLint(ctx);
+  }
+
+  /** The `targetPages` of wiki `targetWikiId` that this wiki links to. */
+  async externalLinkTargets(targetWikiId: string, targetPages: string[]): Promise<string[]> {
+    const out: string[] = [];
+    for (const rel of await this.listContentPaths()) {
+      const body = extractBody(await readFileOr(this.abs(rel), ''));
+      for (const link of extractWikilinks(body)) {
+        const ext = parseExternalRef(normalizeLink(link));
+        if (ext?.wikiId !== targetWikiId) continue;
+        const target = resolveLinkTarget(ext.pagePath, targetPages);
+        if (target) out.push(target);
+      }
+    }
+    return out;
+  }
+
+  /** Each likely duplicate pair once, by the same test as the duplicate check
+   *  on write. Episodes are immutable records and are never compared. */
+  private async findDuplicatePairs(pages: LintPage[]): Promise<[string, string][]> {
+    const compared = pages.filter((p) => kindOfPage(p.relPath, p.frontmatter.type) !== 'episode');
+    const texts = new Map(compared.map((p) => [p.relPath, p.content]));
+    const pairs = new Map<string, [string, string]>();
+    for (const page of compared) {
+      const title = String(page.frontmatter.title ?? pageStem(page.relPath));
+      const matches = await this.findSimilarPages(title, [], page.body, {
+        pages: texts,
+        exclude: page.relPath,
+      });
+      for (const match of matches) {
+        const pair = [page.relPath, match].sort() as [string, string];
+        pairs.set(pair.join('|'), pair);
+      }
+    }
+    return [...pairs.values()];
   }
 
   /**
@@ -1062,9 +1525,10 @@ export class LlmWiki {
     return out;
   }
 
-  private async findRawByUrl(url: string): Promise<string | null> {
-    const rawDir = this.abs('raw');
-    const stack = [rawDir];
+  /** Every saved version of a URL, oldest path name first. */
+  private async findRawsByUrl(url: string): Promise<{ path: string; sha256: string }[]> {
+    const found: { path: string; sha256: string }[] = [];
+    const stack = [this.abs('raw')];
     while (stack.length) {
       const dir = stack.pop()!;
       let entries;
@@ -1078,14 +1542,17 @@ export class LlmWiki {
         if (entry.isDirectory()) {
           stack.push(full);
         } else if (entry.name.endsWith('.md')) {
-          const raw = await readFileOr(full, '');
-          if (String(fm.parse(raw).data.source_url ?? '').trim() === url) {
-            return path.relative(this.basePath, full);
+          const { data } = fm.parse(await readFileOr(full, ''));
+          if (String(data.source_url ?? '').trim() === url) {
+            found.push({
+              path: path.relative(this.basePath, full),
+              sha256: String(data.sha256 ?? '').trim(),
+            });
           }
         }
       }
     }
-    return null;
+    return found.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
   }
 
   private pageWarnings(page: PageInput, paths: string[]): Warning[] {
@@ -1114,6 +1581,7 @@ export class LlmWiki {
     wikiIds: string[];
     onDiskDirs: string[];
     externalPages?: Map<string, string[]>;
+    externalInbound?: Set<string>;
   }): Promise<LintContext> {
     const paths = await this.listContentPaths();
     const pages: LintPage[] = [];
@@ -1144,6 +1612,7 @@ export class LlmWiki {
       registryWikiIds: registry?.wikiIds,
       onDiskWikiDirs: registry?.onDiskDirs,
       externalPages: registry?.externalPages,
+      externalInbound: registry?.externalInbound,
     };
   }
 

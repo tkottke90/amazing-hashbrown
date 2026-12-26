@@ -190,9 +190,38 @@ export type LintCheckId =
   | 'contradictions'
   | 'registry_sync'
   | 'cross_wiki_links'
-  | 'superseded';
+  | 'superseded'
+  | 'tombstone'
+  | 'stale_episode'
+  | 'duplicate';
 
 export type LintSeverity = 'error' | 'warn' | 'info';
+
+/** A page in a named wiki. */
+export interface PageRef {
+  wikiId: string;
+  /** Relative to the wiki root, e.g. `entities/foo.md`. */
+  path: string;
+}
+
+/** One run of body lines in a split: a page to make, or lines to drop. Line
+ *  numbers count from 1 over the body, both ends included. */
+export type SplitPart = { start: number; end: number } & (
+  { drop: true } | { drop?: false; title: string; type: PageType; tags: string[]; text?: string }
+);
+
+export type TaxonomyChange =
+  | { op: 'add'; tag: string }
+  | { op: 'rename'; from: string; to: string }
+  | { op: 'remove'; tag: string };
+
+/** What a finding is about, so a caller can act on it without parsing `message`. */
+export type LintDetail =
+  | { kind: 'link'; link: string }
+  | { kind: 'tag'; tag: string }
+  | { kind: 'contested' }
+  | { kind: 'page'; page: string }
+  | { kind: 'wiki'; wikiId: string };
 
 /** A single finding from the lint engine. */
 export interface LintFinding {
@@ -201,6 +230,7 @@ export interface LintFinding {
   /** Page path relative to the wiki root, when the finding is page-scoped. */
   page?: string;
   message: string;
+  detail?: LintDetail;
 }
 
 /** Structured lint report. `ok` is false when any error-severity finding exists. */
@@ -284,4 +314,13 @@ export interface DeleteResult {
   /** Where the file now is, relative to the wiki root. */
   trashPath: string;
   editedPages: string[];
+}
+
+/** A page on its way to another wiki: see LlmWiki.exportPage(). */
+export interface ExportedPage {
+  path: string;
+  content: string;
+  tags: string[];
+  /** The raw/ files the page cites. */
+  sources: { path: string; data: Uint8Array }[];
 }

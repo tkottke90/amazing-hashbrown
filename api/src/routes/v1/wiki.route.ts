@@ -18,6 +18,7 @@ import { serializeError } from '../../config/logger.js';
 import { wikiUploadRouter } from './wiki-upload.route.js';
 import { deleteWikiPage } from '../../services/wiki-write.js';
 import { wikiArchivedMessage } from '../../services/wiki-archive-guard.js';
+import { asyncRoute } from './async-route.js';
 
 export const wikiRouter = Router();
 
@@ -38,19 +39,22 @@ function toSink(res: import('express').Response): SseWriter {
 }
 
 // GET /api/v1/wiki/domains
-wikiRouter.get('/domains', async (_req, res) => {
-  try {
-    const registry = await getWikiRegistry();
-    const domains = registry.list().map((w) => ({
-      id: w.id,
-      domain: w.domain,
-      tags: w.tags,
-    }));
-    res.json(domains);
-  } catch (err) {
-    res.status(503).json({ error: 'Wiki registry unavailable', detail: String(err) });
-  }
-});
+wikiRouter.get(
+  '/domains',
+  asyncRoute(async (_req, res) => {
+    try {
+      const registry = await getWikiRegistry();
+      const domains = registry.list().map((w) => ({
+        id: w.id,
+        domain: w.domain,
+        tags: w.tags,
+      }));
+      res.json(domains);
+    } catch (err) {
+      res.status(503).json({ error: 'Wiki registry unavailable', detail: String(err) });
+    }
+  }),
+);
 
 export type DeleteWikiDomainResult =
   { status: 200; body: { deleted: true } } | { status: 404 | 409; body: { error: string } };
@@ -80,21 +84,24 @@ export async function deleteWikiDomain(
 }
 
 // DELETE /api/v1/wiki/domains/:id
-wikiRouter.delete('/domains/:id', async (req, res) => {
-  let registry: WikiRegistry;
-  try {
-    registry = await getWikiRegistry();
-  } catch (err) {
-    res.status(503).json({ error: 'Wiki registry unavailable', detail: String(err) });
-    return;
-  }
-  try {
-    const result = await deleteWikiDomain(registry, getWorkspaceStore(), req.params.id);
-    res.status(result.status).json(result.body);
-  } catch (err) {
-    res.status(500).json({ error: String(err) });
-  }
-});
+wikiRouter.delete(
+  '/domains/:id',
+  asyncRoute(async (req, res) => {
+    let registry: WikiRegistry;
+    try {
+      registry = await getWikiRegistry();
+    } catch (err) {
+      res.status(503).json({ error: 'Wiki registry unavailable', detail: String(err) });
+      return;
+    }
+    try {
+      const result = await deleteWikiDomain(registry, getWorkspaceStore(), req.params.id as string);
+      res.status(result.status).json(result.body);
+    } catch (err) {
+      res.status(500).json({ error: String(err) });
+    }
+  }),
+);
 
 /** A user's delete: not bound to any workspace's write scope. */
 export async function deleteWikiPageResponse(
@@ -121,25 +128,28 @@ export async function deleteWikiPageResponse(
 }
 
 // DELETE /api/v1/wiki/domains/:id/pages/* — wildcard path
-wikiRouter.delete('/domains/:id/pages/*', async (req, res) => {
-  const { id } = req.params as { id: string };
-  const rawSegment = (req.params as unknown as Record<string, string | string[]>)[0];
-  const pagePath = Array.isArray(rawSegment) ? rawSegment.join('/') : (rawSegment ?? '');
+wikiRouter.delete(
+  '/domains/:id/pages/*',
+  asyncRoute(async (req, res) => {
+    const { id } = req.params as { id: string };
+    const rawSegment = (req.params as unknown as Record<string, string | string[]>)[0];
+    const pagePath = Array.isArray(rawSegment) ? rawSegment.join('/') : (rawSegment ?? '');
 
-  let registry: WikiRegistry;
-  try {
-    registry = await getWikiRegistry();
-  } catch (err) {
-    res.status(503).json({ error: 'Wiki registry unavailable', detail: String(err) });
-    return;
-  }
-  try {
-    const result = await deleteWikiPageResponse(registry, getWorkspaceStore(), id, pagePath);
-    res.status(result.status).json(result.body);
-  } catch (err) {
-    res.status(500).json({ error: String(err) });
-  }
-});
+    let registry: WikiRegistry;
+    try {
+      registry = await getWikiRegistry();
+    } catch (err) {
+      res.status(503).json({ error: 'Wiki registry unavailable', detail: String(err) });
+      return;
+    }
+    try {
+      const result = await deleteWikiPageResponse(registry, getWorkspaceStore(), id, pagePath);
+      res.status(result.status).json(result.body);
+    } catch (err) {
+      res.status(500).json({ error: String(err) });
+    }
+  }),
+);
 
 export interface MergedWikiGraph {
   nodes: (GraphNode & { domainId: string })[];
@@ -194,205 +204,220 @@ export async function buildMergedGraph(injectedRegistry?: WikiRegistry): Promise
 }
 
 // GET /api/v1/wiki/graph
-wikiRouter.get('/graph', async (_req, res) => {
-  try {
-    res.json(await buildMergedGraph());
-  } catch (err) {
-    res.status(503).json({ error: 'Wiki registry unavailable', detail: String(err) });
-  }
-});
+wikiRouter.get(
+  '/graph',
+  asyncRoute(async (_req, res) => {
+    try {
+      res.json(await buildMergedGraph());
+    } catch (err) {
+      res.status(503).json({ error: 'Wiki registry unavailable', detail: String(err) });
+    }
+  }),
+);
 
 // GET /api/v1/wiki/domains/:id/pages
-wikiRouter.get('/domains/:id/pages', async (req, res) => {
-  const { id } = req.params as { id: string };
-  try {
-    const registry = await getWikiRegistry();
-    let wiki;
+wikiRouter.get(
+  '/domains/:id/pages',
+  asyncRoute(async (req, res) => {
+    const { id } = req.params as { id: string };
     try {
-      wiki = await registry.load(id);
-    } catch {
-      res.status(404).json({ error: `Domain "${id}" not found` });
-      return;
-    }
-
-    const pages = await wiki.listPages();
-    const METADATA_TYPES = new Set(['index', 'log']);
-    const content = pages
-      .filter((p) => !METADATA_TYPES.has(p.type))
-      .map((p) => ({
-        filename: p.filename,
-        title: p.title,
-        type: p.type,
-        tags: p.frontmatter.tags ?? [],
-        confidence: p.frontmatter.confidence,
-        contested: p.frontmatter.contested,
-      }));
-
-    res.json(content);
-  } catch (err) {
-    res.status(503).json({ error: 'Wiki registry unavailable', detail: String(err) });
-  }
-});
-
-// GET /api/v1/wiki/domains/:id/pages/* — wildcard path
-wikiRouter.get('/domains/:id/pages/*', async (req, res) => {
-  const { id } = req.params as { id: string };
-  // Express v5 stores wildcard segments as an array under key '0'
-  const rawSegment = (req.params as unknown as Record<string, string | string[]>)[0];
-  const pagePath = Array.isArray(rawSegment) ? rawSegment.join('/') : rawSegment;
-
-  if (!pagePath || pagePath.split('/').some((seg) => seg === '..')) {
-    res.status(400).json({ error: 'Invalid path' });
-    return;
-  }
-
-  // Normalize slashes
-  const normalizedPath = path.normalize(pagePath).replace(/\\/g, '/');
-
-  try {
-    const registry = await getWikiRegistry();
-    let wiki;
-    try {
-      wiki = await registry.load(id);
-    } catch {
-      res.status(404).json({ error: `Domain "${id}" not found` });
-      return;
-    }
-
-    try {
-      const page = await wiki.readPage(normalizedPath);
-
-      // Build a substitution map for [[wiki-link]] syntax found in the page content.
-      // Keys are raw link tokens (e.g. [[entities/foo]] or [[entities/foo|Label]]);
-      // values are equivalent standard markdown links pointing to the wiki UI.
-      const WIKILINK_RE = /\[\[([^|\]]+)(?:\|([^\]]*))?\]\]/g;
-      const LINK_METADATA = new Set(['SCHEMA.md', 'index.md', 'log.md']);
-      const links: Record<string, string> = {};
-      for (const match of page.content.matchAll(WIKILINK_RE)) {
-        const raw = match[0];
-        const target = match[1]?.trim();
-        if (!target) continue;
-        const label = match[2]?.trim();
-        const pagePath = target.endsWith('.md') ? target : `${target}.md`;
-        if (LINK_METADATA.has(pagePath)) continue;
-        const displayText = label || target;
-        const url = `/wiki?view=document&domain=${encodeURIComponent(id)}&page=${encodeURIComponent(pagePath)}`;
-        links[raw] = `[${displayText}](${url})`;
-      }
-
-      res.json({
-        filename: page.filename,
-        title: page.title,
-        type: page.type,
-        frontmatter: page.frontmatter,
-        content: page.content,
-        links,
-      });
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-        res.status(404).json({ error: `Page "${normalizedPath}" not found` });
+      const registry = await getWikiRegistry();
+      let wiki;
+      try {
+        wiki = await registry.load(id);
+      } catch {
+        res.status(404).json({ error: `Domain "${id}" not found` });
         return;
       }
-      throw err;
+
+      const pages = await wiki.listPages();
+      const METADATA_TYPES = new Set(['index', 'log']);
+      const content = pages
+        .filter((p) => !METADATA_TYPES.has(p.type))
+        .map((p) => ({
+          filename: p.filename,
+          title: p.title,
+          type: p.type,
+          tags: p.frontmatter.tags ?? [],
+          confidence: p.frontmatter.confidence,
+          contested: p.frontmatter.contested,
+        }));
+
+      res.json(content);
+    } catch (err) {
+      res.status(503).json({ error: 'Wiki registry unavailable', detail: String(err) });
     }
-  } catch (err) {
-    res.status(503).json({ error: 'Wiki registry unavailable', detail: String(err) });
-  }
-});
+  }),
+);
+
+// GET /api/v1/wiki/domains/:id/pages/* — wildcard path
+wikiRouter.get(
+  '/domains/:id/pages/*',
+  asyncRoute(async (req, res) => {
+    const { id } = req.params as { id: string };
+    // Express v5 stores wildcard segments as an array under key '0'
+    const rawSegment = (req.params as unknown as Record<string, string | string[]>)[0];
+    const pagePath = Array.isArray(rawSegment) ? rawSegment.join('/') : rawSegment;
+
+    if (!pagePath || pagePath.split('/').some((seg) => seg === '..')) {
+      res.status(400).json({ error: 'Invalid path' });
+      return;
+    }
+
+    // Normalize slashes
+    const normalizedPath = path.normalize(pagePath).replace(/\\/g, '/');
+
+    try {
+      const registry = await getWikiRegistry();
+      let wiki;
+      try {
+        wiki = await registry.load(id);
+      } catch {
+        res.status(404).json({ error: `Domain "${id}" not found` });
+        return;
+      }
+
+      try {
+        const page = await wiki.readPage(normalizedPath);
+
+        // Build a substitution map for [[wiki-link]] syntax found in the page content.
+        // Keys are raw link tokens (e.g. [[entities/foo]] or [[entities/foo|Label]]);
+        // values are equivalent standard markdown links pointing to the wiki UI.
+        const WIKILINK_RE = /\[\[([^|\]]+)(?:\|([^\]]*))?\]\]/g;
+        const LINK_METADATA = new Set(['SCHEMA.md', 'index.md', 'log.md']);
+        const links: Record<string, string> = {};
+        for (const match of page.content.matchAll(WIKILINK_RE)) {
+          const raw = match[0];
+          const target = match[1]?.trim();
+          if (!target) continue;
+          const label = match[2]?.trim();
+          const pagePath = target.endsWith('.md') ? target : `${target}.md`;
+          if (LINK_METADATA.has(pagePath)) continue;
+          const displayText = label || target;
+          const url = `/wiki?view=document&domain=${encodeURIComponent(id)}&page=${encodeURIComponent(pagePath)}`;
+          links[raw] = `[${displayText}](${url})`;
+        }
+
+        res.json({
+          filename: page.filename,
+          title: page.title,
+          type: page.type,
+          frontmatter: page.frontmatter,
+          content: page.content,
+          links,
+        });
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+          res.status(404).json({ error: `Page "${normalizedPath}" not found` });
+          return;
+        }
+        throw err;
+      }
+    } catch (err) {
+      res.status(503).json({ error: 'Wiki registry unavailable', detail: String(err) });
+    }
+  }),
+);
 
 // POST /api/v1/wiki/chat/:threadId
-wikiRouter.post('/chat/:threadId', async (req, res) => {
-  const { threadId } = req.params as { threadId: string };
-  const { content, provider, model, attachmentIds, wikiReferences } = req.body as {
-    content?: string;
-    provider?: string;
-    model?: string;
-    attachmentIds?: string[];
-    wikiReferences?: UserMessageWikiReference[];
-  };
+wikiRouter.post(
+  '/chat/:threadId',
+  asyncRoute(async (req, res) => {
+    const { threadId } = req.params as { threadId: string };
+    const { content, provider, model, attachmentIds, wikiReferences } = req.body as {
+      content?: string;
+      provider?: string;
+      model?: string;
+      attachmentIds?: string[];
+      wikiReferences?: UserMessageWikiReference[];
+    };
 
-  if (!threadId || !content?.trim()) {
-    res.status(400).json({ error: 'threadId and content are required' });
-    return;
-  }
-  if (wikiReferences && wikiReferences.length > 2) {
-    res.status(400).json({ error: 'A message may carry at most 2 wiki references' });
-    return;
-  }
-  if ((attachmentIds?.length ?? 0) + (wikiReferences?.length ?? 0) > 4) {
-    res
-      .status(400)
-      .json({ error: 'A message may carry at most 4 attachments/wiki references combined' });
-    return;
-  }
+    if (!threadId || !content?.trim()) {
+      res.status(400).json({ error: 'threadId and content are required' });
+      return;
+    }
+    if (wikiReferences && wikiReferences.length > 2) {
+      res.status(400).json({ error: 'A message may carry at most 2 wiki references' });
+      return;
+    }
+    if ((attachmentIds?.length ?? 0) + (wikiReferences?.length ?? 0) > 4) {
+      res
+        .status(400)
+        .json({ error: 'A message may carry at most 4 attachments/wiki references combined' });
+      return;
+    }
 
-  setSseHeaders(res);
-  const stopKeepalive = startSseKeepalive(res);
-  const startedAt = Date.now();
+    setSseHeaders(res);
+    const stopKeepalive = startSseKeepalive(res);
+    const startedAt = Date.now();
 
-  try {
-    req.logger.info('Wiki ingestion inference started', { threadId, provider, model });
-    await streamWikiChatToSse(
-      res,
-      threadId,
-      content.trim(),
-      startedAt,
-      provider,
-      model,
-      attachmentIds,
-      wikiReferences,
-    );
-  } catch (err) {
-    req.logger.error('Wiki chat stream error', { err: serializeError(err) });
-    const errorCategory = err instanceof ClassifiedTurnError ? err.category : undefined;
-    const attachments = err instanceof ClassifiedTurnError ? err.attachments : undefined;
-    writeSseEvent(toSink(res), {
-      type: 'stream_error',
-      error: String(err),
-      ...(errorCategory ? { errorCategory } : {}),
-      ...(attachments?.length ? { attachments } : {}),
-    });
-  } finally {
-    stopKeepalive();
-    req.logger.info('Wiki ingestion inference completed', { threadId });
-    res.end();
-  }
-});
+    try {
+      req.logger.info('Wiki ingestion inference started', { threadId, provider, model });
+      await streamWikiChatToSse(
+        res,
+        threadId,
+        content.trim(),
+        startedAt,
+        provider,
+        model,
+        attachmentIds,
+        wikiReferences,
+      );
+    } catch (err) {
+      req.logger.error('Wiki chat stream error', { err: serializeError(err) });
+      const errorCategory = err instanceof ClassifiedTurnError ? err.category : undefined;
+      const attachments = err instanceof ClassifiedTurnError ? err.attachments : undefined;
+      writeSseEvent(toSink(res), {
+        type: 'stream_error',
+        error: String(err),
+        ...(errorCategory ? { errorCategory } : {}),
+        ...(attachments?.length ? { attachments } : {}),
+      });
+    } finally {
+      stopKeepalive();
+      req.logger.info('Wiki ingestion inference completed', { threadId });
+      res.end();
+    }
+  }),
+);
 
 // POST /api/v1/wiki/chat/:threadId/hitl
-wikiRouter.post('/chat/:threadId/hitl', async (req, res) => {
-  const { threadId } = req.params as { threadId: string };
-  const { promptId, answer, provider, model } = req.body as {
-    promptId?: string;
-    answer?: string;
-    provider?: string;
-    model?: string;
-  };
+wikiRouter.post(
+  '/chat/:threadId/hitl',
+  asyncRoute(async (req, res) => {
+    const { threadId } = req.params as { threadId: string };
+    const { promptId, answer, provider, model } = req.body as {
+      promptId?: string;
+      answer?: string;
+      provider?: string;
+      model?: string;
+    };
 
-  if (!threadId || answer === undefined || !promptId) {
-    res.status(400).json({ error: 'threadId, promptId, and answer are required' });
-    return;
-  }
+    if (!threadId || answer === undefined || !promptId) {
+      res.status(400).json({ error: 'threadId, promptId, and answer are required' });
+      return;
+    }
 
-  setSseHeaders(res);
-  const stopKeepalive = startSseKeepalive(res);
-  const startedAt = Date.now();
+    setSseHeaders(res);
+    const stopKeepalive = startSseKeepalive(res);
+    const startedAt = Date.now();
 
-  try {
-    await resumeWikiChatToSse(res, threadId, promptId, answer, startedAt, provider, model);
-  } catch (err) {
-    req.logger.error('Wiki HITL resume error', { err: serializeError(err) });
-    const errorCategory = err instanceof ClassifiedTurnError ? err.category : undefined;
-    writeSseEvent(toSink(res), {
-      type: 'stream_error',
-      error: String(err),
-      ...(errorCategory ? { errorCategory } : {}),
-    });
-  } finally {
-    stopKeepalive();
-    res.end();
-  }
-});
+    try {
+      await resumeWikiChatToSse(res, threadId, promptId, answer, startedAt, provider, model);
+    } catch (err) {
+      req.logger.error('Wiki HITL resume error', { err: serializeError(err) });
+      const errorCategory = err instanceof ClassifiedTurnError ? err.category : undefined;
+      writeSseEvent(toSink(res), {
+        type: 'stream_error',
+        error: String(err),
+        ...(errorCategory ? { errorCategory } : {}),
+      });
+    } finally {
+      stopKeepalive();
+      res.end();
+    }
+  }),
+);
 
 // POST /api/v1/wiki/chat/:threadId/stop — explicit cancel, see
 // docs/superpowers/specs/2026-09-21-interactive-chat-cancel-design.md.
@@ -405,39 +430,42 @@ wikiRouter.post('/chat/:threadId/stop', (req, res) => {
 });
 
 // POST /api/v1/wiki/chat/:threadId/retry
-wikiRouter.post('/chat/:threadId/retry', async (req, res) => {
-  const { threadId } = req.params as { threadId: string };
-  const { provider, model } = req.body as {
-    provider?: string;
-    model?: string;
-  };
+wikiRouter.post(
+  '/chat/:threadId/retry',
+  asyncRoute(async (req, res) => {
+    const { threadId } = req.params as { threadId: string };
+    const { provider, model } = req.body as {
+      provider?: string;
+      model?: string;
+    };
 
-  if (!threadId) {
-    res.status(400).json({ error: 'threadId is required' });
-    return;
-  }
+    if (!threadId) {
+      res.status(400).json({ error: 'threadId is required' });
+      return;
+    }
 
-  if (!getThreadStore().resolveRetryTarget(threadId)) {
-    res.status(400).json({ error: 'Thread has no retryable (failed) turn' });
-    return;
-  }
+    if (!getThreadStore().resolveRetryTarget(threadId)) {
+      res.status(400).json({ error: 'Thread has no retryable (failed) turn' });
+      return;
+    }
 
-  setSseHeaders(res);
-  const stopKeepalive = startSseKeepalive(res);
-  const startedAt = Date.now();
+    setSseHeaders(res);
+    const stopKeepalive = startSseKeepalive(res);
+    const startedAt = Date.now();
 
-  try {
-    await retryWikiChatToSse(res, threadId, startedAt, provider, model);
-  } catch (err) {
-    req.logger.error('Wiki retry stream error', { err: serializeError(err) });
-    const errorCategory = err instanceof ClassifiedTurnError ? err.category : undefined;
-    writeSseEvent(toSink(res), {
-      type: 'stream_error',
-      error: String(err),
-      ...(errorCategory ? { errorCategory } : {}),
-    });
-  } finally {
-    stopKeepalive();
-    res.end();
-  }
-});
+    try {
+      await retryWikiChatToSse(res, threadId, startedAt, provider, model);
+    } catch (err) {
+      req.logger.error('Wiki retry stream error', { err: serializeError(err) });
+      const errorCategory = err instanceof ClassifiedTurnError ? err.category : undefined;
+      writeSseEvent(toSink(res), {
+        type: 'stream_error',
+        error: String(err),
+        ...(errorCategory ? { errorCategory } : {}),
+      });
+    } finally {
+      stopKeepalive();
+      res.end();
+    }
+  }),
+);

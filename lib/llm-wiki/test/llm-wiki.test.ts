@@ -145,8 +145,7 @@ describe('LlmWiki ingest flow', () => {
   it('detects re-ingest and drift after a raw source is saved', async () => {
     const wiki = await newWiki();
     const url = 'https://example.com/dns';
-    const first = await wiki.ingestPrep({ content: 'body one', url });
-    await wiki.saveRawSource({ content: 'body one', sourceUrl: url, sha256: first.sha256 });
+    await wiki.saveRawSource({ content: 'body one', sourceUrl: url });
 
     const unchanged = await wiki.ingestPrep({ content: 'body one', url });
     expect(unchanged.isNew).to.equal(false);
@@ -751,14 +750,14 @@ describe('LlmWiki.archive', () => {
     const wiki = await newWiki();
     await wiki.archive();
     const message = await rejectionMessage(
-      wiki.saveRawSource({ path: 'raw/x.md', sourceUrl: '', sha256: 'abc', content: 'body' }),
+      wiki.saveRawSource({ path: 'raw/x.md', sourceUrl: '', content: 'body' }),
     );
     expect(message).to.contain('archived');
   });
 
   it('rejects rebaselineRawSource once archived', async () => {
     const wiki = await newWiki();
-    await wiki.saveRawSource({ path: 'raw/x.md', sourceUrl: '', sha256: 'abc', content: 'body' });
+    await wiki.saveRawSource({ path: 'raw/x.md', sourceUrl: '', content: 'body' });
     await wiki.archive();
     const message = await rejectionMessage(wiki.rebaselineRawSource('raw/x.md'));
     expect(message).to.contain('archived');
@@ -926,5 +925,126 @@ describe('LlmWiki episodes and runbooks', () => {
       '## Runbooks\n- [[runbooks/flash-the-board|Flash the board]] — standing flash procedure',
     );
     expect(index).to.not.contain('**Episodes:**');
+  });
+});
+
+describe('LlmWiki raw sources', () => {
+  const driftFindings = async (wiki: LlmWiki) =>
+    (await wiki.lint()).checks.filter((f) => f.check === 'source_drift');
+  const conversation = 'conversation:thread-1';
+
+  it('does not report drift for a source nobody has edited [unit]', async () => {
+    const wiki = await newWiki();
+    await wiki.saveRawSource({ content: '\n\nhuman: the turn', sourceUrl: conversation });
+    expect(await driftFindings(wiki), 'a freshly saved source must lint clean').to.have.length(0);
+  });
+
+  it('keeps an earlier source when a different one is saved to the same path [unit]', async () => {
+    const wiki = await newWiki();
+    const first = await wiki.saveRawSource({ content: 'first', sourceUrl: conversation });
+    const second = await wiki.saveRawSource({ content: 'second', sourceUrl: conversation });
+    expect(second.path, 'the second source must get its own file').to.not.equal(first.path);
+    expect(await fs.readFile(path.join(wiki.basePath, first.path), 'utf8')).to.contain('first');
+    expect(await driftFindings(wiki)).to.have.length(0);
+  });
+
+  it('reuses the file when the same source is saved again [unit]', async () => {
+    const wiki = await newWiki();
+    const first = await wiki.saveRawSource({ content: 'same', sourceUrl: conversation });
+    const again = await wiki.saveRawSource({ content: 'same', sourceUrl: conversation });
+    expect(again.path).to.equal(first.path);
+  });
+
+  it('keeps provenance apart when two conversations save identical text [unit]', async () => {
+    const wiki = await newWiki();
+    const first = await wiki.saveRawSource({ content: 'same', sourceUrl: conversation });
+    const other = await wiki.saveRawSource({ content: 'same', sourceUrl: 'conversation:thread-2' });
+    expect(other.path).to.not.equal(first.path);
+  });
+
+  it('reports an edited source, and rebaselines it in place [unit]', async () => {
+    const wiki = await newWiki();
+    const { path: rel } = await wiki.saveRawSource({ content: 'before', sourceUrl: conversation });
+    await fs.appendFile(path.join(wiki.basePath, rel), 'edited by hand\n');
+    expect(await driftFindings(wiki)).to.have.length(1);
+
+    const rebaselined = await wiki.rebaselineRawSource(rel);
+    expect(rebaselined.path, 'rebaselining must not create a second file').to.equal(rel);
+    expect(await driftFindings(wiki)).to.have.length(0);
+  });
+
+  it('matches a URL against any of its saved versions [unit]', async () => {
+    const wiki = await newWiki();
+    const url = 'https://example.com/dns';
+    await wiki.saveRawSource({ content: 'version one', sourceUrl: url });
+    await wiki.saveRawSource({ content: 'version two', sourceUrl: url });
+    for (const content of ['version one', 'version two']) {
+      const prep = await wiki.ingestPrep({ content, url });
+      expect(prep.drift, `"${content}" is already saved, so it has not drifted`).to.equal(false);
+    }
+  });
+});
+
+describe('LlmWiki.lint duplicate detection', () => {
+  const body = 'The reverse proxy terminates TLS for every service on the homelab network.';
+  async function duplicates(pages: [string, string][], opts?: { duplicates?: boolean }) {
+    const wiki = await newWiki();
+    for (const [type, title] of pages) {
+      await wiki.commitPage({
+        type: type as 'entity' | 'concept' | 'episode',
+        title,
+        tags: [],
+        sources: [],
+        body,
+      });
+    }
+    const report = await wiki.lint(undefined, opts);
+    return report.checks
+      .filter((c) => c.check === 'duplicate')
+      .map((c) => [c.page, c.detail?.kind === 'page' ? c.detail.page : undefined]);
+  }
+
+  it('reports a pair of same-titled pages once [orchestration]', async () => {
+    expect(
+      await duplicates([
+        ['entity', 'Proxy'],
+        ['concept', 'Proxy'],
+      ]),
+    ).to.deep.equal([['concepts/proxy.md', 'entities/proxy.md']]);
+  });
+
+  it('reports a near-identical title with the same content [orchestration]', async () => {
+    expect(
+      await duplicates([
+        ['entity', 'Reverse Proxy'],
+        ['entity', 'Reverse Proxy Server'],
+      ]),
+    ).to.have.length(1);
+  });
+
+  it('does not report unrelated pages [orchestration]', async () => {
+    expect(
+      await duplicates([
+        ['entity', 'Proxy'],
+        ['entity', 'Backup Schedule'],
+      ]),
+    ).to.have.length(0);
+  });
+
+  it('never treats episodes as duplicates [orchestration]', async () => {
+    expect(
+      await duplicates([
+        ['episode', 'Proxy restart'],
+        ['entity', 'Proxy restart'],
+      ]),
+    ).to.have.length(0);
+  });
+
+  it('can be switched off [orchestration]', async () => {
+    const pages: [string, string][] = [
+      ['entity', 'Proxy'],
+      ['concept', 'Proxy'],
+    ];
+    expect(await duplicates(pages, { duplicates: false })).to.have.length(0);
   });
 });

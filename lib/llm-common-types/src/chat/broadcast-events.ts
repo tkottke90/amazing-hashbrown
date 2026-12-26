@@ -159,7 +159,7 @@ const DashboardReorderedSchema = z.object({
 // the gate are represented the same way here, deliberately (ADR-0068).
 const ProviderActivityCallerSchema = z.object({
   threadId: z.string(),
-  kind: z.enum(['chat', 'wiki', 'workspace-chat', 'task']),
+  kind: z.enum(['chat', 'wiki', 'workspace-chat', 'task', 'curation']),
   label: z.string(),
 });
 const ProviderActivitySnapshotSchema = z.object({
@@ -176,6 +176,13 @@ const ProviderActivityUpdateSchema = z.object({
   providers: z.array(ProviderActivitySnapshotSchema),
 });
 
+// A curation run changed status. Carries no items: clients refetch.
+const CurationUpdatedSchema = z.object({
+  type: z.literal('curation_updated'),
+  runId: z.string(),
+  status: z.enum(['collecting', 'ready', 'applying', 'applied', 'discarded', 'failed']),
+});
+
 export const AppBroadcastEventSchema = z.discriminatedUnion('type', [
   TaskQueueUpdateSchema,
   HitlPromptBroadcastSchema,
@@ -188,5 +195,6 @@ export const AppBroadcastEventSchema = z.discriminatedUnion('type', [
   WidgetUpdatedSchema,
   DashboardReorderedSchema,
   ProviderActivityUpdateSchema,
+  CurationUpdatedSchema,
 ]);
 export type AppBroadcastEvent = z.infer<typeof AppBroadcastEventSchema>;

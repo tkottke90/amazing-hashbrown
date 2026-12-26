@@ -64,4 +64,18 @@ export default tseslint.config(
       },
     },
   },
+  {
+    // Express 4 ignores a returned promise, so a bare async handler that throws
+    // stops the process.
+    files: ['api/src/routes/**/*.route.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'CallExpression[callee.object.name=/Router$/] > :function[async=true]',
+          message: 'Wrap async route handlers in asyncRoute() (routes/v1/async-route.ts).',
+        },
+      ],
+    },
+  },
 );

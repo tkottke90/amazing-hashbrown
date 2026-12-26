@@ -15,6 +15,7 @@ import { workspaces, refreshWorkspaces } from '@/hooks/use-workspaces';
 import { inboxReasonLabel } from '@/lib/inbox-reason';
 import type { InboxTask as Task } from '@/services/tasks-api';
 import { useTitle } from '@/hooks/use-title';
+import { CurationRow } from '@/pages/inbox/curation-row';
 import { triggerTypeLabel } from '@/lib/task-runs';
 import { formatFireTime } from '@/lib/cron-drafts';
 
@@ -205,6 +206,8 @@ export function InboxView(_props: { path?: string }) {
               />
             </div>
           </div>
+
+          <CurationRow />
 
           {rows.value.length === 0 && (
             <div

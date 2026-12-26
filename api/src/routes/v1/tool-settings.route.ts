@@ -10,6 +10,7 @@ import {
   listAvailableEnvVarsHandler,
   type HandlerFailure,
 } from './tool-settings.handlers.js';
+import { asyncRoute } from './async-route.js';
 
 export const toolSettingsRouter = Router();
 
@@ -73,11 +74,14 @@ toolSettingsRouter.delete('/:toolId', (req: Request, res: Response) => {
 // Explicit user action only (the Settings > Tools "Refresh" button) — never
 // triggered automatically by GET / just from loading the page, matching the
 // existing MCP servers panel's "no side effects from viewing a page" rule.
-toolSettingsRouter.post('/refresh', async (_req: Request, res: Response) => {
-  const result = await refreshToolSettingsHandler(toolsManager, configManager.getConfigDir());
-  if (!result.ok) {
-    sendFailure(res, result);
-    return;
-  }
-  res.json(result.data);
-});
+toolSettingsRouter.post(
+  '/refresh',
+  asyncRoute(async (_req: Request, res: Response) => {
+    const result = await refreshToolSettingsHandler(toolsManager, configManager.getConfigDir());
+    if (!result.ok) {
+      sendFailure(res, result);
+      return;
+    }
+    res.json(result.data);
+  }),
+);

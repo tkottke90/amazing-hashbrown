@@ -291,3 +291,115 @@ describe('lint: episodes, runbooks and supersession', () => {
     });
   });
 });
+
+describe('lint/finding detail', () => {
+  const only = (pages: LintPage[], id: LintCheckId, overrides: Partial<LintContext> = {}) =>
+    runLint(baseContext(pages, overrides), { only: [id] }).checks.map((c) => c.detail);
+
+  it('names the offending link on broken_links [unit]', () => {
+    const pages = [page('entities/a.md', goodFm, 'see [[gone]]')];
+    expect(only(pages, 'broken_links')).to.deep.equal([{ kind: 'link', link: 'gone' }]);
+  });
+
+  it('names the offending link on cross_wiki_links [unit]', () => {
+    const pages = [page('entities/a.md', goodFm, 'see [[nowhere:entities/x]]')];
+    expect(only(pages, 'cross_wiki_links', { externalPages: new Map() })).to.deep.equal([
+      { kind: 'link', link: 'nowhere:entities/x' },
+    ]);
+  });
+
+  it('names the offending tag on tag_audit [unit]', () => {
+    const pages = [page('entities/a.md', { ...goodFm, tags: ['bogus'] }, 'body')];
+    expect(only(pages, 'tag_audit')).to.deep.equal([{ kind: 'tag', tag: 'bogus' }]);
+  });
+
+  it('names the missing target on a superseded warning [unit]', () => {
+    const pages = [page('entities/a.md', { ...goodFm, supersedes: ['entities/gone'] }, 'body')];
+    expect(only(pages, 'superseded')).to.deep.equal([{ kind: 'link', link: 'entities/gone' }]);
+  });
+
+  it('tells a contested page apart from a low-confidence one [unit]', () => {
+    const fm = { ...goodFm, contested: true, confidence: 'low' };
+    expect(only([page('entities/a.md', fm, 'body')], 'quality')).to.deep.equal([
+      undefined,
+      { kind: 'contested' },
+    ]);
+  });
+
+  it('names the unregistered wiki on registry_sync [unit]', () => {
+    expect(
+      only([], 'registry_sync', { registryWikiIds: [], onDiskWikiDirs: ['stray'] }),
+    ).to.deep.equal([{ kind: 'wiki', wikiId: 'stray' }]);
+  });
+});
+
+describe('lint/tombstone', () => {
+  const tombstones = (pages: LintPage[]) =>
+    runLint(baseContext(pages), { only: ['tombstone'] }).checks.map((c) => c.page);
+
+  it('flags a page with an empty body [unit]', () => {
+    expect(tombstones([page('entities/a.md', goodFm, '  \n')])).to.deep.equal(['entities/a.md']);
+  });
+
+  it('flags a page tagged tombstone, whatever the case [unit]', () => {
+    const fm = { ...goodFm, tags: ['Tombstone'] };
+    expect(tombstones([page('entities/a.md', fm, 'moved')])).to.deep.equal(['entities/a.md']);
+  });
+
+  it('leaves a normal page alone [unit]', () => {
+    expect(tombstones([page('entities/a.md', goodFm, 'content')])).to.have.length(0);
+  });
+
+  it('does not also report the tombstone tag as unknown [unit]', () => {
+    const fm = { ...goodFm, tags: ['tombstone'] };
+    const report = runLint(baseContext([page('entities/a.md', fm, 'x')]), { only: ['tag_audit'] });
+    expect(report.checks).to.have.length(0);
+  });
+});
+
+describe('lint/stale_episode', () => {
+  // baseContext's today is 2026-07-04.
+  const episode = (name: string, fm: Record<string, unknown>, body = 'what happened') =>
+    page(`episodes/${name}.md`, { ...goodFm, type: 'episode', ...fm }, body);
+  const stale = (pages: LintPage[], overrides: Partial<LintContext> = {}) =>
+    runLint(baseContext(pages, overrides), { only: ['stale_episode'] }).checks.map((c) => c.page);
+
+  it('flags an old episode nothing links to [unit]', () => {
+    expect(stale([episode('old', { as_of: '2026-01-01' })])).to.deep.equal(['episodes/old.md']);
+  });
+
+  it('falls back to created when there is no as_of [unit]', () => {
+    expect(stale([episode('old', { created: '2026-01-01' })])).to.deep.equal(['episodes/old.md']);
+  });
+
+  it('keeps an old episode that another page links to [unit]', () => {
+    const pages = [
+      episode('old', { as_of: '2026-01-01' }),
+      page('entities/a.md', goodFm, '[[episodes/old]]'),
+    ];
+    expect(stale(pages)).to.have.length(0);
+  });
+
+  it('keeps an old episode that another wiki links to [unit]', () => {
+    const pages = [episode('old', { as_of: '2026-01-01' })];
+    expect(stale(pages, { externalInbound: new Set(['episodes/old.md']) })).to.have.length(0);
+  });
+
+  it('keeps a recent episode [unit]', () => {
+    expect(stale([episode('new', { as_of: '2026-06-01' })])).to.have.length(0);
+  });
+
+  it('flags a superseded episode however recent [unit]', () => {
+    const pages = [
+      episode('first', { as_of: '2026-07-01' }),
+      episode('second', { as_of: '2026-07-02', supersedes: ['episodes/first'] }),
+    ];
+    expect(stale(pages)).to.deep.equal(['episodes/first.md']);
+  });
+
+  it('ignores pages that are not episodes [unit]', () => {
+    expect(
+      stale([page('entities/a.md', { ...goodFm, created: '2020-01-01' }, 'x')]),
+    ).to.have.length(0);
+  });
+});

@@ -345,7 +345,7 @@ The one place a user goes to see everything that is waiting on them, across ever
 ## Language
 
 **Inbox**:
-A derived, cross-workspace view of tasks — never a stored collection a task is "put into". A task is in the Inbox exactly while it matches one of two rules: it belongs to no Workspace (any status, as before), or it belongs to a Workspace and is either assigned to the user or in the board's Attention lane. It leaves the moment the rule stops matching, with no dismiss or snooze.
+A derived, cross-workspace view of tasks — never a stored collection a task is "put into". A task is in the Inbox exactly while it matches one of two rules: it belongs to no Workspace (any status, as before), or it belongs to a Workspace and is either assigned to the user or in the board's Attention lane. It leaves the moment the rule stops matching, with no dismiss or snooze. A Curation Run is also listed while it is collecting, though it is not a task and needs nothing from the user.
 _Avoid_: Queue (see Task Queue Monitor), notifications, to-do list
 
 **Needs-You Item**:
@@ -870,3 +870,29 @@ _Avoid_: Category, chapter
 **Harness Docs**:
 The corpus behind the agent's `search_harness_docs` tool, built at release time. Distinct from the Docs Pages a person reads on the site, though Docs Pages are one of its sources.
 _Avoid_: Help docs, agent docs
+
+# Wiki Curation
+
+The user and agent working together to clean up what has accumulated across every Wiki Domain.
+
+## Language
+
+**Curation Run**:
+One pass over every Wiki Domain that collects Findings, proposes what to do about each, and records what the user chose. It is open from the moment it starts until the user applies or discards it, and only one can be open at a time. It is also a Thread.
+_Avoid_: Curation session, review queue, lint run
+
+**Finding**:
+One problem the wiki linter detected, naming the page, source file or Wiki Domain it concerns. A Finding the user leaves unresolved or rejects is found again by the next Curation Run.
+_Avoid_: Issue, concern, violation
+
+**Orphan**:
+A page that no other page links to, in its own Wiki Domain or any other. Episodes are never Orphans.
+_Avoid_: Unlinked page, island
+
+**Stale Episode**:
+An Episode that has been superseded, or is more than 90 days old with nothing linking to it. It is still true, only no longer worth keeping in view, so it is suggested for removal and never removed automatically.
+_Avoid_: Outdated episode, expired episode
+
+**Tombstone**:
+A page left behind after its content was removed: one with an empty body, or one tagged `tombstone`.
+_Avoid_: Dead page, stub

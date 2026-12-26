@@ -250,13 +250,17 @@ export class WikiRegistry {
 
   /** Lint a wiki, injecting registry data so registry_sync and
    *  cross_wiki_links can run. */
-  async lint(id: string): Promise<LintReport> {
+  async lint(id: string, opts: { duplicates?: boolean } = {}): Promise<LintReport> {
     const wiki = await this.load(id);
-    return wiki.lint({
-      wikiIds: this.data.wikis.map((w) => w.id),
-      onDiskDirs: await this.onDiskWikiDirs(),
-      externalPages: await this.externalPages(id),
-    });
+    const targetPages = (await wiki.listPages()).map((p) => p.filename);
+    return wiki.lint(
+      {
+        wikiIds: this.data.wikis.map((w) => w.id),
+        onDiskDirs: await this.onDiskWikiDirs(),
+        ...(await this.otherWikis(id, targetPages)),
+      },
+      opts,
+    );
   }
 
   // ── Internals ───────────────────────────────────────────────────────────────
@@ -271,24 +275,31 @@ export class WikiRegistry {
     return path.isAbsolute(entry.path) ? entry.path : path.join(this.wikiRoot, entry.path);
   }
 
-  /** Other registered wikis' page paths, keyed by wiki id — used to validate
-   *  cross-wiki references during lint. Includes archived wikis (a
-   *  cross-wiki reference to an archived wiki's page is still real —
-   *  `buildGraph()`'s own resolution doesn't check archived status either).
-   *  A wiki that fails to load is skipped rather than failing the whole
-   *  lint run. */
-  private async externalPages(excludeId: string): Promise<Map<string, string[]>> {
-    const pages = new Map<string, string[]>();
+  /** What the other registered wikis contribute to linting `targetId`: their
+   *  page paths, to validate its cross-wiki references, and which of its pages
+   *  they link to. Includes archived wikis (a reference to or from an archived
+   *  wiki's page is still real — `buildGraph()` doesn't check archived status
+   *  either). A wiki that fails to load is skipped rather than failing the
+   *  whole lint run. */
+  private async otherWikis(
+    targetId: string,
+    targetPages: string[],
+  ): Promise<{ externalPages: Map<string, string[]>; externalInbound: Set<string> }> {
+    const externalPages = new Map<string, string[]>();
+    const externalInbound = new Set<string>();
     for (const entry of this.list(true)) {
-      if (entry.id === excludeId) continue;
+      if (entry.id === targetId) continue;
       const other = await this.load(entry.id).catch(() => null);
       if (!other) continue;
-      pages.set(
+      externalPages.set(
         entry.id,
         (await other.listPages()).map((p) => p.filename),
       );
+      for (const page of await other.externalLinkTargets(targetId, targetPages)) {
+        externalInbound.add(page);
+      }
     }
-    return pages;
+    return { externalPages, externalInbound };
   }
 
   /** Directory names directly under wikiRoot that contain a SCHEMA.md. */

@@ -74,7 +74,8 @@ used in `button.tsx`, may need an `as React.ElementType<...>` cast).
 ## Talking to the API
 
 The Vite dev server proxies `/api` to `http://localhost:3000` (see
-`vite.config.ts`), so `fetch('/api/v1/...')` works the same in dev and in the
+`vite.config.ts`). Set `DEV_API_URL` to point it elsewhere, and `DEV_UI_PORT`
+to change the dev server's own port. Both come from the shell, not `.env`. With the proxy, `fetch('/api/v1/...')` works the same in dev and in the
 built app. Backend routes are versioned under `/api/v1` — see `api/AGENT.md`.
 
 ## Styling
