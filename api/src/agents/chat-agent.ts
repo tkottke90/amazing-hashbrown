@@ -79,6 +79,7 @@ import {
   isMcpToolCacheEnabled,
 } from '../services/mcp-tool-cache.js';
 import { syncMcpToolStatus } from './mcp-tool-status.js';
+import { AgentCache } from './agent-cache.js';
 import { getToolSettingsStore } from '../services/tool-settings-store.js';
 import { makeCreateWorkspaceTool } from './tools/create-workspace.tool.js';
 import { makeCreateProjectTool } from './tools/create-project.tool.js';
@@ -955,7 +956,7 @@ async function buildWorkspaceChatAgent(
 // each workspace's system prompt differs (name/goal/wiki), so the cache key
 // must include it or one workspace's prompt would silently leak onto
 // another's session whenever they share a provider/model pair.
-const _workspaceAgents = new Map<string, { agent: ChatAgent; systemPrompt: string }>();
+const _workspaceAgents = new AgentCache<{ agent: ChatAgent; systemPrompt: string }>();
 
 export async function getWorkspaceChatAgent(
   workspaceId: string,
@@ -964,43 +965,40 @@ export async function getWorkspaceChatAgent(
   model?: string,
 ): Promise<{ agent: ChatAgent; systemPrompt: string }> {
   const key = `${workspaceId}:${provider ?? ''}:${model ?? ''}`;
-  if (!_workspaceAgents.has(key)) {
-    _workspaceAgents.set(
-      key,
-      await buildWorkspaceChatAgent(workspaceId, workspaceContext, provider, model),
-    );
-  }
-  return _workspaceAgents.get(key)!;
+  return _workspaceAgents.getOrBuild(key, () =>
+    buildWorkspaceChatAgent(workspaceId, workspaceContext, provider, model),
+  );
 }
 
 // Call whenever a workspace's goal/systemPrompt/wikiId changes, or a new
 // summary is generated — anything that changes what belongs in its system
 // prompt. Clears only this workspace's cached agents, not every workspace's.
 export function invalidateWorkspaceChatAgent(workspaceId: string): void {
-  for (const key of _workspaceAgents.keys()) {
-    if (key.startsWith(`${workspaceId}:`)) _workspaceAgents.delete(key);
-  }
+  _workspaceAgents.deleteWhere((key) => key.startsWith(`${workspaceId}:`));
 }
 
 // Caches both the agent and the exact system prompt string it was built
 // with, so a caller reading systemPrompt always matches the cached agent
 // instance — a getter that recomputed buildSystemPrompt() independently
 // could drift from it if config/AGENT.md changes between cache builds.
-const _agents = new Map<string, { agent: ChatAgent; systemPrompt: string }>();
+const _agents = new AgentCache<{ agent: ChatAgent; systemPrompt: string }>();
 
 export async function getChatAgent(
   provider?: string,
   model?: string,
 ): Promise<{ agent: ChatAgent; systemPrompt: string }> {
   const key = `${provider ?? ''}:${model ?? ''}`;
-  if (!_agents.has(key)) {
-    _agents.set(key, await buildChatAgent(provider, model));
-  }
-  return _agents.get(key)!;
+  return _agents.getOrBuild(key, () => buildChatAgent(provider, model));
 }
 
 export function invalidateChatAgent(): void {
   _agents.clear();
+}
+
+// Every cached agent, for changes that alter the tool set itself (MCP config).
+export function invalidateAllAgents(): void {
+  _agents.clear();
+  _workspaceAgents.clear();
 }
 
 // ---------------------------------------------------------------------------

@@ -12,8 +12,13 @@ import {
   setMcpToolDefaultsHandler,
 } from './mcp-servers.handlers.js';
 import { asyncRoute } from './async-route.js';
+import { applyMcpChanges } from '../../services/apply-mcp-changes.js';
+import { invalidateAllAgents } from '../../agents/chat-agent.js';
 
 export const mcpServersRouter = Router();
+
+const onChange = (removedServer?: string) =>
+  applyMcpChanges(toolsManager, { removedServer, invalidateAgents: invalidateAllAgents });
 
 mcpServersRouter.get('/', (_req: Request, res: Response) => {
   const result = listMcpServersHandler(toolsManager);
@@ -27,7 +32,7 @@ mcpServersRouter.get('/', (_req: Request, res: Response) => {
 mcpServersRouter.post(
   '/',
   asyncRoute(async (req: Request, res: Response) => {
-    const result = await createMcpServerHandler(toolsManager, req.body);
+    const result = await createMcpServerHandler(toolsManager, req.body, onChange);
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
       return;
@@ -59,6 +64,7 @@ mcpServersRouter.patch(
       toolsManager,
       req.params['name'] as string,
       req.body,
+      onChange,
     );
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
@@ -71,7 +77,11 @@ mcpServersRouter.patch(
 mcpServersRouter.delete(
   '/:name',
   asyncRoute(async (req: Request, res: Response) => {
-    const result = await deleteMcpServerHandler(toolsManager, req.params['name'] as string);
+    const result = await deleteMcpServerHandler(
+      toolsManager,
+      req.params['name'] as string,
+      onChange,
+    );
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
       return;

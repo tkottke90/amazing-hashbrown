@@ -169,9 +169,16 @@ export function listMcpServersHandler(
   return ok(data);
 }
 
+// Called after a successful write so the change takes effect without a
+// restart (services/apply-mcp-changes.ts). Receives a deleted server's name.
+export type McpChangeListener = (removedServer?: string) => Promise<void>;
+
+const ignoreChange: McpChangeListener = async () => {};
+
 export async function createMcpServerHandler(
   manager: ToolsManager,
   body: unknown,
+  onChange: McpChangeListener = ignoreChange,
 ): Promise<HandlerResult<McpServerListItem>> {
   const parsed = CreateMcpServerSchema.safeParse(body);
   if (!parsed.success) {
@@ -182,6 +189,7 @@ export async function createMcpServerHandler(
     return conflict(`MCP server "${name}" already exists`);
   }
   await manager.addMcpServer(name, config as McpServerConfig);
+  await onChange();
   return ok({ name, config: maskConfigSecrets(config as McpServerConfig) });
 }
 
@@ -189,6 +197,7 @@ export async function patchMcpServerHandler(
   manager: ToolsManager,
   name: string,
   body: unknown,
+  onChange: McpChangeListener = ignoreChange,
 ): Promise<HandlerResult<McpServerListItem>> {
   const stored = manager.listMcpServers()[name];
   if (!stored) return notFound(`MCP server "${name}" not found`);
@@ -199,6 +208,7 @@ export async function patchMcpServerHandler(
   }
   const unmasked = unmaskConfigSecrets(parsed.data, stored);
   await manager.editMcpServer(name, unmasked as Partial<McpServerConfig>);
+  await onChange();
   const updated = manager.listMcpServers()[name]!;
   return ok({ name, config: maskConfigSecrets(updated) });
 }
@@ -206,11 +216,13 @@ export async function patchMcpServerHandler(
 export async function deleteMcpServerHandler(
   manager: ToolsManager,
   name: string,
+  onChange: McpChangeListener = ignoreChange,
 ): Promise<HandlerResult<{ deleted: true }>> {
   if (!(name in manager.listMcpServers())) {
     return notFound(`MCP server "${name}" not found`);
   }
   await manager.removeMcpServer(name);
+  await onChange(name);
   return ok({ deleted: true });
 }
 

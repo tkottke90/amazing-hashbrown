@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { ShellExecutorConfigSchema } from '@tkottke90/shell-executor';
 import type { ToolsManager } from '@tkottke90/tools-manager';
-import { getToolSettingsStore } from '../../services/tool-settings-store.js';
-import { syncMcpToolStatus } from '../../agents/mcp-tool-status.js';
+import { applyMcpChanges } from '../../services/apply-mcp-changes.js';
 import {
   listResolvedToolSettings,
   type ResolvedToolSettingItem,
@@ -299,8 +298,8 @@ export function deleteToolSettingHandler(
 export async function refreshToolSettingsHandler(
   manager: ToolsManager,
   configDir: string,
+  apply: () => Promise<void> = () => applyMcpChanges(manager),
 ): Promise<HandlerResult<ToolSettingItem[]>> {
-  await manager.refreshMcpTools();
-  syncMcpToolStatus(manager, getToolSettingsStore());
+  await apply();
   return ok(listResolvedToolSettings(readRawToolsConfig(configDir)));
 }

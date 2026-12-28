@@ -83,6 +83,31 @@ describe('routes/v1/mcp-servers.handlers', () => {
     });
   });
 
+  describe('applying changes', () => {
+    const stdio = { command: 'node', args: [] };
+
+    it('notifies after create and patch [orchestration]', async () => {
+      let calls = 0;
+      const onChange = async () => void calls++;
+      await createMcpServerHandler(manager, { name: 'srv', config: stdio }, onChange);
+      await patchMcpServerHandler(manager, 'srv', { enabled: false }, onChange);
+      expect(calls).to.equal(2);
+    });
+
+    it('notifies with the removed server name after delete [orchestration]', async () => {
+      await manager.addMcpServer('srv', stdio);
+      let removed: string | undefined;
+      await deleteMcpServerHandler(manager, 'srv', async (name) => void (removed = name));
+      expect(removed).to.equal('srv');
+    });
+
+    it('does not notify when the request is rejected [unit]', async () => {
+      let calls = 0;
+      await createMcpServerHandler(manager, { name: '' }, async () => void calls++);
+      expect(calls).to.equal(0);
+    });
+  });
+
   describe('createMcpServerHandler()', () => {
     it('creates a server and returns it with secrets masked', async () => {
       const result = await createMcpServerHandler(manager, {
