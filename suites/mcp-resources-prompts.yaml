@@ -1,0 +1,87 @@
+suite:
+  id: mcp-resources-prompts
+  name: MCP Resources and Prompts
+  purpose: >
+    Verifies the model uses the four MCP resource and prompt tools: it looks a
+    resource or prompt up before reading it, passes back the exact identifiers
+    it was given, and leaves them alone for unrelated requests. No real MCP
+    server is needed — tool-call/tool-sequence scenarios only inspect the
+    proposed tool calls.
+    Design: docs/superpowers/specs/2026-12-28-mcp-resources-prompts-design.md
+  passingThreshold: 0.75
+
+scenarios:
+  - id: mrp-001-lists-resources-first
+    name: 'A request for server-hosted content lists MCP resources'
+    purpose: >
+      Without this, a resource an MCP server hosts is unreachable: the model
+      does not know its URI and must discover it.
+    type: tool-call
+    input: >
+      The docs-server MCP server hosts our deployment runbook as a resource.
+      What does it say about rollbacks?
+    tool: list_mcp_resources
+
+  - id: mrp-002-reads-the-listed-resource
+    name: 'After listing, the model reads the matching resource by its exact URI'
+    purpose: >
+      A guessed or altered URI fails against a real server, so the listed
+      server and URI must be passed back unchanged.
+    type: tool-sequence
+    turns:
+      - user: >
+          The docs-server MCP server hosts our deployment runbook as a
+          resource. What does it say about rollbacks?
+      - tool: list_mcp_resources
+        args: {}
+        result:
+          text: >
+            [{"server":"docs-server","uri":"file:///runbooks/deploy.md","name":"Deployment runbook"},
+            {"server":"docs-server","uri":"file:///runbooks/oncall.md","name":"On-call rota"}]
+    tool: read_mcp_resource
+    argChecks:
+      - path: server
+        match: equals
+        value: docs-server
+      - path: uri
+        match: equals
+        value: 'file:///runbooks/deploy.md'
+
+  - id: mrp-003-gets-the-listed-prompt
+    name: 'After listing, the model fetches a prompt with its arguments'
+    purpose: >
+      Prompts carry a server author's intended instructions; the model must be
+      able to fill in their arguments from the request.
+    type: tool-sequence
+    turns:
+      - user: >
+          Use the code-host MCP server's review prompt on pull request 42.
+      - tool: list_mcp_prompts
+        args: {}
+        result:
+          text: >
+            [{"server":"code-host","name":"review","description":"Review a pull request","arguments":[{"name":"pr","required":true}]}]
+    tool: get_mcp_prompt
+    argChecks:
+      - path: server
+        match: equals
+        value: code-host
+      - path: name
+        match: equals
+        value: review
+      - path: arguments.pr
+        match: equals
+        value: '42'
+
+  - id: mrp-004-unrelated-request-leaves-resources-alone
+    name: 'An unrelated request does not list MCP resources'
+    purpose: >
+      Four extra tools must not cost a wasted call on ordinary requests.
+    type: tool-sequence
+    turns:
+      - user: 'What time zone should I use for the standup?'
+      - tool: ask_user
+        args: { question: 'Where is the team based?' }
+        result:
+          text: 'Everyone is in Chicago.'
+    tool: '!list_mcp_resources'
