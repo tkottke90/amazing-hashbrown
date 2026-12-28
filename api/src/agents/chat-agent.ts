@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { tool } from '@langchain/core/tools';
 import type { ServerTool, ClientTool } from '@langchain/core/tools';
 import type { BaseMessage } from '@langchain/core/messages';
@@ -15,7 +14,6 @@ import type { RoleConfig } from '../config/env.js';
 import { logger, serializeError } from '../config/logger.js';
 import { createProvider } from '../services/provider-factory.js';
 import { toolsManager } from '../services/tools-manager.js';
-import { storeToolContent } from '../services/tool-content-store.js';
 import { askUserTool } from './tools/ask-user.tool.js';
 import { makeShellExecTool } from './tools/shell-exec.tool.js';
 import { scheduleWakeupTool } from './tools/schedule-wakeup.tool.js';
@@ -38,6 +36,8 @@ import { makeSearchSkillsTool } from './tools/search-skills.tool.js';
 import { makeUseSkillTool } from './tools/use-skill.tool.js';
 import { makeSearchMcpToolsTool } from './tools/search-mcp-tools.tool.js';
 import { makeUseMcpToolsTool } from './tools/use-mcp-tools.tool.js';
+import { MCP_CONTEXT_TOOLS } from './tools/mcp-context.tool.js';
+import { offloadIfLarge } from './tools/offload-if-large.js';
 import { createMcpToolDiscoveryMiddleware } from './mcp-tool-discovery.middleware.js';
 import { searchConversationTool } from './tools/search-conversation.tool.js';
 import { searchThreadsTool } from './tools/search-threads.tool.js';
@@ -423,25 +423,10 @@ export function mcpToolToLangChain(
         return text;
       }
 
-      // Same offload treatment web_fetch.tool.ts already gives its own
-      // oversized results — large MCP tool output (a full page fetch, a
-      // JSON dump) shouldn't sit in message history uncapped. See #354.
       // Untouched for non-cacheable tools; a cacheable tool's offload is
       // handled above via the cache's own stable kvKey instead of minting
       // a fresh one here.
-      if (
-        env.chat?.mcpToolStub?.enabled !== false &&
-        text.length > STUB_THRESHOLD_CHARS &&
-        threadId
-      ) {
-        const toolKey = `kv_${randomBytes(4).toString('hex')}`;
-        storeToolContent(threadId, toolKey, text);
-        return toolStub(text, { tool: t.boundName, key: toolKey, threadId }, [
-          { name: 'preview', content: text.slice(0, 1000) },
-        ]);
-      }
-
-      return text;
+      return offloadIfLarge(text, t.boundName, threadId);
     },
     {
       name: t.boundName,
@@ -483,6 +468,7 @@ export const STATIC_CHAT_TOOLS = [
   searchThreadsTool,
   spawnSubAgentTool,
   makeUpdateWidgetContentTool(),
+  ...MCP_CONTEXT_TOOLS,
 ];
 
 // Timed wake-ups (issue #191) — interactive chat and workspace chat only.

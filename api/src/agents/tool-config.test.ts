@@ -547,3 +547,31 @@ describe('agents/tool-config', () => {
     });
   });
 });
+
+describe('agents/tool-config MCP resource and prompt tools', () => {
+  it('are enabled by default for chat, sub-agents and task runs [unit]', () => {
+    const ids = ['list_mcp_resources', 'read_mcp_resource', 'list_mcp_prompts', 'get_mcp_prompt'];
+    for (const toolId of ids) {
+      const item = resolveToolSettings(
+        {
+          toolId,
+          name: toolId,
+          description: toolId,
+          category: 'built-in',
+          alwaysOn: false,
+          mcpServer: null,
+          lastSeenAt: null,
+          lastStatus: null,
+        },
+        {},
+        {},
+      );
+      expect(item.enabled, toolId).to.equal(true);
+      expect(item.defaultInclude, toolId).to.deep.equal({
+        chat: true,
+        subAgent: true,
+        autonomous: true,
+      });
+    }
+  });
+});

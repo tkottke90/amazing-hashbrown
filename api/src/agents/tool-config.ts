@@ -55,6 +55,11 @@ const LEGACY_SUB_AGENT_TOOL_IDS = new Set([
   // through this membership check like everything else here.
   'search_mcp_tools',
   'use_mcp_tools',
+  // Read-only MCP resource and prompt access, on for sub-agents too.
+  'list_mcp_resources',
+  'read_mcp_resource',
+  'list_mcp_prompts',
+  'get_mcp_prompt',
   // alwaysOn forces defaultInclude.chat/.autonomous but not .subAgent — added
   // explicitly so a sub-agent gets the same self-knowledge lookup a parent
   // chat does. Pure read, zero side effects, fits a sub-agent's read-only
