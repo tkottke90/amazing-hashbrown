@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { toolsManager } from '../../services/tools-manager.js';
+import { applyMcpChanges } from '../../services/apply-mcp-changes.js';
+import { invalidateAllAgents } from '../../agents/chat-agent.js';
 import { configManager, env } from '../../config/env.js';
 import {
   listToolSettingsHandler,
@@ -77,7 +79,11 @@ toolSettingsRouter.delete('/:toolId', (req: Request, res: Response) => {
 toolSettingsRouter.post(
   '/refresh',
   asyncRoute(async (_req: Request, res: Response) => {
-    const result = await refreshToolSettingsHandler(toolsManager, configManager.getConfigDir());
+    const result = await refreshToolSettingsHandler(
+      toolsManager,
+      configManager.getConfigDir(),
+      () => applyMcpChanges(toolsManager, { invalidateAgents: invalidateAllAgents }),
+    );
     if (!result.ok) {
       sendFailure(res, result);
       return;

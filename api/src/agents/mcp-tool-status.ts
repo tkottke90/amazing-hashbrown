@@ -16,11 +16,9 @@ import type { ToolsManager } from '@tkottke90/tools-manager';
 import type { ToolSettingsStore } from '../services/tool-settings-store.js';
 
 export function syncMcpToolStatus(manager: ToolsManager, store: ToolSettingsStore): void {
+  // Empty before the first fetch. Recording still runs, so disabled and
+  // removed servers are reconciled even when nothing is left to fetch.
   const statuses = manager.getMcpServerStatuses();
-  // Empty until the first fetch has actually run (see
-  // ToolsManager.getMcpServerStatuses()'s own doc comment) — nothing to
-  // record yet, and recording nothing is correct here, not an error.
-  if (statuses.size === 0) return;
 
   const mcpTools = manager
     .list()
@@ -32,5 +30,5 @@ export function syncMcpToolStatus(manager: ToolsManager, store: ToolSettingsStor
       mcpServer: t.mcpServer!,
     }));
 
-  store.recordMcpDiscoveryResult(mcpTools, statuses);
+  store.recordMcpDiscoveryResult(mcpTools, statuses, manager.listMcpServers());
 }

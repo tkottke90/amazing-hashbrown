@@ -8,6 +8,11 @@ export type {
   McpStdioConfig,
   McpHttpConfig,
   McpConfigFile,
+  McpPromptArgument,
+  McpPromptInfo,
+  McpPromptMessage,
+  McpResourceContents,
+  McpResourceInfo,
   ToolDefinition,
   ToolCall,
 } from './types.js';

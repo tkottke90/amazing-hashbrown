@@ -45,8 +45,21 @@ const suite: TestSuite = {
     },
     {
       tags: ['@user-workflow'],
+      action: 'Type / in chat when a server offers prompts',
+      expectedOutcome: 'The prompt is listed with its arguments and can be picked',
+      test: () => {},
+    },
+    {
+      tags: ['@user-workflow'],
       action: 'Remove a server',
       expectedOutcome: 'Confirmation dialog appears; accepting removes the row',
+      test: () => {},
+    },
+    {
+      tags: ['@user-workflow'],
+      action: 'Add an HTTP server with a bearer token, then reopen it',
+      expectedOutcome:
+        'The token is sent with the Bearer prefix, the new tools show without a reload, and the Authorization row survives reopening',
       test: () => {},
     },
   ],
@@ -54,6 +67,7 @@ const suite: TestSuite = {
 
 interface StubServer {
   name: string;
+  bearerHeaders?: string[];
   config: Record<string, unknown>;
   toolDefault?: { enabled: boolean };
 }
@@ -92,6 +106,7 @@ const CAPABILITIES = {
   ],
   resources: [{ uri: 'file:///readme.md', name: 'readme' }],
   resourceTemplates: [],
+  prompts: [{ name: 'review', arguments: [{ name: 'pr', required: true }] }],
 };
 
 // No real MCP server exists in CI, so every /api/v1/mcp-servers request is
@@ -125,7 +140,16 @@ async function mockMcpServersApi(
     }
     if (pathname === BASE && method === 'POST') {
       const body = req.postDataJSON() as { name: string; config: Record<string, unknown> };
-      servers = [...servers, { name: body.name, config: body.config }];
+      const headers = (body.config['headers'] ?? {}) as Record<string, string>;
+      const bearerHeaders = Object.keys(headers).filter((k) => headers[k]!.startsWith('Bearer '));
+      const masked = Object.fromEntries(Object.keys(headers).map((k) => [k, '****']));
+      const config = body.config['headers'] ? { ...body.config, headers: masked } : body.config;
+      servers = [...servers, { name: body.name, config, bearerHeaders }];
+      // The real API fetches the new server's tools before it responds.
+      tools = [
+        ...tools,
+        { toolId: `${body.name}:alpha`, name: 'alpha', mcpServer: body.name, enabled: true },
+      ];
       return route.fulfill({ status: 201, json: { name: body.name, config: body.config } });
     }
     if (pathname === `${BASE}/test` && method === 'POST') {
@@ -314,6 +338,7 @@ test.describe('Settings MCP servers', { annotation: suiteAnnotations(suite) }, (
     await expect(editDialog).toHaveClass(/inset-y-0/);
     await expect(editDialog.getByText('alpha', { exact: true })).toBeVisible();
     await expect(editDialog.getByText('readme', { exact: true })).toBeVisible();
+    await expect(editDialog.getByText('review', { exact: true })).toBeVisible();
     await editDialog.getByLabel('Command').fill('python3');
     const [patchRequest] = await Promise.all([
       page.waitForRequest(
@@ -326,5 +351,67 @@ test.describe('Settings MCP servers', { annotation: suiteAnnotations(suite) }, (
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Remove' }).click();
     await expect(page.getByText('No MCP servers configured')).toBeVisible();
+  });
+
+  test('Bearer token: sent with its prefix and kept on reopen @user-workflow', async ({
+    page,
+  }, testInfo) => {
+    await mockMcpServersApi(page);
+    await page.goto('/settings?section=mcp-servers');
+    await pauseBeforeAction(page, testInfo);
+
+    await page.locator('button[type="button"]', { hasText: 'Add server' }).click();
+    const dialog = page.locator('dialog[open]');
+    await dialog.getByLabel('Name').fill('search');
+    await dialog.getByLabel('Transport').click();
+    await page.getByRole('option', { name: 'http' }).click();
+    await dialog.getByLabel('URL').fill('https://example.com/mcp');
+    await dialog.getByRole('button', { name: 'Add Authorization' }).click();
+    await dialog.getByLabel('Bearer token').fill('abc123');
+
+    const [postRequest] = await Promise.all([
+      page.waitForRequest(
+        (req) => req.url().endsWith('/api/v1/mcp-servers') && req.method() === 'POST',
+      ),
+      dialog.locator('button[type="submit"]', { hasText: 'Add server' }).click(),
+    ]);
+    expect(postRequest.postDataJSON().config.headers).toEqual({ Authorization: 'Bearer abc123' });
+    await expect(page.getByTestId('mcp-server-tool-summary')).toHaveText('1 of 1 tool enabled');
+
+    await page.getByRole('button', { name: 'Edit' }).click();
+    const edit = page.locator('dialog[open]');
+    await expect(edit.getByLabel('Bearer token')).toHaveValue('****');
+    await expect(edit.getByRole('button', { name: 'Add Authorization' })).toBeDisabled();
+  });
+
+  test('MCP prompts are offered in the chat slash menu @user-workflow', async ({
+    page,
+  }, testInfo) => {
+    await page.route('**/api/v1/mcp-prompts**', (route) =>
+      route.fulfill({
+        json: {
+          prompts: [
+            {
+              name: 'code-host:review',
+              slashCommand: '/code-host:review',
+              description: 'Review a pull request',
+              arguments: [{ name: 'pr', required: true }],
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto('/');
+    await pauseBeforeAction(page, testInfo);
+    await page.getByRole('button', { name: 'New conversation' }).first().click();
+
+    const input = page.getByRole('textbox', { name: 'Message...' });
+    await input.fill('/code');
+    const item = page.locator('[data-slot="chat-input-slash-menu-item"]', {
+      hasText: '/code-host:review',
+    });
+    await expect(item).toContainText('pr*');
+    await item.click();
+    await expect(input).toHaveValue('/code-host:review ');
   });
 });

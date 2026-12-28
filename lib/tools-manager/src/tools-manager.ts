@@ -1,7 +1,15 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ToolDefinition, ToolCall } from '@tkottke90/inference-adapter';
-import type { RegisteredTool, McpServerConfig, McpConfigFile } from './types.js';
+import type {
+  RegisteredTool,
+  McpServerConfig,
+  McpConfigFile,
+  McpPromptInfo,
+  McpPromptMessage,
+  McpResourceContents,
+  McpResourceInfo,
+} from './types.js';
 import { readMcpConfig, writeMcpConfig, parseMcpSource } from './internal/mcp-config.js';
 import { buildMcpClient, fetchAllMcpTools } from './internal/mcp-client.js';
 import type { McpServerStatus } from './internal/mcp-client.js';
@@ -15,13 +23,28 @@ export class ToolsManager {
 
   private builtins: Map<string, RegisteredTool> = new Map();
   private mcpTools: Map<string, RegisteredTool> = new Map();
+  private mcpResources: McpResourceInfo[] = [];
+  private mcpPrompts: McpPromptInfo[] = [];
   private mcpClients: Map<string, MultiServerMCPClient> = new Map();
   private mcpServerStatuses: Map<string, McpServerStatus> = new Map();
   private mcpConfig: McpConfigFile = { mcpServers: {} };
   private mcpInitialized = false;
+  // Bumped on every client rebuild. A fetch that started against an older
+  // generation discards its result rather than overwriting newer state.
+  private generation = 0;
+  private inflight: Promise<void> | undefined;
+  private readonly buildClients: typeof buildMcpClient;
+  private readonly fetchTimeoutMs: number | undefined;
 
-  constructor(opts: { configDir: string }) {
+  constructor(opts: {
+    configDir: string;
+    // Seams for tests; production takes the defaults.
+    buildClients?: typeof buildMcpClient;
+    fetchTimeoutMs?: number;
+  }) {
     this.configDir = opts.configDir;
+    this.buildClients = opts.buildClients ?? buildMcpClient;
+    this.fetchTimeoutMs = opts.fetchTimeoutMs;
     this.mcpFilePath = join(opts.configDir, MCP_FILE);
   }
 
@@ -39,7 +62,7 @@ export class ToolsManager {
     } else {
       this.mcpConfig = await readMcpConfig(this.mcpFilePath);
     }
-    this.mcpClients = buildMcpClient(this.mcpConfig);
+    this.mcpClients = this.buildClients(this.mcpConfig);
     this.mcpInitialized = false;
   }
 
@@ -115,13 +138,15 @@ export class ToolsManager {
     return definitions.filter((d) => allowed.has(d.name));
   }
 
-  // Forces a fresh MCP fetch attempt, bypassing the "only fetch once, ever,
-  // until a config change resets it" gate _ensureMcpInitialized normally
-  // applies. Used by an explicit user-triggered refresh action — routine
+  // Forces a fresh MCP fetch, bypassing the "only fetch once, ever, until a
+  // config change resets it" gate _ensureMcpInitialized normally applies.
+  // Clients are rebuilt first: MultiServerMCPClient caches each server's tool
+  // list, so re-asking an existing one would never see added or removed tools.
+  // Used after a config change and by an explicit user-triggered refresh — routine
   // calls (getTools()/execute()) deliberately do NOT get this, so they never
   // reconnect to every server on every chat turn.
   async refreshMcpTools(): Promise<void> {
-    this.mcpInitialized = false;
+    await this._resetMcpClient();
     await this._ensureMcpInitialized();
   }
 
@@ -135,6 +160,46 @@ export class ToolsManager {
     const mcpTool = this.mcpTools.get(call.name);
     if (mcpTool !== undefined) return mcpTool.execute(call.arguments);
     throw new Error(`Unknown tool: "${call.name}"`);
+  }
+
+  // ── Resources and prompts ────────────────────────────────────────────────
+  // Disabled servers have no client, so they are absent from every method.
+
+  async listResources(): Promise<McpResourceInfo[]> {
+    await this._ensureMcpInitialized();
+    return [...this.mcpResources];
+  }
+
+  async listPrompts(): Promise<McpPromptInfo[]> {
+    await this._ensureMcpInitialized();
+    return [...this.mcpPrompts];
+  }
+
+  async readResource(server: string, uri: string): Promise<McpResourceContents[]> {
+    const client = await this._reachableClient(server);
+    return client.readResource(server, uri);
+  }
+
+  async getPrompt(
+    server: string,
+    name: string,
+    args: Record<string, string> = {},
+  ): Promise<McpPromptMessage[]> {
+    const client = await this._reachableClient(server);
+    const mcp = await client.getClient(server);
+    if (!mcp) throw new Error(`MCP server "${server}" is unreachable`);
+    const result = await mcp.getPrompt({ name, arguments: args });
+    return result.messages as McpPromptMessage[];
+  }
+
+  private async _reachableClient(server: string): Promise<MultiServerMCPClient> {
+    await this._ensureMcpInitialized();
+    const client = this.mcpClients.get(server);
+    if (!client) throw new Error(`Unknown or disabled MCP server: "${server}"`);
+    if (this.mcpServerStatuses.get(server) === 'unreachable') {
+      throw new Error(`MCP server "${server}" is unreachable`);
+    }
+    return client;
   }
 
   list(): RegisteredTool[] {
@@ -154,23 +219,49 @@ export class ToolsManager {
   // ── Private ──────────────────────────────────────────────────────────────
 
   private async _ensureMcpInitialized(): Promise<void> {
-    if (this.mcpClients.size > 0 && !this.mcpInitialized) {
-      const { tools, statuses } = await fetchAllMcpTools(this.mcpClients);
-      this.mcpTools.clear();
-      // Keyed by boundName (server-qualified), not bare name — two servers
-      // exposing an identically-named tool must not silently overwrite each
-      // other here (the bug this field exists to fix).
-      for (const t of tools) this.mcpTools.set(t.boundName, t);
-      this.mcpServerStatuses = statuses;
-      this.mcpInitialized = true;
+    // Loops so a caller whose fetch was superseded by a config change waits
+    // for the newer one instead of returning with no tools.
+    while (this.mcpClients.size > 0 && !this.mcpInitialized) {
+      if (!this.inflight) {
+        const fetch = this._fetchMcp(this.generation).finally(() => {
+          if (this.inflight === fetch) this.inflight = undefined;
+        });
+        this.inflight = fetch;
+      }
+      await this.inflight;
     }
   }
 
-  private async _resetMcpClient(): Promise<void> {
-    for (const client of this.mcpClients.values()) await client.close();
+  private async _fetchMcp(generation: number): Promise<void> {
+    const { tools, resources, prompts, statuses } = await fetchAllMcpTools(
+      this.mcpClients,
+      this.fetchTimeoutMs,
+    );
+    if (generation !== this.generation) return;
+    this.mcpResources = resources;
+    this.mcpPrompts = prompts;
     this.mcpTools.clear();
+    // Keyed by boundName (server-qualified), not bare name — two servers
+    // exposing an identically-named tool must not silently overwrite each
+    // other here (the bug this field exists to fix).
+    for (const t of tools) this.mcpTools.set(t.boundName, t);
+    this.mcpServerStatuses = statuses;
+    this.mcpInitialized = true;
+  }
+
+  private async _resetMcpClient(): Promise<void> {
+    // Swap state synchronously so nothing can fetch from the old clients
+    // under the new generation while they are closing.
+    const previous = this.mcpClients;
+    this.generation++;
+    this.inflight = undefined;
+    this.mcpTools.clear();
+    this.mcpResources = [];
+    this.mcpPrompts = [];
+    this.mcpServerStatuses = new Map();
     this.mcpInitialized = false;
-    this.mcpClients = buildMcpClient(this.mcpConfig);
+    this.mcpClients = this.buildClients(this.mcpConfig);
+    for (const client of previous.values()) await client.close();
   }
 
   private _allTools(): RegisteredTool[] {

@@ -1,7 +1,7 @@
 ---
 title: Tools
 order: 1
-updated: 2026-12-15
+updated: 2026-12-28
 ---
 
 A language model can only produce text. A **tool** is how it does anything else: search the wiki, fetch a web page, run a command, ask you a question. This page explains what a tool is, how the harness runs one, and how to decide which ones the agent should have. If you only want the settings screens, go to [Settings → Tools](/docs/settings/tools/).
@@ -39,7 +39,7 @@ The model can still pick the wrong tool or give it bad inputs. Treat a tool call
 ## Where tools come from
 
 - **Built-in tools** ship with the app: searching and reading the wiki, fetching a web page, running shell commands, asking you a question, and others. Some are always on.
-- **MCP tools** come from [MCP servers](/docs/settings/mcp-servers/) you add. MCP (Model Context Protocol) is a standard for a program or service to describe the tools it offers, so the harness can use them without custom code. A server might add a code host, a database or a browser.
+- **MCP tools** come from [MCP servers](/docs/settings/mcp-servers/) you add. MCP (Model Context Protocol) is a standard for a program or service to describe the tools it offers, so the harness can use them without custom code. A server might add a code host, a database or a browser. Servers can also host [resources and prompts](/docs/settings/mcp-servers/#resources-and-prompts), which the agent reads through built-in tools.
 - **Skill tools** are tools a [skill](/docs/concepts/skills/) declares. They are offered only while that skill is the active one.
 
 **Settings → Tools** lists all three in one table, with a **Source** column to tell them apart.

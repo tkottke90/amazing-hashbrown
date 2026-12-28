@@ -25,6 +25,7 @@ import { makeHandOffTaskTool } from '../api/src/agents/tools/hand-off-task.tool.
 import { makeBlockOnUserActionTool } from '../api/src/agents/tools/block-on-user-action.tool.js';
 import { makeSearchMcpToolsTool } from '../api/src/agents/tools/search-mcp-tools.tool.js';
 import { makeUseMcpToolsTool } from '../api/src/agents/tools/use-mcp-tools.tool.js';
+import { MCP_CONTEXT_TOOLS } from '../api/src/agents/tools/mcp-context.tool.js';
 import { makeCreateWorkspaceTool } from '../api/src/agents/tools/create-workspace.tool.js';
 import { makeCreateProjectTool } from '../api/src/agents/tools/create-project.tool.js';
 import { makeCreateTasksTool } from '../api/src/agents/tools/create-tasks.tool.js';
@@ -269,6 +270,8 @@ export const evalTools = [
   // actually pass — use_mcp_tools wasn't an offered option for the model to
   // call, and search_mcp_tools wasn't offered for mtd-002 to assert it
   // ISN'T followed by use_mcp_tools.
+  // Never executed by the eval runner, so no live server is needed.
+  ...MCP_CONTEXT_TOOLS,
   makeSearchMcpToolsTool(),
   makeUseMcpToolsTool(),
   fakeGenerateImageTool,

@@ -10,7 +10,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { TextEllipsis } from '@/components/text-ellipsis';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
-import { fetchSkills, type SkillInfo } from '@/services/skills-api';
+import { fetchMcpPrompts, fetchSkills, type SkillInfo } from '@/services/skills-api';
 import { CardBadge } from '@/components/card-badge';
 import { fetchThreadTools, type ThreadToolItem } from '@/services/tool-settings-api';
 import {
@@ -277,6 +277,7 @@ export function ChatInput({
   const menuItems = useSignal<SkillInfo[]>([]);
   const menuIndex = useSignal(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const menuRequest = useRef(0);
 
   // #tool-name autocomplete (issue #172). Unlike the /-skill menu above,
   // this must trigger anywhere in the message, not just at position 0 — see
@@ -625,6 +626,7 @@ export function ChatInput({
     onValueChange(newValue);
 
     if (isGenerating || !newValue.startsWith('/')) {
+      menuRequest.current++;
       menuOpen.value = false;
       return;
     }
@@ -632,6 +634,7 @@ export function ChatInput({
     const spaceIdx = newValue.indexOf(' ');
     if (spaceIdx !== -1) {
       // Command word complete — user is typing args; close menu
+      menuRequest.current++;
       menuOpen.value = false;
       return;
     }
@@ -640,15 +643,27 @@ export function ChatInput({
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
+      // Skills show as soon as they arrive: the first prompt fetch may wait on
+      // a slow MCP server, so prompts are appended when they land.
+      const request = ++menuRequest.current;
+      let skills: SkillInfo[] = [];
+      let prompts: SkillInfo[] = [];
+      const show = () => {
+        if (request !== menuRequest.current) return;
+        menuItems.value = [...skills, ...prompts];
+        menuOpen.value = menuItems.value.length > 0;
+      };
       fetchSkills(query, workspaceId)
         .then((results) => {
-          menuItems.value = results;
-          menuOpen.value = results.length > 0;
+          skills = results;
           menuIndex.value = 0;
+          show();
         })
-        .catch(() => {
-          menuOpen.value = false;
-        });
+        .catch(() => {});
+      void fetchMcpPrompts(query).then((results) => {
+        prompts = results;
+        show();
+      });
     }, 150);
   }
 
@@ -666,6 +681,7 @@ export function ChatInput({
       }
       if (event.key === 'Escape') {
         event.preventDefault();
+        menuRequest.current++;
         menuOpen.value = false;
         return;
       }
@@ -762,6 +778,12 @@ export function ChatInput({
             >
               <div className="flex items-center gap-2">
                 <span className="font-mono text-sm font-semibold">{skill.slashCommand}</span>
+                {skill.arguments?.map((arg) => (
+                  <span key={arg.name} className="font-mono text-xs text-muted-foreground">
+                    {arg.required ? `${arg.name}*` : `[${arg.name}]`}
+                  </span>
+                ))}
+                {skill.source === 'mcp' && <CardBadge variant="violet">MCP</CardBadge>}
                 {skill.source === 'repo' && (
                   <CardBadge variant="violet">
                     {skill.overrides ? 'repo · overrides global' : 'repo'}

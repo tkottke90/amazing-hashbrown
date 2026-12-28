@@ -2,6 +2,7 @@ import { useSignal } from '@preact/signals';
 import { Plus, X } from 'lucide-preact';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import type { ComponentChildren } from 'preact';
 
 interface KeyValueRow {
   key: string;
@@ -14,6 +15,9 @@ interface KeyValueListProps {
   keyPlaceholder?: string;
   valuePlaceholder?: string;
   addLabel: string;
+  // Composition slots: rows rendered after the pairs, and buttons beside add.
+  extraRows?: ComponentChildren;
+  extraActions?: ComponentChildren;
 }
 
 function toRecord(rows: KeyValueRow[]): Record<string, string> {
@@ -32,6 +36,8 @@ export function KeyValueList({
   keyPlaceholder = 'Key',
   valuePlaceholder = 'Value',
   addLabel,
+  extraRows,
+  extraActions,
 }: KeyValueListProps) {
   const rows = useSignal<KeyValueRow[]>(
     Object.entries(value).map(([key, val]) => ({ key, value: val })),
@@ -82,10 +88,14 @@ export function KeyValueList({
           </button>
         </div>
       ))}
-      <Button type="button" variant="outline" size="sm" onClick={addRow}>
-        <Plus class="size-3.5" />
-        {addLabel}
-      </Button>
+      {extraRows}
+      <div class="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={addRow}>
+          <Plus class="size-3.5" />
+          {addLabel}
+        </Button>
+        {extraActions}
+      </div>
     </div>
   );
 }

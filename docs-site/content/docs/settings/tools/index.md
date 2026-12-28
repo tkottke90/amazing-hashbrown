@@ -1,7 +1,7 @@
 ---
 title: Tools
 order: 7
-updated: 2026-12-14
+updated: 2026-12-28
 ---
 
 A tool is an action the agent can ask the app to perform, such as searching the wiki, fetching a page or running a command. If that is new to you, read [Tools](/docs/concepts/tools/) first: it explains how tool calls work and how to decide which tools to give the agent.
@@ -17,7 +17,7 @@ The **Tool Access** card shows a count in its title, then one row per tool with 
 1. Open **Settings → Tools**.
 2. Type in **Search tools** to filter by name or description.
 3. Use the status filter to show enabled tools (the default), disabled tools or all.
-4. Select **Refresh** to reload the list, including the tools MCP servers currently offer.
+4. Select **Refresh** to reload the list, including the tools MCP servers currently offer. This reconnects to every server, so a tool call the agent is making through one at that moment can fail.
 
 Disabled tools show **(disabled)** next to their name and are dimmed.
 

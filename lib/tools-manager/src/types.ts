@@ -18,6 +18,42 @@ export interface RegisteredTool {
   execute(args: Record<string, unknown>): Promise<unknown>;
 }
 
+// A resource (uri) or resource template (uriTemplate) an MCP server hosts.
+export interface McpResourceInfo {
+  server: string;
+  uri?: string;
+  uriTemplate?: string;
+  name: string;
+  description?: string;
+  mimeType?: string;
+}
+
+export interface McpPromptArgument {
+  name: string;
+  description?: string;
+  required?: boolean;
+}
+
+export interface McpPromptInfo {
+  server: string;
+  name: string;
+  description?: string;
+  arguments: McpPromptArgument[];
+}
+
+export interface McpResourceContents {
+  uri: string;
+  mimeType?: string;
+  text?: string;
+  blob?: string;
+}
+
+export interface McpPromptMessage {
+  role: 'user' | 'assistant';
+  // The MCP content block: text, image, audio, resource or resource_link.
+  content: { type: string; [key: string]: unknown };
+}
+
 export interface McpStdioConfig {
   transport?: 'stdio';
   enabled?: boolean;

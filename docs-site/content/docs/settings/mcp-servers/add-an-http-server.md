@@ -1,7 +1,7 @@
 ---
 title: Add an HTTP server
 order: 2
-updated: 2026-12-14
+updated: 2026-12-28
 ---
 
 An HTTP server is a remote MCP endpoint. The app connects to its URL. Tool calls and their arguments are sent to that service, so see [Your data](/docs/concepts/your-data/) before adding one you do not run yourself.
@@ -14,10 +14,12 @@ An HTTP server is a remote MCP endpoint. The app connects to its URL. Tool calls
 2. Enter a **Name**.
 3. Set **Transport** to `http`, or `sse` for a server that uses server-sent events.
 4. Enter the **URL**, for example `https://example.com/mcp`.
-5. Add **Headers** (**Add header**) if the server needs a key, such as an `Authorization` header.
+5. If the server needs a bearer token, select **Add Authorization** and paste the token. The app adds `Bearer ` for you. For any other key, select **Add header**.
 6. Turn on **Reconnect on failure** if the app should reconnect after a dropped connection.
 7. Select **Test connection** to see its tools.
 8. Select **Add server**.
+
+The server's tools appear in the Tool list as soon as you save; no restart is needed. If the app cannot reach the server within 15 seconds, it is saved anyway and you can retry with **Refresh** under **Settings → Tools**.
 
 #### By hand
 

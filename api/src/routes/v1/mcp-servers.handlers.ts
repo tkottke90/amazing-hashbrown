@@ -148,6 +148,18 @@ function unmaskConfigSecrets(draft: McpServerPatch, stored: McpServerConfig): Mc
 export interface McpServerListItem {
   name: string;
   config: McpServerConfig;
+  // Headers whose stored value is a bearer token. Values are masked, so this
+  // is how the UI knows to keep showing them as one. Names only.
+  bearerHeaders: string[];
+}
+
+function bearerHeaderNames(config: McpServerConfig): string[] {
+  const headers = (config as McpSecretFields).headers ?? {};
+  return Object.keys(headers).filter((name) => /^bearer /i.test(headers[name]!));
+}
+
+function toListItem(name: string, config: McpServerConfig): McpServerListItem {
+  return { name, config: maskConfigSecrets(config), bearerHeaders: bearerHeaderNames(config) };
 }
 
 // The list also carries each server's standing tool default (see
@@ -162,16 +174,22 @@ export function listMcpServersHandler(
 ): HandlerResult<McpServerListEntry[]> {
   const servers = manager.listMcpServers();
   const data = Object.entries(servers).map(([name, config]) => ({
-    name,
-    config: maskConfigSecrets(config),
+    ...toListItem(name, config),
     toolDefault: { enabled: mcpDefaults[slugifyServerName(name)]?.enabled ?? true },
   }));
   return ok(data);
 }
 
+// Called after a successful write so the change takes effect without a
+// restart (services/apply-mcp-changes.ts). Receives a deleted server's name.
+export type McpChangeListener = (removedServer?: string) => Promise<void>;
+
+const ignoreChange: McpChangeListener = async () => {};
+
 export async function createMcpServerHandler(
   manager: ToolsManager,
   body: unknown,
+  onChange: McpChangeListener = ignoreChange,
 ): Promise<HandlerResult<McpServerListItem>> {
   const parsed = CreateMcpServerSchema.safeParse(body);
   if (!parsed.success) {
@@ -182,13 +200,15 @@ export async function createMcpServerHandler(
     return conflict(`MCP server "${name}" already exists`);
   }
   await manager.addMcpServer(name, config as McpServerConfig);
-  return ok({ name, config: maskConfigSecrets(config as McpServerConfig) });
+  await onChange();
+  return ok(toListItem(name, config as McpServerConfig));
 }
 
 export async function patchMcpServerHandler(
   manager: ToolsManager,
   name: string,
   body: unknown,
+  onChange: McpChangeListener = ignoreChange,
 ): Promise<HandlerResult<McpServerListItem>> {
   const stored = manager.listMcpServers()[name];
   if (!stored) return notFound(`MCP server "${name}" not found`);
@@ -199,18 +219,21 @@ export async function patchMcpServerHandler(
   }
   const unmasked = unmaskConfigSecrets(parsed.data, stored);
   await manager.editMcpServer(name, unmasked as Partial<McpServerConfig>);
+  await onChange();
   const updated = manager.listMcpServers()[name]!;
-  return ok({ name, config: maskConfigSecrets(updated) });
+  return ok(toListItem(name, updated));
 }
 
 export async function deleteMcpServerHandler(
   manager: ToolsManager,
   name: string,
+  onChange: McpChangeListener = ignoreChange,
 ): Promise<HandlerResult<{ deleted: true }>> {
   if (!(name in manager.listMcpServers())) {
     return notFound(`MCP server "${name}" not found`);
   }
   await manager.removeMcpServer(name);
+  await onChange(name);
   return ok({ deleted: true });
 }
 
