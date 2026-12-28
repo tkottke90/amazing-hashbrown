@@ -1,7 +1,15 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ToolDefinition, ToolCall } from '@tkottke90/inference-adapter';
-import type { RegisteredTool, McpServerConfig, McpConfigFile } from './types.js';
+import type {
+  RegisteredTool,
+  McpServerConfig,
+  McpConfigFile,
+  McpPromptInfo,
+  McpPromptMessage,
+  McpResourceContents,
+  McpResourceInfo,
+} from './types.js';
 import { readMcpConfig, writeMcpConfig, parseMcpSource } from './internal/mcp-config.js';
 import { buildMcpClient, fetchAllMcpTools } from './internal/mcp-client.js';
 import type { McpServerStatus } from './internal/mcp-client.js';
@@ -15,6 +23,8 @@ export class ToolsManager {
 
   private builtins: Map<string, RegisteredTool> = new Map();
   private mcpTools: Map<string, RegisteredTool> = new Map();
+  private mcpResources: McpResourceInfo[] = [];
+  private mcpPrompts: McpPromptInfo[] = [];
   private mcpClients: Map<string, MultiServerMCPClient> = new Map();
   private mcpServerStatuses: Map<string, McpServerStatus> = new Map();
   private mcpConfig: McpConfigFile = { mcpServers: {} };
@@ -152,6 +162,46 @@ export class ToolsManager {
     throw new Error(`Unknown tool: "${call.name}"`);
   }
 
+  // ── Resources and prompts ────────────────────────────────────────────────
+  // Disabled servers have no client, so they are absent from every method.
+
+  async listResources(): Promise<McpResourceInfo[]> {
+    await this._ensureMcpInitialized();
+    return [...this.mcpResources];
+  }
+
+  async listPrompts(): Promise<McpPromptInfo[]> {
+    await this._ensureMcpInitialized();
+    return [...this.mcpPrompts];
+  }
+
+  async readResource(server: string, uri: string): Promise<McpResourceContents[]> {
+    const client = await this._reachableClient(server);
+    return client.readResource(server, uri);
+  }
+
+  async getPrompt(
+    server: string,
+    name: string,
+    args: Record<string, string> = {},
+  ): Promise<McpPromptMessage[]> {
+    const client = await this._reachableClient(server);
+    const mcp = await client.getClient(server);
+    if (!mcp) throw new Error(`MCP server "${server}" is unreachable`);
+    const result = await mcp.getPrompt({ name, arguments: args });
+    return result.messages as McpPromptMessage[];
+  }
+
+  private async _reachableClient(server: string): Promise<MultiServerMCPClient> {
+    await this._ensureMcpInitialized();
+    const client = this.mcpClients.get(server);
+    if (!client) throw new Error(`Unknown or disabled MCP server: "${server}"`);
+    if (this.mcpServerStatuses.get(server) === 'unreachable') {
+      throw new Error(`MCP server "${server}" is unreachable`);
+    }
+    return client;
+  }
+
   list(): RegisteredTool[] {
     return this._allTools();
   }
@@ -183,8 +233,13 @@ export class ToolsManager {
   }
 
   private async _fetchMcp(generation: number): Promise<void> {
-    const { tools, statuses } = await fetchAllMcpTools(this.mcpClients, this.fetchTimeoutMs);
+    const { tools, resources, prompts, statuses } = await fetchAllMcpTools(
+      this.mcpClients,
+      this.fetchTimeoutMs,
+    );
     if (generation !== this.generation) return;
+    this.mcpResources = resources;
+    this.mcpPrompts = prompts;
     this.mcpTools.clear();
     // Keyed by boundName (server-qualified), not bare name — two servers
     // exposing an identically-named tool must not silently overwrite each
@@ -201,6 +256,8 @@ export class ToolsManager {
     this.generation++;
     this.inflight = undefined;
     this.mcpTools.clear();
+    this.mcpResources = [];
+    this.mcpPrompts = [];
     this.mcpServerStatuses = new Map();
     this.mcpInitialized = false;
     this.mcpClients = this.buildClients(this.mcpConfig);

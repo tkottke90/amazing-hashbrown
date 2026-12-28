@@ -428,6 +428,72 @@ describe('ToolsManager', () => {
     });
   });
 
+  // ── Resources and prompts ────────────────────────────────────────────────
+
+  describe('resources and prompts', () => {
+    // A client as the adapter exposes it, with an optional prompt capability.
+    function catalogClient(server: string, capable: boolean) {
+      const unsupported = async () => {
+        throw new Error('Method not found');
+      };
+      return {
+        initializeConnections: async () => ({ [server]: [] }),
+        close: async () => {},
+        listResources: capable
+          ? async () => ({ [server]: [{ uri: 'file:///a.md', name: 'a' }] })
+          : unsupported,
+        listResourceTemplates: capable ? async () => ({ [server]: [] }) : unsupported,
+        readResource: async (_s: string, uri: string) => [{ uri, text: 'body' }],
+        getClient: async () => ({
+          getServerCapabilities: () => (capable ? { prompts: {} } : {}),
+          listPrompts: async () => ({ prompts: [{ name: 'review' }] }),
+          getPrompt: async () => ({
+            messages: [{ role: 'user', content: { type: 'text', text: 'hi' } }],
+          }),
+        }),
+      };
+    }
+
+    async function managerWith(name: string, capable: boolean) {
+      const manager = new ToolsManager({
+        configDir: join(dir, `catalog-${name}`),
+        buildClients: () => new Map([[name, catalogClient(name, capable) as never]]),
+      });
+      await manager.boot();
+      return manager;
+    }
+
+    it('lists resources and prompts tagged with their server [unit]', async () => {
+      const manager = await managerWith('docs', true);
+      expect(await manager.listResources()).to.deep.equal([
+        { server: 'docs', uri: 'file:///a.md', name: 'a' },
+      ]);
+      expect((await manager.listPrompts()).map((p) => [p.server, p.name])).to.deep.equal([
+        ['docs', 'review'],
+      ]);
+    });
+
+    it('keeps a server without those capabilities connected, with empty lists [unit]', async () => {
+      const manager = await managerWith('plain', false);
+      expect(await manager.listResources()).to.deep.equal([]);
+      expect(await manager.listPrompts()).to.deep.equal([]);
+      expect(manager.getMcpServerStatuses().get('plain')).to.equal('connected');
+    });
+
+    it('reads a resource and gets a prompt from a named server [unit]', async () => {
+      const manager = await managerWith('docs', true);
+      expect((await manager.readResource('docs', 'file:///a.md'))[0]!.text).to.equal('body');
+      expect(await manager.getPrompt('docs', 'review')).to.have.length(1);
+    });
+
+    it('rejects an unknown or disabled server [unit]', async () => {
+      const manager = await managerWith('docs', true);
+      let message = '';
+      await manager.readResource('nope', 'x').catch((e: Error) => (message = e.message));
+      expect(message).to.include('Unknown or disabled');
+    });
+  });
+
   // ── MCP server CRUD ───────────────────────────────────────────────────────
 
   describe('MCP server CRUD', () => {

@@ -2,7 +2,13 @@ import { MultiServerMCPClient } from '@langchain/mcp-adapters';
 import type { Connection } from '@langchain/mcp-adapters';
 import type { RunnableConfig } from '@langchain/core/runnables';
 import type { z } from 'zod';
-import type { McpConfigFile, McpServerConfig, RegisteredTool } from '../types.js';
+import type {
+  McpConfigFile,
+  McpPromptInfo,
+  McpResourceInfo,
+  McpServerConfig,
+  RegisteredTool,
+} from '../types.js';
 import { slugifyServerName, mcpBoundName } from './mcp-naming.js';
 
 // Minimal interface matching what @langchain/mcp-adapters StructuredToolInterface provides.
@@ -36,6 +42,55 @@ export interface McpCapabilities {
   tools: { name: string; description: string }[];
   resources: { uri: string; name: string; description?: string; mimeType?: string }[];
   resourceTemplates: { uriTemplate: string; name: string; description?: string }[];
+  prompts: Omit<McpPromptInfo, 'server'>[];
+}
+
+// Resources and prompts are optional server capabilities, so a server without
+// them (or one that fails to list them) contributes an empty list rather than
+// being treated as unreachable.
+async function orEmpty<T>(list: () => Promise<T[]>): Promise<T[]> {
+  try {
+    return await list();
+  } catch {
+    return [];
+  }
+}
+
+async function fetchResources(
+  client: MultiServerMCPClient,
+  server: string,
+): Promise<McpResourceInfo[]> {
+  const [resources, templates] = await Promise.all([
+    orEmpty(async () => (await client.listResources(server))[server] ?? []),
+    orEmpty(async () => (await client.listResourceTemplates(server))[server] ?? []),
+  ]);
+  return [...resources, ...templates].map((r) => ({ ...r, server }));
+}
+
+// The adapter has no prompt methods, so this goes to the underlying MCP client.
+async function fetchPrompts(
+  client: MultiServerMCPClient,
+  server: string,
+): Promise<McpPromptInfo[]> {
+  return orEmpty(async () => {
+    const mcp = await client.getClient(server);
+    if (!mcp?.getServerCapabilities()?.prompts) return [];
+    const prompts: McpPromptInfo[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await mcp.listPrompts({ cursor });
+      for (const p of page.prompts) {
+        prompts.push({
+          server,
+          name: p.name,
+          description: p.description,
+          arguments: p.arguments ?? [],
+        });
+      }
+      cursor = page.nextCursor;
+    } while (cursor);
+    return prompts;
+  });
 }
 
 const TEST_SERVER_NAME = '__test__';
@@ -51,14 +106,16 @@ export async function testMcpConnection(config: McpServerConfig): Promise<McpCap
   } as unknown as Record<string, Connection>);
   try {
     const tools = await fetchMcpTools(client);
-    const [resourcesByServer, resourceTemplatesByServer] = await Promise.all([
+    const [resourcesByServer, resourceTemplatesByServer, prompts] = await Promise.all([
       client.listResources(TEST_SERVER_NAME),
       client.listResourceTemplates(TEST_SERVER_NAME),
+      fetchPrompts(client, TEST_SERVER_NAME),
     ]);
     return {
       tools: tools.map((t) => ({ name: t.name, description: t.description })),
       resources: resourcesByServer[TEST_SERVER_NAME] ?? [],
       resourceTemplates: resourceTemplatesByServer[TEST_SERVER_NAME] ?? [],
+      prompts: prompts.map(({ server: _server, ...prompt }) => prompt),
     };
   } finally {
     await client.close();
@@ -87,24 +144,42 @@ export const MCP_FETCH_TIMEOUT_MS = 15_000;
 // from loading, and the total wait is bounded by a single timeout. A failing
 // server contributes zero tools and is recorded as 'unreachable' in the
 // returned statuses map rather than throwing.
+export interface McpFetchResult {
+  tools: RegisteredTool[];
+  resources: McpResourceInfo[];
+  prompts: McpPromptInfo[];
+  statuses: Map<string, McpServerStatus>;
+}
+
 export async function fetchAllMcpTools(
   clients: Map<string, MultiServerMCPClient>,
   timeoutMs: number = MCP_FETCH_TIMEOUT_MS,
-): Promise<{ tools: RegisteredTool[]; statuses: Map<string, McpServerStatus> }> {
+): Promise<McpFetchResult> {
   const results = await Promise.all(
     [...clients].map(async ([serverName, client]) => {
+      const fetch = async () => {
+        const tools = await fetchMcpTools(client);
+        const [resources, prompts] = await Promise.all([
+          fetchResources(client, serverName),
+          fetchPrompts(client, serverName),
+        ]);
+        return { tools, resources, prompts };
+      };
       try {
-        const tools = await withTimeout(fetchMcpTools(client), timeoutMs, () => {
+        const found = await withTimeout(fetch(), timeoutMs, () => {
           void Promise.resolve(client.close?.()).catch(() => {});
         });
-        return { serverName, tools, status: 'connected' as McpServerStatus };
+        return { serverName, ...found, status: 'connected' as McpServerStatus };
       } catch {
-        return { serverName, tools: [], status: 'unreachable' as McpServerStatus };
+        const none = { tools: [], resources: [], prompts: [] };
+        return { serverName, ...none, status: 'unreachable' as McpServerStatus };
       }
     }),
   );
   return {
     tools: results.flatMap((r) => r.tools),
+    resources: results.flatMap((r) => r.resources),
+    prompts: results.flatMap((r) => r.prompts),
     statuses: new Map(results.map((r) => [r.serverName, r.status])),
   };
 }
