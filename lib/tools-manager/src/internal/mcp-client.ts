@@ -80,25 +80,51 @@ export async function fetchMcpTools(client: MultiServerMCPClient): Promise<Regis
 
 export type McpServerStatus = 'connected' | 'unreachable';
 
-// Fetches every server's tools independently, so one server's connection
-// failure can't prevent another, healthy server's tools from loading. A
-// failing server contributes zero tools and is recorded as 'unreachable' in
-// the returned statuses map rather than throwing — the caller (ToolsManager)
-// decides what, if anything, to log.
+export const MCP_FETCH_TIMEOUT_MS = 15_000;
+
+// Fetches every server's tools independently and in parallel, so one server's
+// connection failure (or hang) can't prevent another, healthy server's tools
+// from loading, and the total wait is bounded by a single timeout. A failing
+// server contributes zero tools and is recorded as 'unreachable' in the
+// returned statuses map rather than throwing.
 export async function fetchAllMcpTools(
   clients: Map<string, MultiServerMCPClient>,
+  timeoutMs: number = MCP_FETCH_TIMEOUT_MS,
 ): Promise<{ tools: RegisteredTool[]; statuses: Map<string, McpServerStatus> }> {
-  const tools: RegisteredTool[] = [];
-  const statuses = new Map<string, McpServerStatus>();
-  for (const [serverName, client] of clients) {
-    try {
-      tools.push(...(await fetchMcpTools(client)));
-      statuses.set(serverName, 'connected');
-    } catch {
-      statuses.set(serverName, 'unreachable');
-    }
+  const results = await Promise.all(
+    [...clients].map(async ([serverName, client]) => {
+      try {
+        const tools = await withTimeout(fetchMcpTools(client), timeoutMs, () => {
+          void Promise.resolve(client.close?.()).catch(() => {});
+        });
+        return { serverName, tools, status: 'connected' as McpServerStatus };
+      } catch {
+        return { serverName, tools: [], status: 'unreachable' as McpServerStatus };
+      }
+    }),
+  );
+  return {
+    tools: results.flatMap((r) => r.tools),
+    statuses: new Map(results.map((r) => [r.serverName, r.status])),
+  };
+}
+
+// On timeout, `dispose` runs immediately and again if the abandoned work later
+// settles, so a connection that completes late doesn't linger.
+async function withTimeout<T>(work: Promise<T>, ms: number, dispose: () => void): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      dispose();
+      work.then(dispose, dispose);
+      reject(new Error(`MCP fetch timed out after ${ms}ms`));
+    }, ms);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
   }
-  return { tools, statuses };
 }
 
 function fromLangChain(tool: LangChainTool, serverName: string): RegisteredTool {

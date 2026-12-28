@@ -35,6 +35,15 @@ function stubMcpFetch(
   (manager as unknown as Record<string, unknown>)['mcpClients'] = clients;
 }
 
+function fakeClients(fetchers: Record<string, () => Promise<unknown>>) {
+  return new Map(
+    Object.entries(fetchers).map(([name, initializeConnections]) => [
+      name,
+      { initializeConnections, close: async () => {} },
+    ]),
+  ) as unknown as Map<string, import('@langchain/mcp-adapters').MultiServerMCPClient>;
+}
+
 describe('ToolsManager', () => {
   let dir: string;
 
@@ -323,35 +332,99 @@ describe('ToolsManager', () => {
       expect(all.map((t) => t.mcpServer).sort()).to.deep.equal(['server-one', 'server-two']);
     });
 
-    it('refreshMcpTools() forces a re-fetch even after a prior successful init', async () => {
+    it('refreshMcpTools() re-fetches through new clients even after a successful init', async () => {
       let call = 0;
-      stubMcpFetch(
-        manager,
-        new Map([
-          [
-            'flaky',
-            {
-              initializeConnections: async () => {
-                call += 1;
-                if (call === 1) return { flaky: [] };
-                throw new Error('now down');
-              },
+      const refreshDir = join(dir, 'refresh');
+      const fresh = new ToolsManager({
+        configDir: refreshDir,
+        // A new client per build, like the real adapter, which caches tools.
+        buildClients: () =>
+          fakeClients({
+            flaky: async () => {
+              call += 1;
+              if (call === 1) return { flaky: [] };
+              throw new Error('now down');
             },
-          ],
-        ]),
-      );
-      await manager.getTools();
-      expect(manager.getMcpServerStatuses().get('flaky')).to.equal('connected');
+          }),
+      });
+      await fresh.boot();
+      await fresh.getTools();
+      await fresh.getTools();
+      expect(call, 'a second getTools() must not re-fetch').to.equal(1);
 
-      // A second getTools() call must NOT re-fetch (mcpInitialized guard) —
-      // status should still read 'connected' even though the underlying
-      // fake would now throw if it were actually re-invoked.
-      await manager.getTools();
-      expect(call).to.equal(1);
-
-      await manager.refreshMcpTools();
+      await fresh.refreshMcpTools();
       expect(call).to.equal(2);
-      expect(manager.getMcpServerStatuses().get('flaky')).to.equal('unreachable');
+      expect(fresh.getMcpServerStatuses().get('flaky')).to.equal('unreachable');
+    });
+  });
+
+  // ── Concurrency ──────────────────────────────────────────────────────────
+
+  describe('MCP fetch concurrency', () => {
+    function deferred() {
+      let resolve!: (v: unknown) => void;
+      const promise = new Promise((r) => (resolve = r));
+      return { promise, resolve };
+    }
+
+    const toolNamed = (name: string) => ({
+      server: [{ name, description: name, schema: {}, invoke: async () => 'ok' }],
+    });
+
+    it('shares one fetch between concurrent callers [unit]', async () => {
+      let calls = 0;
+      const gate = deferred();
+      const manager = new ToolsManager({
+        configDir: join(dir, 'shared-fetch'),
+        buildClients: () =>
+          fakeClients({
+            server: () => {
+              calls++;
+              return gate.promise;
+            },
+          }),
+      });
+      await manager.boot();
+      const both = Promise.all([manager.getTools(), manager.getTools()]);
+      gate.resolve(toolNamed('a'));
+      await both;
+      expect(calls).to.equal(1);
+    });
+
+    it('discards a fetch that started before a refresh [unit]', async () => {
+      const gates = [deferred(), deferred()];
+      let build = 0;
+      const manager = new ToolsManager({
+        configDir: join(dir, 'stale-fetch'),
+        buildClients: () => {
+          const gate = gates[build++]!;
+          return fakeClients({ server: () => gate.promise });
+        },
+      });
+      await manager.boot();
+      const early = manager.getTools();
+      const refresh = manager.refreshMcpTools();
+      gates[1]!.resolve(toolNamed('new'));
+      await refresh;
+      gates[0]!.resolve(toolNamed('old'));
+      await early;
+      expect(manager.list().map((t) => t.name)).to.deep.equal(['new']);
+    });
+
+    it('marks a hung server unreachable after the timeout [unit]', async () => {
+      const manager = new ToolsManager({
+        configDir: join(dir, 'hung'),
+        fetchTimeoutMs: 20,
+        buildClients: () =>
+          fakeClients({
+            hung: () => new Promise(() => {}),
+            server: async () => toolNamed('a'),
+          }),
+      });
+      await manager.boot();
+      await manager.getTools();
+      expect(manager.getMcpServerStatuses().get('hung')).to.equal('unreachable');
+      expect(manager.getMcpServerStatuses().get('server')).to.equal('connected');
     });
   });
 
