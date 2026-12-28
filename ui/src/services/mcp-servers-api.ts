@@ -26,6 +26,8 @@ export type McpServerConfig = McpStdioConfig | McpHttpConfig;
 export interface McpServer {
   name: string;
   config: McpServerConfig;
+  // Headers whose masked value is a bearer token.
+  bearerHeaders?: string[];
   // Present on the list response only. Whether a tool of this server with no
   // explicit setting of its own is enabled (see mcpToolDefaults in config.yaml).
   toolDefault?: { enabled: boolean };

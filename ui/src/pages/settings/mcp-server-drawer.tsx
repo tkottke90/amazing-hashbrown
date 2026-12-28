@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { KeyValueList } from '@/components/key-value-list';
+import { McpHeaderList } from './mcp-header-list';
 import {
   testNewMcpServer,
   testExistingMcpServer,
@@ -221,6 +222,15 @@ function McpServerForm({ mode, initial, onSave, openCount }: McpServerFormProps)
   const url = useSignal(initialConfig?.url ?? '');
   const headers = useSignal<Record<string, string>>(initialConfig?.headers ?? {});
   const reconnectEnabled = useSignal(initialConfig?.reconnect?.enabled ?? true);
+  const headerError = useSignal<string | null>(null);
+  const showHeaderError = useSignal(false);
+
+  // True when the headers can't be sent; reveals the reason inline.
+  function headersBlocked(): boolean {
+    if (transport.value === 'stdio' || !headerError.value) return false;
+    showHeaderError.value = true;
+    return true;
+  }
 
   const capabilities = useSignal<CapabilitiesState>({ status: 'idle' });
   const isSaving = useSignal(false);
@@ -249,6 +259,7 @@ function McpServerForm({ mode, initial, onSave, openCount }: McpServerFormProps)
   }
 
   async function handleTest() {
+    if (headersBlocked()) return;
     capabilities.value = { status: 'loading' };
     try {
       const config = buildConfig();
@@ -281,6 +292,7 @@ function McpServerForm({ mode, initial, onSave, openCount }: McpServerFormProps)
   useEffect(() => {
     capabilities.value = { status: 'idle' };
     saveError.value = null;
+    showHeaderError.value = false;
     if (openedAt > 0 && mode === 'edit' && initial) {
       void handleTest();
     }
@@ -288,6 +300,7 @@ function McpServerForm({ mode, initial, onSave, openCount }: McpServerFormProps)
 
   async function handleSubmit(e: Event) {
     e.preventDefault();
+    if (headersBlocked()) return;
     isSaving.value = true;
     saveError.value = null;
     try {
@@ -394,13 +407,13 @@ function McpServerForm({ mode, initial, onSave, openCount }: McpServerFormProps)
             </div>
             <div class="space-y-1.5">
               <Label>Headers</Label>
-              <KeyValueList
+              <McpHeaderList
                 key={openedAt}
                 value={headers.value}
+                bearerHeaders={initial?.bearerHeaders}
                 onChange={(next) => (headers.value = next)}
-                keyPlaceholder="Header-Name"
-                valuePlaceholder="value"
-                addLabel="Add header"
+                onError={(message) => (headerError.value = message)}
+                error={showHeaderError.value ? headerError.value : null}
               />
             </div>
             <div class="flex items-center gap-2">

@@ -83,6 +83,22 @@ describe('routes/v1/mcp-servers.handlers', () => {
     });
   });
 
+  describe('bearerHeaders', () => {
+    it('names bearer headers without exposing their values [unit]', async () => {
+      await manager.addMcpServer('srv', {
+        transport: 'http',
+        url: 'https://example.com/mcp',
+        headers: { Authorization: 'Bearer s3cret', 'X-Basic': 'Basic abc' },
+      });
+      const result = listMcpServersHandler(manager, {});
+      expect(result.ok).to.equal(true);
+      if (result.ok) {
+        expect(result.data[0]!.bearerHeaders).to.deep.equal(['Authorization']);
+        expect(JSON.stringify(result.data)).to.not.include('s3cret');
+      }
+    });
+  });
+
   describe('applying changes', () => {
     const stdio = { command: 'node', args: [] };
 
