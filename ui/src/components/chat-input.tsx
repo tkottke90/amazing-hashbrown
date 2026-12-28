@@ -10,7 +10,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { TextEllipsis } from '@/components/text-ellipsis';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
-import { fetchSkills, type SkillInfo } from '@/services/skills-api';
+import { fetchMcpPrompts, fetchSkills, type SkillInfo } from '@/services/skills-api';
 import { CardBadge } from '@/components/card-badge';
 import { fetchThreadTools, type ThreadToolItem } from '@/services/tool-settings-api';
 import {
@@ -640,8 +640,9 @@ export function ChatInput({
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      fetchSkills(query, workspaceId)
-        .then((results) => {
+      Promise.all([fetchSkills(query, workspaceId), fetchMcpPrompts(query)])
+        .then(([skills, prompts]) => {
+          const results = [...skills, ...prompts];
           menuItems.value = results;
           menuOpen.value = results.length > 0;
           menuIndex.value = 0;
@@ -762,6 +763,12 @@ export function ChatInput({
             >
               <div className="flex items-center gap-2">
                 <span className="font-mono text-sm font-semibold">{skill.slashCommand}</span>
+                {skill.arguments?.map((arg) => (
+                  <span key={arg.name} className="font-mono text-xs text-muted-foreground">
+                    {arg.required ? `${arg.name}*` : `[${arg.name}]`}
+                  </span>
+                ))}
+                {skill.source === 'mcp' && <CardBadge variant="violet">MCP</CardBadge>}
                 {skill.source === 'repo' && (
                   <CardBadge variant="violet">
                     {skill.overrides ? 'repo · overrides global' : 'repo'}
