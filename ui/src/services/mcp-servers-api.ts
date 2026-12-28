@@ -39,6 +39,11 @@ export interface McpCapabilities {
   tools: { name: string; description: string }[];
   resources: { uri: string; name: string; description?: string; mimeType?: string }[];
   resourceTemplates: { uriTemplate: string; name: string; description?: string }[];
+  prompts: {
+    name: string;
+    description?: string;
+    arguments: { name: string; required?: boolean }[];
+  }[];
 }
 
 export type TestConnectionResult = McpCapabilities;
@@ -113,6 +118,7 @@ async function runConnectionTest(
     tools?: McpCapabilities['tools'];
     resources?: McpCapabilities['resources'];
     resourceTemplates?: McpCapabilities['resourceTemplates'];
+    prompts?: McpCapabilities['prompts'];
     error?: string;
   };
 
@@ -124,6 +130,7 @@ async function runConnectionTest(
     tools: payload.tools,
     resources: payload.resources ?? [],
     resourceTemplates: payload.resourceTemplates ?? [],
+    prompts: payload.prompts ?? [],
   };
 }
 

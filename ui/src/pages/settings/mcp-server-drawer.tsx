@@ -131,7 +131,7 @@ function McpCapabilitiesPanel({ state }: { state: CapabilitiesState }) {
     return <p class="text-xs text-destructive">{state.message}</p>;
   }
 
-  const { tools, resources, resourceTemplates } = state.data;
+  const { tools, resources, resourceTemplates, prompts = [] } = state.data;
   const resourceItems = [
     ...resources.map((r) => ({ name: r.name, description: r.description, identifier: r.uri })),
     ...resourceTemplates.map((r) => ({
@@ -167,6 +167,25 @@ function McpCapabilitiesPanel({ state }: { state: CapabilitiesState }) {
                 name={r.name}
                 description={r.description}
                 identifier={r.identifier}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+      <div>
+        <p class="text-xs font-medium text-foreground">Prompts</p>
+        {prompts.length === 0 ? (
+          <p class="text-xs text-muted-foreground">No prompts exposed.</p>
+        ) : (
+          <ul class="divide-y divide-border">
+            {prompts.map((prompt) => (
+              <ResourceRow
+                key={prompt.name}
+                name={prompt.name}
+                description={prompt.description}
+                identifier={prompt.arguments
+                  .map((a) => (a.required ? `${a.name}*` : `[${a.name}]`))
+                  .join(' ')}
               />
             ))}
           </ul>

@@ -45,6 +45,12 @@ const suite: TestSuite = {
     },
     {
       tags: ['@user-workflow'],
+      action: 'Type / in chat when a server offers prompts',
+      expectedOutcome: 'The prompt is listed with its arguments and can be picked',
+      test: () => {},
+    },
+    {
+      tags: ['@user-workflow'],
       action: 'Remove a server',
       expectedOutcome: 'Confirmation dialog appears; accepting removes the row',
       test: () => {},
@@ -100,6 +106,7 @@ const CAPABILITIES = {
   ],
   resources: [{ uri: 'file:///readme.md', name: 'readme' }],
   resourceTemplates: [],
+  prompts: [{ name: 'review', arguments: [{ name: 'pr', required: true }] }],
 };
 
 // No real MCP server exists in CI, so every /api/v1/mcp-servers request is
@@ -331,6 +338,7 @@ test.describe('Settings MCP servers', { annotation: suiteAnnotations(suite) }, (
     await expect(editDialog).toHaveClass(/inset-y-0/);
     await expect(editDialog.getByText('alpha', { exact: true })).toBeVisible();
     await expect(editDialog.getByText('readme', { exact: true })).toBeVisible();
+    await expect(editDialog.getByText('review', { exact: true })).toBeVisible();
     await editDialog.getByLabel('Command').fill('python3');
     const [patchRequest] = await Promise.all([
       page.waitForRequest(
@@ -374,5 +382,36 @@ test.describe('Settings MCP servers', { annotation: suiteAnnotations(suite) }, (
     const edit = page.locator('dialog[open]');
     await expect(edit.getByLabel('Bearer token')).toHaveValue('****');
     await expect(edit.getByRole('button', { name: 'Add Authorization' })).toBeDisabled();
+  });
+
+  test('MCP prompts are offered in the chat slash menu @user-workflow', async ({
+    page,
+  }, testInfo) => {
+    await page.route('**/api/v1/mcp-prompts**', (route) =>
+      route.fulfill({
+        json: {
+          prompts: [
+            {
+              name: 'code-host:review',
+              slashCommand: '/code-host:review',
+              description: 'Review a pull request',
+              arguments: [{ name: 'pr', required: true }],
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto('/');
+    await pauseBeforeAction(page, testInfo);
+    await page.getByRole('button', { name: 'New conversation' }).first().click();
+
+    const input = page.getByRole('textbox', { name: 'Message...' });
+    await input.fill('/code');
+    const item = page.locator('[data-slot="chat-input-slash-menu-item"]', {
+      hasText: '/code-host:review',
+    });
+    await expect(item).toContainText('pr*');
+    await item.click();
+    await expect(input).toHaveValue('/code-host:review ');
   });
 });
