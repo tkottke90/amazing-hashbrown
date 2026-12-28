@@ -4,6 +4,10 @@ import type { SkillsManager } from '@tkottke90/skills-manager';
 import { skillsManager as defaultSkillsManager } from '../services/skills-manager.js';
 import { activeSkillStateSchema } from './skill-gated-tools.middleware.js';
 import { expandSkill, type SkillExpansion } from './skill-expansion.js';
+import type { PromptResolver } from './mcp-prompt-expansion.js';
+
+// `/server:prompt` commands belong to MCP prompts; skill names have no colon.
+const PROMPT_COMMAND = /^\/([^\s:]+:\S+)(?:\s+([\s\S]*))?$/;
 
 // Expands a slash command in the latest human message immediately before each
 // LLM call. Historical messages with slash commands are passed through as-is.
@@ -23,6 +27,9 @@ import { expandSkill, type SkillExpansion } from './skill-expansion.js';
 // ordinary chat turns never touch the disk.
 export function createSkillExpansionMiddleware(
   getSkills: () => Promise<Pick<SkillsManager, 'load'>> = async () => defaultSkillsManager,
+  // Only interactive chat passes one; elsewhere a colon command is just an
+  // unknown skill.
+  resolvePrompt?: PromptResolver,
 ) {
   return createMiddleware({
     name: 'SkillExpansionMiddleware',
@@ -41,6 +48,19 @@ export function createSkillExpansionMiddleware(
       if (!lastHuman) return undefined;
       const content = lastHuman.content;
       if (typeof content !== 'string' || !content.startsWith('/')) return undefined;
+
+      const promptMatch = resolvePrompt ? PROMPT_COMMAND.exec(content) : null;
+      if (promptMatch) {
+        const [, command, promptArgs = ''] = promptMatch;
+        const result = await resolvePrompt!(command!, promptArgs);
+        messages[lastHumanIdx] = new HumanMessage({
+          content: result.ok
+            ? result.text
+            : `[MCP prompt "/${command}" could not be run: ${result.error}. Tell the user.]`,
+          id: lastHuman.id,
+        });
+        return { messages, activeSkill: null };
+      }
 
       const spaceIdx = content.indexOf(' ');
       const commandName = spaceIdx === -1 ? content.slice(1) : content.slice(1, spaceIdx);

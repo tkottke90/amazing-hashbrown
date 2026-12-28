@@ -37,6 +37,7 @@ import { makeUseSkillTool } from './tools/use-skill.tool.js';
 import { makeSearchMcpToolsTool } from './tools/search-mcp-tools.tool.js';
 import { makeUseMcpToolsTool } from './tools/use-mcp-tools.tool.js';
 import { MCP_CONTEXT_TOOLS } from './tools/mcp-context.tool.js';
+import { expandMcpPrompt, type PromptResolver } from './mcp-prompt-expansion.js';
 import { offloadIfLarge } from './tools/offload-if-large.js';
 import { createMcpToolDiscoveryMiddleware } from './mcp-tool-discovery.middleware.js';
 import { searchConversationTool } from './tools/search-conversation.tool.js';
@@ -679,6 +680,9 @@ async function loadMcpTools(workspaceLocation?: string) {
   return mcpTools;
 }
 
+const resolveMcpPrompt: PromptResolver = (command, args) =>
+  expandMcpPrompt(toolsManager, command, args);
+
 async function buildChatAgent(provider?: string, model?: string) {
   const llm = createProvider(provider, model);
   const mcpTools = await loadMcpTools();
@@ -711,7 +715,7 @@ async function buildChatAgent(provider?: string, model?: string) {
         loopGuard: env.agent?.loopGuard,
         escalationMode: 'interrupt',
       }),
-      createSkillExpansionMiddleware(globalSkills),
+      createSkillExpansionMiddleware(globalSkills, resolveMcpPrompt),
       // No-op here and in buildWorkspaceChatAgent (see its own header
       // comment) — called with no taskId/taskFile, since neither builder
       // binds write_task_note/read_task_notes/a taskFile-aware update_plan.
@@ -904,7 +908,7 @@ async function buildWorkspaceChatAgent(
         loopGuard: env.agent?.loopGuard,
         escalationMode: 'interrupt',
       }),
-      createSkillExpansionMiddleware(skills),
+      createSkillExpansionMiddleware(skills, resolveMcpPrompt),
       // Schema-only no-op here — see buildChatAgent's identical entry's
       // header comment for why it rides along regardless.
       createTaskFileStateMiddleware(),
