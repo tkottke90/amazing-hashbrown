@@ -244,7 +244,8 @@ export function listResolvedToolSettings(
   // mislabeled as an MCP tool with mcpServer: null.
   const mcpItems = store
     .list()
-    .filter((row) => row.category === 'mcp')
+    // A disabled server's rows are kept for later, but nothing sees them.
+    .filter((row) => row.category === 'mcp' && row.lastStatus !== 'disabled')
     .map((row) => resolveToolSettings(mcpDefaultsFor(row), toolsConfig, mcpDefaults));
   return [...catalogItems, ...mcpItems];
 }

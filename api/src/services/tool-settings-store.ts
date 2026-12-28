@@ -7,7 +7,7 @@ import type { CatalogEntry } from '../agents/tool-catalog.js';
 // ---------------------------------------------------------------------------
 
 export type ToolSettingCategory = 'built-in' | 'wiki' | 'skill-gated' | 'skill-scoped' | 'mcp';
-export type McpToolStatus = 'connected' | 'unreachable';
+export type McpToolStatus = 'connected' | 'unreachable' | 'disabled';
 
 // Pure identity/discovery cache — enabled/defaultInclude/description-override/
 // instructions all moved to config.yaml (tools.<toolId>, see
@@ -158,20 +158,20 @@ export class ToolSettingsStore extends BaseStore {
   // MCP discovery write-through
   // -------------------------------------------------------------------------
 
-  // Called after a live MCP fetch (lib/tools-manager's fetchAllMcpTools,
-  // wrapped by ToolsManager.getMcpServerStatuses()/list()) with every tool
-  // returned by a *connected* server and the connected/unreachable outcome
-  // per server. A server's own tools are only ever inserted (new rows) or
-  // status-updated here — never removed — even when that server currently
-  // reports zero tools or is unreachable, so a user's enabled/defaultInclude
-  // choice and the tool's identity in the master list both survive the
-  // server going down (design §2/§Known limitations).
-  // toolId is precomputed by the caller (mcp-tool-status.ts, via
-  // @tkottke90/tools-manager's mcpDisplayId) — this store just persists
-  // whatever identity it's given; naming-scheme logic doesn't belong here.
+  // Reconciles MCP rows with the latest live fetch (mcp-tool-status.ts):
+  //   connected    insert new tools, delete ones the server no longer offers
+  //   unreachable  keep rows, so identity and thread selections survive
+  //   disabled     keep rows, marked so listResolvedToolSettings hides them
+  //   unconfigured delete rows of servers no longer in mcp.json. Skipped when
+  //                `configured` is empty, because an unreadable mcp.json
+  //                loads as empty and must not wipe every row.
+  // Deleting a row cascades to thread_tools.
+  // toolId is precomputed by the caller (via @tkottke90/tools-manager's
+  // mcpDisplayId) — naming-scheme logic doesn't belong here.
   recordMcpDiscoveryResult(
     tools: { toolId: string; name: string; description: string; mcpServer: string }[],
     statuses: Map<string, McpToolStatus>,
+    configured: Record<string, { enabled?: boolean }> = {},
   ): void {
     const now = new Date().toISOString();
     const insertIfMissing = this.db.prepare(
@@ -186,21 +186,40 @@ export class ToolSettingsStore extends BaseStore {
       `UPDATE tool_settings SET last_status = 'connected', last_seen_at = ?, updated_at = ?
        WHERE mcp_server = ?`,
     );
-    const markUnreachable = this.db.prepare(
-      `UPDATE tool_settings SET last_status = 'unreachable', updated_at = ?
-       WHERE mcp_server = ?`,
+    const markStatus = this.db.prepare(
+      `UPDATE tool_settings SET last_status = ?, updated_at = ? WHERE mcp_server = ?`,
     );
+    const mcpRows = this.db.prepare(
+      `SELECT tool_id, mcp_server FROM tool_settings WHERE category = 'mcp'`,
+    );
+    const deleteRow = this.db.prepare(`DELETE FROM tool_settings WHERE tool_id = ?`);
 
     const applyAll = this.db.transaction(() => {
       for (const [serverName, status] of statuses) {
-        if (status === 'connected') {
-          for (const tool of tools.filter((t) => t.mcpServer === serverName)) {
-            insertIfMissing.run(tool.toolId, tool.name, tool.description, tool.mcpServer, now, now);
-          }
-          markConnected.run(now, now, serverName);
-        } else {
-          markUnreachable.run(now, serverName);
+        if (status !== 'connected') {
+          markStatus.run(status, now, serverName);
+          continue;
         }
+        const offered = tools.filter((t) => t.mcpServer === serverName);
+        const offeredIds = new Set(offered.map((t) => t.toolId));
+        for (const row of mcpRows.all() as { tool_id: string; mcp_server: string }[]) {
+          if (row.mcp_server === serverName && !offeredIds.has(row.tool_id)) {
+            deleteRow.run(row.tool_id);
+          }
+        }
+        for (const tool of offered) {
+          insertIfMissing.run(tool.toolId, tool.name, tool.description, tool.mcpServer, now, now);
+        }
+        markConnected.run(now, now, serverName);
+      }
+
+      const names = Object.keys(configured);
+      if (names.length === 0) return;
+      for (const name of names) {
+        if (configured[name]!.enabled === false) markStatus.run('disabled', now, name);
+      }
+      for (const row of mcpRows.all() as { tool_id: string; mcp_server: string }[]) {
+        if (!Object.hasOwn(configured, row.mcp_server)) deleteRow.run(row.tool_id);
       }
     });
     applyAll();

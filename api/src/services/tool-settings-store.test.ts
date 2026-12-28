@@ -186,6 +186,44 @@ describe('services/tool-settings-store', () => {
     });
   });
 
+  describe('reconciliation', () => {
+    const tool = (server: string, name: string) => ({
+      toolId: `${server}:${name}`,
+      name,
+      description: name,
+      mcpServer: server,
+    });
+    const connected = (server: string) => new Map([[server, 'connected' as const]]);
+    const ids = () => store.list().map((r) => r.toolId);
+
+    beforeEach(() => {
+      store.recordMcpDiscoveryResult([tool('a', 'one'), tool('a', 'two')], connected('a'));
+      store.recordMcpDiscoveryResult([tool('b', 'one')], connected('b'));
+    });
+
+    it('deletes a tool a connected server no longer offers [unit]', () => {
+      store.recordMcpDiscoveryResult([tool('a', 'one')], connected('a'), { a: {}, b: {} });
+      expect(ids()).to.deep.equal(['a:one', 'b:one']);
+    });
+
+    it('keeps a disabled server rows and thread selections, marked disabled [unit]', () => {
+      store.setThreadTools('t1', ['b:one']);
+      store.recordMcpDiscoveryResult([], new Map(), { a: {}, b: { enabled: false } });
+      expect(store.getToolSetting('b:one')!.lastStatus).to.equal('disabled');
+      expect([...store.getThreadToolIds('t1')]).to.deep.equal(['b:one']);
+    });
+
+    it('deletes rows for a server no longer configured [unit]', () => {
+      store.recordMcpDiscoveryResult([], new Map(), { a: {} });
+      expect(ids()).to.deep.equal(['a:one', 'a:two']);
+    });
+
+    it('deletes nothing when the config is empty, as an unreadable file loads [unit]', () => {
+      store.recordMcpDiscoveryResult([], new Map(), {});
+      expect(ids()).to.have.length(3);
+    });
+  });
+
   describe('deleteMcpServerRows()', () => {
     it("deletes the server's tool_settings rows and cascades to thread_tools", () => {
       store.recordMcpDiscoveryResult(
