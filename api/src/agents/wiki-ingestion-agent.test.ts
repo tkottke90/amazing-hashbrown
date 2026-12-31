@@ -26,6 +26,13 @@ describe('agents/wiki-ingestion-agent', () => {
     });
   });
 
+  describe('buildWikiIngestionTools() delete access', () => {
+    it(`includes wiki_delete_page ${TestTypes.UNIT}`, () => {
+      const names = buildWikiIngestionTools().map((t) => t.name);
+      expect(names).to.include('wiki_delete_page');
+    });
+  });
+
   describe('buildWikiIngestionMiddleware()', () => {
     it(`includes modelInputSnapshotMiddleware ${TestTypes.UNIT}`, () => {
       expect(buildWikiIngestionMiddleware()).to.include(modelInputSnapshotMiddleware);

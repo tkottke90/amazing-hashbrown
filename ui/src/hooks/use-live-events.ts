@@ -1,4 +1,5 @@
 import { AppBroadcastEventSchema, type AppBroadcastEvent } from '@tkottke90/llm-common-types/chat';
+import { refreshCuration } from './use-curation';
 import { tasks, queueState, refreshQueue, refreshTask, refreshTasks } from './use-tasks';
 import { hasThreadInstance, refreshThreadList, threads, useThreadInstance } from './use-thread';
 import { patchDashboardWidget, patchDashboardWidgets } from './use-dashboard-widgets';
@@ -139,6 +140,9 @@ function handleEvent(event: AppBroadcastEvent): void {
       // Full snapshot, same "no fetch needed" shape as task_queue_update —
       // fired on every ProviderQueue acquire/release/abort.
       providerActivityState.value = event.providers;
+      return;
+    case 'curation_updated':
+      void refreshCuration();
       return;
   }
 }

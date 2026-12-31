@@ -447,10 +447,9 @@ scenarios:
         match: exists
 
   # Episodic memory (docs/superpowers/specs/2026-11-28-episodic-memory-design.md, section 8.2).
-  # Fails until wiki_search gains its optional `kind` parameter (Stage 1) and the tool description
-  # steers recall questions to it. The companion "how do I ... never kind episode" scenario
-  # needs a negative argument matcher the harness does not have yet, so it lands with the work
-  # package that adds the parameter. Synthetic subject.
+  # Needs wiki_search's optional `kind` parameter (Stage 1) and a tool description that steers
+  # recall questions to it. The companion "how do I ..." scenario uses the notEquals matcher
+  # (absent args pass), which landed in lib/evaluations. Synthetic subject.
   - id: wnav-kind-001-what-did-we-try-uses-kind-episode
     name: Agent filters to episodes when asked what was tried before
     purpose: >
@@ -473,6 +472,36 @@ scenarios:
         value: weather-station
       - path: kind
         match: equals
+        value: episode
+      - path: query
+        match: exists
+
+  # Companion to wnav-kind-001: a how-to question is about standing knowledge, so the agent
+  # must NOT reach for episodes — an episode is a dated record of something that happened,
+  # not current state. notEquals passes when `kind` is any other value or absent entirely;
+  # the failure mode being guarded is the model reflexively passing kind: episode on every
+  # wiki_search after learning the parameter exists.
+  - id: wnav-kind-002-how-to-question-does-not-use-kind-episode
+    name: Agent does not filter a how-to question to episodes
+    purpose: >
+      A runbook-shaped question should hit facts and runbooks. Filtering to episodes here would
+      hide the standing how-to in favour of a dated log of past attempts.
+    type: tool-sequence
+    turns:
+      - user: 'How do I rotate the API token for the weather station?'
+      - tool: wiki_locate
+        args: { context: 'rotating the weather station API token' }
+        result:
+          {
+            text: 'Best match: "weather-station" (domain: Weather Station, score 17). wiki_orient({ wikiId: "weather-station" }) shows its structure if you need it.',
+          }
+    tool: wiki_search
+    argChecks:
+      - path: wikiId
+        match: equals
+        value: weather-station
+      - path: kind
+        match: notEquals
         value: episode
       - path: query
         match: exists

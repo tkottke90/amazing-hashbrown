@@ -126,6 +126,35 @@ describe('agents/tools/wiki-create-page', () => {
       expect(page.frontmatter.sources).to.have.length(1);
     });
 
+    it('saves sources that lint clean and never overwrite each other [orchestration]', async () => {
+      const tool = makeWikiCreatePageTool(registry, store, threadStore);
+      const create = (title: string, content: string) =>
+        tool.invoke(
+          {
+            wikiId: 'test-wiki',
+            title,
+            corpus: { raw: content },
+            section: 'entity',
+            sourceText: `human: what was said about ${title}`,
+          },
+          invokeConfig(),
+        );
+
+      await create('Router', 'The router hands out addresses.');
+      await create('Printer', 'A laser printer in the study.');
+
+      const wiki = await registry.load('test-wiki');
+      const router = await wiki.readPage('entities/router.md');
+      const printer = await wiki.readPage('entities/printer.md');
+      expect(router.frontmatter.sources, 'each page keeps its own source').to.not.deep.equal(
+        printer.frontmatter.sources,
+      );
+      const drift = (await wiki.lint()).checks.filter((f) => f.check === 'source_drift');
+      expect(drift, 'sources written by the tool must not be reported as modified').to.have.length(
+        0,
+      );
+    });
+
     it('writes with no sources when sourceText is omitted, unchanged from before this field existed [orchestration]', async () => {
       const tool = makeWikiCreatePageTool(registry, store, threadStore);
 

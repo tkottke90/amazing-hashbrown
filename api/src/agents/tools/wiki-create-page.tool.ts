@@ -120,7 +120,6 @@ export function makeWikiCreatePageTool(
             content: sourceText,
             sourceUrl: `conversation:${threadId ?? 'unknown'}`,
             path: prep.suggestedRawPath,
-            sha256: prep.sha256,
           });
           sources = [rawSource.path];
         } catch {

@@ -6,7 +6,7 @@ import { request } from '@/utils/fetch.utils';
 //
 // design: docs/superpowers/specs/2026-09-13-tool-settings-redesign-design.md §6/§7
 export type ToolCategory = 'built-in' | 'wiki' | 'skill-gated' | 'skill-scoped' | 'mcp';
-export type ToolStatus = 'connected' | 'unreachable';
+export type ToolStatus = 'connected' | 'unreachable' | 'disabled';
 
 export interface ToolDefaultInclude {
   chat: boolean;

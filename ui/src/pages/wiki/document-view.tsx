@@ -15,7 +15,10 @@ import {
   activePage,
   loadPage,
   refreshPages,
+  deleteNotice,
+  removePage,
 } from '@/pages/wiki/use-wiki';
+import { DeletePageDialog } from './delete-page-dialog';
 import { fetchPage } from '@/services/wiki-api';
 import { sendWikiMessage, newWikiThread, wikiOrientedTo } from '@/pages/wiki/use-wiki-ingestion';
 import { PAGE_TYPE_ICON, PAGE_TYPE_LABELS } from './page-type-icons';
@@ -203,6 +206,14 @@ export function DocumentView({ chatInputRef }: Props) {
     void sendWikiMessage(msg);
     editMode.value = false;
     chatInputRef?.current?.focus();
+  }
+
+  async function handleDelete() {
+    if (!page || !domainId) return;
+    await removePage(domainId, page.filename);
+    editMode.value = false;
+    // Drop `page` from the URL so a reload does not ask for the deleted file.
+    route(`/wiki?view=document&domain=${encodeURIComponent(domainId)}`);
   }
 
   // Group pages by type
@@ -434,6 +445,7 @@ export function DocumentView({ chatInputRef }: Props) {
                     Save
                   </button>
                 )}
+                <DeletePageDialog key={page.filename} title={page.title} onConfirm={handleDelete} />
               </div>
             </div>
 
@@ -453,7 +465,7 @@ export function DocumentView({ chatInputRef }: Props) {
           </>
         ) : (
           <div class="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            Select a page from the sidebar
+            {deleteNotice.value ?? 'Select a page from the sidebar'}
           </div>
         )}
       </ResizablePanel>

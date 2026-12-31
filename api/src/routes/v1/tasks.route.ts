@@ -37,6 +37,7 @@ import {
   saveHandOffGuidanceHandler,
 } from './tasks.handlers.js';
 import { listInboxHandler } from './inbox.handlers.js';
+import { asyncRoute } from './async-route.js';
 
 export const tasksRouter = Router();
 
@@ -111,32 +112,35 @@ tasksRouter.post('/', (req: Request, res: Response) => {
 
 // Bare /generate-plan must be registered before /:id so it isn't matched as
 // an id param — same reason /queue is registered ahead of /:id above.
-tasksRouter.post('/generate-plan', async (req: Request, res: Response) => {
-  const { provider, model: modelName } = req.body as { provider?: string; model?: string };
+tasksRouter.post(
+  '/generate-plan',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { provider, model: modelName } = req.body as { provider?: string; model?: string };
 
-  let model;
-  try {
-    model = createProvider(provider, modelName);
-  } catch (err) {
-    res.status(500).json({
-      error: `No provider available: ${err instanceof Error ? err.message : String(err)}`,
-    });
-    return;
-  }
+    let model;
+    try {
+      model = createProvider(provider, modelName);
+    } catch (err) {
+      res.status(500).json({
+        error: `No provider available: ${err instanceof Error ? err.message : String(err)}`,
+      });
+      return;
+    }
 
-  const result = await generatePlanForNewTaskHandler(
-    getWorkspaceStore(),
-    model,
-    provider,
-    modelName,
-    req.body as Record<string, unknown>,
-  );
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.status(200).json(result.data);
-});
+    const result = await generatePlanForNewTaskHandler(
+      getWorkspaceStore(),
+      model,
+      provider,
+      modelName,
+      req.body as Record<string, unknown>,
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.status(200).json(result.data);
+  }),
+);
 
 tasksRouter.get('/:id', (req: Request, res: Response) => {
   const result = getTaskHandler(getWorkspaceStore(), req.params['id'] as string);
@@ -197,19 +201,22 @@ tasksRouter.get('/:id/runs', (req: Request, res: Response) => {
 });
 
 // A Task Run Report covers every run of the task, end to end.
-tasksRouter.get('/:id/report', async (req: Request, res: Response) => {
-  const result = await generateTaskRunReportHandler(
-    getWorkspaceStore(),
-    getThreadStore(),
-    req.params['id'] as string,
-  );
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(result.data.html);
-});
+tasksRouter.get(
+  '/:id/report',
+  asyncRoute(async (req: Request, res: Response) => {
+    const result = await generateTaskRunReportHandler(
+      getWorkspaceStore(),
+      getThreadStore(),
+      req.params['id'] as string,
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(result.data.html);
+  }),
+);
 
 tasksRouter.post('/:id/enqueue', (req: Request, res: Response) => {
   const result = enqueueTaskHandler(getWorkspaceStore(), req.params['id'] as string);
@@ -349,69 +356,75 @@ tasksRouter.delete('/:id/dependencies/:dependencyId', (req: Request, res: Respon
   res.status(204).end();
 });
 
-tasksRouter.post('/:id/generate-plan', async (req: Request, res: Response) => {
-  const { id } = req.params as { id: string };
-  const { provider, model: modelName } = req.body as { provider?: string; model?: string };
+tasksRouter.post(
+  '/:id/generate-plan',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { id } = req.params as { id: string };
+    const { provider, model: modelName } = req.body as { provider?: string; model?: string };
 
-  let model;
-  try {
-    model = createProvider(provider, modelName);
-  } catch (err) {
-    res.status(500).json({
-      error: `No provider available: ${err instanceof Error ? err.message : String(err)}`,
-    });
-    return;
-  }
+    let model;
+    try {
+      model = createProvider(provider, modelName);
+    } catch (err) {
+      res.status(500).json({
+        error: `No provider available: ${err instanceof Error ? err.message : String(err)}`,
+      });
+      return;
+    }
 
-  const result = await generatePlanForTaskHandler(
-    getWorkspaceStore(),
-    model,
-    provider,
-    modelName,
-    id,
-  );
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.status(200).json(result.data);
-});
+    const result = await generatePlanForTaskHandler(
+      getWorkspaceStore(),
+      model,
+      provider,
+      modelName,
+      id,
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.status(200).json(result.data);
+  }),
+);
 
 // Never changes status, trigger or queue state (ADR-0057) — like archive/
 // unarchive above, no scheduler wake or cron resync needed.
-tasksRouter.post('/:id/hand-off-guidance', async (req: Request, res: Response) => {
-  const { id } = req.params as { id: string };
-  const {
-    provider,
-    model: modelName,
-    guidance,
-  } = req.body as {
-    provider?: string;
-    model?: string;
-    guidance?: unknown;
-  };
+tasksRouter.post(
+  '/:id/hand-off-guidance',
+  asyncRoute(async (req: Request, res: Response) => {
+    const { id } = req.params as { id: string };
+    const {
+      provider,
+      model: modelName,
+      guidance,
+    } = req.body as {
+      provider?: string;
+      model?: string;
+      guidance?: unknown;
+    };
 
-  let model;
-  try {
-    model = createProvider(provider, modelName);
-  } catch (err) {
-    res.status(500).json({
-      error: `No provider available: ${err instanceof Error ? err.message : String(err)}`,
-    });
-    return;
-  }
+    let model;
+    try {
+      model = createProvider(provider, modelName);
+    } catch (err) {
+      res.status(500).json({
+        error: `No provider available: ${err instanceof Error ? err.message : String(err)}`,
+      });
+      return;
+    }
 
-  const result = await saveHandOffGuidanceHandler(
-    getWorkspaceStore(),
-    model,
-    provider,
-    modelName,
-    id,
-    guidance,
-  );
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
-  }
-  res.status(200).json(boarded(result.data));
-});
+    const result = await saveHandOffGuidanceHandler(
+      getWorkspaceStore(),
+      model,
+      provider,
+      modelName,
+      id,
+      guidance,
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.status(200).json(boarded(result.data));
+  }),
+);

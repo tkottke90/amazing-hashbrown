@@ -229,6 +229,34 @@ export const TOOL_CATALOG: CatalogEntry[] = [
     alwaysOn: true,
   },
   {
+    toolId: 'list_mcp_resources',
+    name: 'List MCP Resources',
+    description: 'List the documents and data MCP servers host.',
+    category: 'built-in',
+    alwaysOn: false,
+  },
+  {
+    toolId: 'read_mcp_resource',
+    name: 'Read MCP Resource',
+    description: 'Read one resource from an MCP server.',
+    category: 'built-in',
+    alwaysOn: false,
+  },
+  {
+    toolId: 'list_mcp_prompts',
+    name: 'List MCP Prompts',
+    description: 'List the prompt templates MCP servers host.',
+    category: 'built-in',
+    alwaysOn: false,
+  },
+  {
+    toolId: 'get_mcp_prompt',
+    name: 'Get MCP Prompt',
+    description: 'Fetch a filled-in prompt template from an MCP server.',
+    category: 'built-in',
+    alwaysOn: false,
+  },
+  {
     toolId: 'search_harness_docs',
     name: 'Search Harness Docs',
     description:
@@ -294,6 +322,13 @@ export const TOOL_CATALOG: CatalogEntry[] = [
     toolId: 'wiki_update_page',
     name: 'Wiki Update Page',
     description: 'Update an existing wiki page.',
+    category: 'wiki',
+    alwaysOn: true,
+  },
+  {
+    toolId: 'wiki_delete_page',
+    name: 'Wiki Delete Page',
+    description: 'Delete a wiki page, with your approval.',
     category: 'wiki',
     alwaysOn: true,
   },

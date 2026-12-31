@@ -26,4 +26,4 @@ When the chat is oriented to a domain, its name shows next to the title. Select 
 
 ## Why edits go through here
 
-Page edits, new pages and new domains made on the Wiki page are sent as messages in this chat, so the agent applies them with the same tools it uses everywhere else. See [Add and edit pages](/docs/wiki/edit-a-page/).
+Page edits, new pages and new domains made on the Wiki page are sent as messages in this chat, so the agent applies them with the same tools it uses everywhere else. See [Add, edit and delete pages](/docs/wiki/edit-a-page/).

@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { logger, serializeError } from '../../config/logger.js';
 import { env } from '../../config/env.js';
 import { getWikiRegistry } from '../../services/wiki.js';
+import { evaluateFreshness, todayIso, type Freshness } from '../../services/wiki-freshness.js';
+import { formatPageHeader } from '../../services/wiki-page-header.js';
 
 const WikiReadPageSchema = z.object({
   wikiId: z.string().describe('Wiki domain ID returned by wiki_search (e.g. "user")'),
@@ -38,8 +40,14 @@ export const wikiReadPageTool = tool(
 
     try {
       const page = await wiki.readPage(path);
-      const tags = page.frontmatter.tags.join(', ');
-      const full = `# ${page.title}\n\nType: ${page.frontmatter.type}\nTags: ${tags}\n\n${page.content}`;
+      let freshness: Freshness | undefined;
+      try {
+        const allPages = await wiki.listPages();
+        freshness = await evaluateFreshness({ page, allPages, today: todayIso() });
+      } catch {
+        freshness = undefined; // degrade to a header without a freshness line
+      }
+      const full = `${formatPageHeader({ page, freshness })}\n\n${page.content}`;
 
       const threshold = env.rlm.truncateThreshold;
       if (truncate && full.length > threshold) {

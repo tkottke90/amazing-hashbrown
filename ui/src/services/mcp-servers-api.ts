@@ -26,6 +26,8 @@ export type McpServerConfig = McpStdioConfig | McpHttpConfig;
 export interface McpServer {
   name: string;
   config: McpServerConfig;
+  // Headers whose masked value is a bearer token.
+  bearerHeaders?: string[];
   // Present on the list response only. Whether a tool of this server with no
   // explicit setting of its own is enabled (see mcpToolDefaults in config.yaml).
   toolDefault?: { enabled: boolean };
@@ -37,6 +39,11 @@ export interface McpCapabilities {
   tools: { name: string; description: string }[];
   resources: { uri: string; name: string; description?: string; mimeType?: string }[];
   resourceTemplates: { uriTemplate: string; name: string; description?: string }[];
+  prompts: {
+    name: string;
+    description?: string;
+    arguments: { name: string; required?: boolean }[];
+  }[];
 }
 
 export type TestConnectionResult = McpCapabilities;
@@ -111,6 +118,7 @@ async function runConnectionTest(
     tools?: McpCapabilities['tools'];
     resources?: McpCapabilities['resources'];
     resourceTemplates?: McpCapabilities['resourceTemplates'];
+    prompts?: McpCapabilities['prompts'];
     error?: string;
   };
 
@@ -122,6 +130,7 @@ async function runConnectionTest(
     tools: payload.tools,
     resources: payload.resources ?? [],
     resourceTemplates: payload.resourceTemplates ?? [],
+    prompts: payload.prompts ?? [],
   };
 }
 

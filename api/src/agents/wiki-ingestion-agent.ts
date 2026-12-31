@@ -14,6 +14,7 @@ import { wikiSearchTool } from './tools/wiki-search.tool.js';
 import { webFetchTool } from './tools/web-fetch.tool.js';
 import { makeGetToolKeyTool } from './tools/get-tool-key.tool.js';
 import {
+  buildWikiDeleteTools,
   buildWikiWriteTools,
   createContextWindowMiddleware,
   getCheckpointer,
@@ -54,6 +55,7 @@ export function buildWikiIngestionTools() {
     wikiSearchTool,
     wikiReadPageTool,
     ...buildWikiWriteTools(),
+    ...buildWikiDeleteTools(),
     wikiLintTool,
     wikiCreateDomainTool,
     wikiRegisterDomainTool,

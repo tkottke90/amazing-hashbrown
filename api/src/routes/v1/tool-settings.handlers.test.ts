@@ -24,21 +24,6 @@ import {
 // wiki_search) plus whatever this test's own recordMcpDiscoveryResult()
 // calls add, and don't assert on the full catalog's length.
 
-// Same private-field stubbing seam Phase 1's tools-manager.test.ts uses —
-// avoids a real MCP connection while still exercising ToolsManager's real
-// getMcpServerStatuses()/list() plumbing. Includes a no-op close() since
-// ToolsManager.close() (called in afterEach) iterates and closes every
-// client in the map.
-function stubMcpFetch(
-  manager: ToolsManager,
-  clients: Map<string, { initializeConnections(): Promise<unknown> }>,
-): void {
-  for (const client of clients.values()) {
-    (client as unknown as Record<string, unknown>)['close'] ??= async () => {};
-  }
-  (manager as unknown as Record<string, unknown>)['mcpClients'] = clients;
-}
-
 describe('routes/v1/tool-settings.handlers', () => {
   let db: SqliteDatabase;
   let dir: string;
@@ -539,27 +524,31 @@ describe('routes/v1/tool-settings.handlers', () => {
     });
 
     it('writes a newly discovered MCP tool into the store under its display id', async () => {
-      stubMcpFetch(
-        manager,
-        new Map([
-          [
-            'pushover',
-            {
-              initializeConnections: async () => ({
-                pushover: [
-                  {
-                    name: 'pushover_send',
-                    description: 'send a notification',
-                    schema: {},
-                    invoke: async () => 'ok',
-                  },
-                ],
-              }),
-            },
-          ],
-        ]),
-      );
-      const result = await refreshToolSettingsHandler(manager, configDir);
+      // refresh rebuilds clients, so the fake is supplied through the builder.
+      const clients = new Map([
+        [
+          'pushover',
+          {
+            close: async () => {},
+            initializeConnections: async () => ({
+              pushover: [
+                {
+                  name: 'pushover_send',
+                  description: 'send a notification',
+                  schema: {},
+                  invoke: async () => 'ok',
+                },
+              ],
+            }),
+          },
+        ],
+      ]);
+      const stubbed = new ToolsManager({
+        configDir: mcpDir,
+        buildClients: () => clients as never,
+      });
+      await stubbed.boot();
+      const result = await refreshToolSettingsHandler(stubbed, configDir);
       expect(result.ok).to.equal(true);
       if (result.ok) {
         const row = result.data.find((t) => t.toolId === 'pushover:pushover_send');

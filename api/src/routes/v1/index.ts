@@ -15,6 +15,7 @@ import { tasksRouter } from './tasks.route.js';
 import { trackersRouter } from './trackers.route.js';
 import { triggersRouter } from './triggers.route.js';
 import { mcpServersRouter } from './mcp-servers.route.js';
+import { mcpPromptsRouter } from './mcp-prompts.route.js';
 import { dashboardsRouter } from './dashboards.route.js';
 import { widgetsRouter } from './widgets.route.js';
 import { metricsRouter } from './metrics.route.js';
@@ -24,6 +25,7 @@ import { webhooksRouter } from './webhooks.route.js';
 import { apiKeysRouter } from './api-keys.route.js';
 import { rolesRouter } from './roles.route.js';
 import { providerActivityRouter } from './provider-activity.route.js';
+import { curationRouter } from './curation.route.js';
 
 export const v1Router = Router();
 
@@ -44,6 +46,7 @@ v1Router.use('/events', eventsRouter);
 v1Router.use('/trackers', trackersRouter);
 v1Router.use('/triggers', triggersRouter);
 v1Router.use('/mcp-servers', mcpServersRouter);
+v1Router.use('/mcp-prompts', mcpPromptsRouter);
 v1Router.use('/dashboards', dashboardsRouter);
 v1Router.use('/widgets', widgetsRouter);
 v1Router.use('/metrics', metricsRouter);
@@ -52,6 +55,7 @@ v1Router.use('/webhooks', webhooksRouter);
 v1Router.use('/api-keys', apiKeysRouter);
 v1Router.use('/roles', rolesRouter);
 v1Router.use('/provider-activity', providerActivityRouter);
+v1Router.use('/curation', curationRouter);
 
 v1Router.get('/', (_req, res) => {
   res.json({

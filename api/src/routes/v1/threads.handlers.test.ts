@@ -493,6 +493,12 @@ describe('routes/v1/threads.handlers', () => {
       expect(result).to.deep.include({ ok: false, status: 409 });
     });
 
+    it('refuses to fork a curation thread, which is a read-only record [unit]', async () => {
+      store.upsertThreadOnFirstMessage('curation-thread', 'Curation', 'curation');
+      const result = await forkThreadHandler(store, checkpointer, 'curation-thread', 1);
+      expect(result).to.deep.include({ ok: false, status: 409 });
+    });
+
     it('refuses to fork an archived thread, which is a read-only record [unit]', async () => {
       store.upsertThreadOnFirstMessage('archived-thread', 'Archived chat');
       store.archiveThread('archived-thread');

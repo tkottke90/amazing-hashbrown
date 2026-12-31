@@ -13,7 +13,8 @@ import {
 // 'task' is a global (no-workspace) automated task's own dedicated thread —
 // minted lazily on its first run (task-execution.ts). Kept out of 'chat' so
 // it never shows up in the main chat sidebar (which filters on type:'chat').
-export type ThreadType = 'chat' | 'wiki' | 'workspace-chat' | 'task';
+// 'curation' is a Curation Run's thread: a read-only record nothing can post to.
+export type ThreadType = 'chat' | 'wiki' | 'workspace-chat' | 'task' | 'curation';
 
 export interface ThreadSummary {
   id: string;
@@ -178,6 +179,7 @@ function mapMessageRow(row: RawMessageRow): ThreadMessageRecord {
 // 44-46=WorkspaceStore. 47=threads (active_wiki_id column — mechanical wiki
 // orientation, see
 // docs/superpowers/specs/2026-11-16-chat-wiki-orientation-menu-design.md).
+// 48=observability. 49-51=user evaluations (on an unmerged branch). 52=CurationStore.
 // Check every store's MIGRATIONS array before adding a new one here — a
 // colliding version silently no-ops instead of erroring (BaseStore.runMigrations
 // skips any version already recorded).

@@ -1,5 +1,6 @@
-// REST read-only wrappers for the wiki API endpoints.
-// All writes go through the ingestion agent via SSE (see use-wiki-ingestion.ts).
+// REST wrappers for the wiki API endpoints. Page deletes go straight to the
+// API; all other writes go through the ingestion agent via SSE (see
+// use-wiki-ingestion.ts).
 import type { UploadCapabilities, UploadJobState } from '@/types/wiki-upload';
 
 export interface WikiDomain {
@@ -71,6 +72,23 @@ export async function fetchPage(domainId: string, pagePath: string): Promise<Wik
   const res = await fetch(`/api/v1/wiki/domains/${encodeURIComponent(domainId)}/pages/${pagePath}`);
   if (!res.ok) throw new Error(`Failed to fetch page ${pagePath}: ${res.status}`);
   return res.json() as Promise<WikiPageContent>;
+}
+
+export interface DeletedWikiPage {
+  /** Pages in other wikis that still link to the deleted one. */
+  externalLinks: { wikiId: string; path: string }[];
+}
+
+export async function deleteWikiPage(domainId: string, pagePath: string): Promise<DeletedWikiPage> {
+  const res = await fetch(
+    `/api/v1/wiki/domains/${encodeURIComponent(domainId)}/pages/${pagePath}`,
+    { method: 'DELETE' },
+  );
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(detail.error ?? `Delete failed: ${res.status}`);
+  }
+  return res.json() as Promise<DeletedWikiPage>;
 }
 
 export async function fetchUploadCapabilities(): Promise<UploadCapabilities> {

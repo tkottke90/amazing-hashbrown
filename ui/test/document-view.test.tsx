@@ -143,3 +143,29 @@ describe('DocumentView — mobile-safe font sizes (issue #397)', () => {
     expect(editor).toHaveClass('border-0', 'h-full');
   });
 });
+
+describe('DocumentView delete page', () => {
+  afterEach(() => {
+    domains.value = [];
+    activeDomainId.value = null;
+    activePage.value = null;
+  });
+
+  it('offers delete only while a page is open', () => {
+    domains.value = [DOMAIN];
+    activeDomainId.value = DOMAIN.id;
+    const { unmount } = render(<DocumentView />);
+    expect(screen.queryByRole('button', { name: 'Delete page' })).not.toBeInTheDocument();
+    unmount();
+
+    activePage.value = {
+      filename: 'entities/router.md',
+      title: 'Router',
+      type: 'entity',
+      frontmatter: {},
+      content: 'x',
+    } as WikiPageContent;
+    render(<DocumentView />);
+    expect(screen.getByRole('button', { name: 'Delete page' })).toBeInTheDocument();
+  });
+});

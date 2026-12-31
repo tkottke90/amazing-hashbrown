@@ -1,7 +1,7 @@
 ---
 title: Chats
 order: 1
-updated: 2026-12-14
+updated: 2026-12-28
 ---
 
 Chat is where you work with the agent. Each conversation is a thread. These pages cover everything you do in one, from sending a message to controlling what the agent may run.
@@ -10,7 +10,7 @@ Chat is where you work with the agent. Each conversation is a thread. These page
 
 - [Send a message](/docs/chats/send-a-message/): send, stop, and read tool calls.
 - [Attachments](/docs/chats/attachments/): files and wiki pages, and their limits.
-- [Slash commands](/docs/chats/slash-commands/): run a skill with `/`.
+- [Slash commands](/docs/chats/slash-commands/): run a skill or an MCP prompt with `/`.
 - [Ask for a tool by name](/docs/chats/ask-for-a-tool/): make the agent use a tool with `#`.
 
 ## Set up the chat
