@@ -5,9 +5,17 @@ import * as d3Selection from 'd3-selection';
 import * as d3Zoom from 'd3-zoom';
 import * as d3Drag from 'd3-drag';
 import type { D3ZoomEvent } from 'd3-zoom';
-import { LocateFixed } from 'lucide-preact';
+import { LocateFixed, PinOff } from 'lucide-preact';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { graphData, enabledDomainIds, domains, loadPage } from '@/pages/wiki/use-wiki';
+import {
+  graphData,
+  enabledDomainIds,
+  domains,
+  loadPage,
+  pinnedNodeIds,
+  togglePin,
+  clearPins,
+} from '@/pages/wiki/use-wiki';
 import {
   buildGraphData,
   computeDomainAnchors,
@@ -42,6 +50,13 @@ function isCrossWikiEdge(d: D3Edge): boolean {
   return endpointWikiId(d.source) !== endpointWikiId(d.target);
 }
 
+// Position cache for rebuild softening (issue #170): node positions from
+// the last effect teardown, keyed by node id. Module-level so it outlives
+// GraphView unmount — returning from the Document view re-mounts the graph
+// in place instead of re-scattering. Never cleared wholesale; stale ids
+// are pruned at seed time.
+const positionCache = new Map<string, { x: number; y: number }>();
+
 export function GraphView({ onOpenInEditor }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const hoveredNode = useSignal<HoveredNode | null>(null);
@@ -50,6 +65,8 @@ export function GraphView({ onOpenInEditor }: Props) {
   // currently drawn (the nodes, zoom behaviour and radii of the last render).
   const recenterRef = useRef<(() => void) | null>(null);
   const hasNodes = useSignal(false);
+  const focusActive = useSignal(false);
+  const wasFocusActiveRef = useRef(false);
 
   function cancelClose() {
     if (closeTimerRef.current !== null) {
@@ -69,6 +86,7 @@ export function GraphView({ onOpenInEditor }: Props) {
     if (!svg) return;
 
     const enabled = enabledDomainIds.value;
+    const pinned = pinnedNodeIds.value;
     const domainList = domains.value;
 
     // Build domain → color index map
@@ -78,8 +96,46 @@ export function GraphView({ onOpenInEditor }: Props) {
       graphData.value.nodes,
       graphData.value.edges,
       enabled,
+      pinned,
     );
     const maxEdges = Math.max(1, ...nodes.map((n) => n.edgeCount ?? 0));
+
+    // Seed node positions from the cache so rebuilds don't re-scatter the
+    // layout (issue #170).
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    let knownPositions = 0;
+    for (const n of nodes) {
+      const cached = positionCache.get(n.id);
+      if (cached) {
+        n.x = cached.x;
+        n.y = cached.y;
+        knownPositions++;
+      }
+    }
+    // Newly-visible neighbours seed at their first pinned parent's position +
+    // 2× the new node's radius at a fixed angle — deterministic, no scatter.
+    const SEED_ANGLE = Math.PI / 4;
+    for (const e of visibleEdges) {
+      const pairs: Array<[string, string]> = [
+        [e.source as string, e.target as string],
+        [e.target as string, e.source as string],
+      ];
+      for (const [parentId, childId] of pairs) {
+        const parent = byId.get(parentId);
+        const child = byId.get(childId);
+        if (!pinned.has(parentId) || !parent || parent.x == null || parent.y == null) continue;
+        if (!child || child.x != null) continue;
+        const r = nodeRadius(child.edgeCount ?? 0, maxEdges);
+        child.x = parent.x + 2 * r * Math.cos(SEED_ANGLE);
+        child.y = parent.y + 2 * r * Math.sin(SEED_ANGLE);
+        knownPositions++;
+      }
+    }
+    // Prune ids no longer in the graph (deleted doc / re-ingest).
+    const currentIds = new Set(nodes.map((n) => n.id));
+    for (const id of [...positionCache.keys()]) {
+      if (!currentIds.has(id)) positionCache.delete(id);
+    }
 
     // Clear previous render
     const sel = d3Selection.select(svg);
@@ -164,9 +220,13 @@ export function GraphView({ onOpenInEditor }: Props) {
         const idx = domainColorIndex.get(d.domainId) ?? 0;
         return getDomainColor(idx);
       })
-      .attr('stroke', (d: D3Node) => (d.contested ? 'currentColor' : 'none'))
-      .attr('stroke-width', (d: D3Node) => (d.contested ? 2 : 0))
-      .attr('stroke-dasharray', (d: D3Node) => (d.contested ? '4 2' : 'none'))
+      .style('stroke', (d: D3Node) =>
+        pinned.has(d.id) ? 'var(--color-primary)' : d.contested ? 'currentColor' : 'none',
+      )
+      .style('stroke-width', (d: D3Node) =>
+        pinned.has(d.id) ? '3px' : d.contested ? '2px' : '0px',
+      )
+      .style('stroke-dasharray', (d: D3Node) => (!pinned.has(d.id) && d.contested ? '4 2' : 'none'))
       .attr('cursor', 'pointer')
       .on('mouseenter', (event: MouseEvent, d: D3Node) => {
         cancelClose();
@@ -239,8 +299,14 @@ export function GraphView({ onOpenInEditor }: Props) {
     // manual way back after resizing, panning or zooming away. Going through
     // zoom.transform keeps d3-zoom's internal state in sync, so the next
     // wheel/drag continues from the fitted view.
+    // Gentle restart when every node starts from a known position: the layout
+    // is already correct and only needs to settle (issue #170).
+    if (nodes.length > 0 && knownPositions === nodes.length) {
+      simulation.alpha(0.3);
+    }
+
     hasNodes.value = nodes.length > 0;
-    recenterRef.current = () => {
+    const fitToNodes = () => {
       const bounds = circleBounds(
         nodes.map((n) => ({
           x: n.x ?? 0,
@@ -251,18 +317,33 @@ export function GraphView({ onOpenInEditor }: Props) {
       if (!bounds) return;
       const { k, x, y } = computeFitTransform({
         bounds,
-        width: svg.clientWidth,
-        height: svg.clientHeight,
+        width: svg.clientWidth || 800,
+        height: svg.clientHeight || 600,
       });
       sel.call(zoom.transform, d3Zoom.zoomIdentity.translate(x, y).scale(k));
     };
+    recenterRef.current = fitToNodes;
+
+    // Focus engaged or cleared: settle synchronously, then fit instantly —
+    // no animation (spec decision). 30 ticks is a chosen constant; alpha
+    // decays ~2.3%/tick so this gets most of the way without a visible hitch.
+    const nowFocusActive = nodes.some((n) => pinned.has(n.id));
+    if (nowFocusActive !== wasFocusActiveRef.current) {
+      wasFocusActiveRef.current = nowFocusActive;
+      for (let i = 0; i < 30; i++) simulation.tick();
+      fitToNodes();
+    }
+    focusActive.value = nowFocusActive;
 
     return () => {
+      for (const n of nodes) {
+        if (n.x != null && n.y != null) positionCache.set(n.id, { x: n.x, y: n.y });
+      }
       simulation.stop();
       cancelClose();
       recenterRef.current = null;
     };
-  }, [graphData.value, enabledDomainIds.value]);
+  }, [graphData.value, enabledDomainIds.value, pinnedNodeIds.value]);
 
   const hovered = hoveredNode.value;
 
@@ -302,21 +383,48 @@ export function GraphView({ onOpenInEditor }: Props) {
               ))}
             </div>
           )}
-          <button
-            type="button"
-            class="mt-2 w-full rounded bg-primary px-2 py-1 text-xs text-primary-foreground hover:bg-primary/90 transition-colors"
-            onClick={() => {
-              cancelClose();
-              hoveredNode.value = null;
-              onOpenInEditor(
-                hovered.node.domainId,
-                hovered.node.id.slice(hovered.node.domainId.length + 1),
-              );
-            }}
-          >
-            Open in editor
-          </button>
+          <div class="mt-2 flex gap-1.5">
+            <button
+              type="button"
+              class="flex-1 rounded border border-border px-2 py-1 text-xs text-foreground transition-colors hover:bg-muted"
+              onClick={() => {
+                cancelClose();
+                togglePin(hovered.node.id);
+                hoveredNode.value = null;
+              }}
+            >
+              {pinnedNodeIds.value.has(hovered.node.id) ? 'Unpin' : 'Pin'}
+            </button>
+            <button
+              type="button"
+              class="flex-1 rounded bg-primary px-2 py-1 text-xs text-primary-foreground hover:bg-primary/90 transition-colors"
+              onClick={() => {
+                cancelClose();
+                hoveredNode.value = null;
+                onOpenInEditor(
+                  hovered.node.domainId,
+                  hovered.node.id.slice(hovered.node.domainId.length + 1),
+                );
+              }}
+            >
+              Open in editor
+            </button>
+          </div>
         </div>
+      )}
+
+      {focusActive.value && (
+        <Tooltip>
+          <TooltipTrigger
+            type="button"
+            aria-label="Clear focus"
+            onClick={() => clearPins()}
+            className="absolute bottom-3 right-14 z-10 flex items-center justify-center rounded border border-border bg-background p-1.5 text-muted-foreground shadow-sm transition-colors hover:text-foreground"
+          >
+            <PinOff className="size-4" />
+          </TooltipTrigger>
+          <TooltipContent>Clear focus — {pinnedNodeIds.value.size} pinned</TooltipContent>
+        </Tooltip>
       )}
 
       <Tooltip>

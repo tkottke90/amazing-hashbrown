@@ -21,6 +21,7 @@ export const pageList = signal<WikiPageSummary[]>([]);
 export const activePage = signal<WikiPageContent | null>(null);
 export const activePagePath = signal<string | null>(null);
 export const enabledDomainIds = signal<Set<string>>(new Set());
+export const pinnedNodeIds = signal<Set<string>>(new Set());
 
 /** Outcome of the last delete, shown where the deleted page was. */
 export const deleteNotice = signal<string | null>(null);
@@ -104,4 +105,18 @@ export function toggleDomain(domainId: string, enabled: boolean): void {
     next.delete(domainId);
   }
   enabledDomainIds.value = next;
+}
+
+export function togglePin(id: string): void {
+  const next = new Set(pinnedNodeIds.value);
+  if (next.has(id)) {
+    next.delete(id);
+  } else {
+    next.add(id);
+  }
+  pinnedNodeIds.value = next;
+}
+
+export function clearPins(): void {
+  pinnedNodeIds.value = new Set();
 }

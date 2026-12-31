@@ -113,8 +113,11 @@ test.describe(
       await expect(edges).toHaveCount(VISIBLE_EDGE_COUNT);
 
       await pauseBeforeAction(page, testInfo);
-      await page.getByRole('button', { name: 'Document' }).click();
-      await page.getByRole('button', { name: 'Graph' }).click();
+      // Scope to the canvas: the sidebar queue widget renders task titles that
+      // can substring-match these names (e.g. "...graph focus mode").
+      const canvas = page.getByTestId('wiki-canvas');
+      await canvas.getByRole('button', { name: 'Document' }).click();
+      await canvas.getByRole('button', { name: 'Graph' }).click();
 
       await expect(edges).toHaveCount(VISIBLE_EDGE_COUNT);
     });
@@ -210,7 +213,9 @@ test.describe(
       await firstNode.hover();
       await page.getByRole('button', { name: 'Open in editor' }).click();
 
-      await expect(page.getByRole('button', { name: 'Document' })).toHaveClass(/bg-muted/);
+      await expect(
+        page.getByTestId('wiki-canvas').getByRole('button', { name: 'Document' }),
+      ).toHaveClass(/bg-muted/);
       // The Document tab activates before its page fetch is issued, so wait
       // for the request rather than asserting on it the instant the tab flips.
       await expect.poll(() => requestedUrl).not.toBeNull();

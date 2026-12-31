@@ -136,6 +136,77 @@ describe('buildGraphData', () => {
   });
 });
 
+describe('buildGraphData focus mode', () => {
+  // Local fixtures — deliberately separate from the module-level nodes/edges
+  // above so the existing count assertions stay untouched. Adds an
+  // unconnected node and mirrors the real cross-wiki edge shape.
+  const fNodes: GraphNode[] = [
+    { id: 'domain-a:n1', title: 'Node 1', type: 'concept', tags: [], domainId: DOMAIN_A },
+    { id: 'domain-a:n2', title: 'Node 2', type: 'concept', tags: [], domainId: DOMAIN_A },
+    { id: 'domain-b:n3', title: 'Node 3', type: 'concept', tags: [], domainId: DOMAIN_B },
+    { id: 'domain-a:n4', title: 'Node 4', type: 'concept', tags: [], domainId: DOMAIN_A }, // unconnected
+  ];
+  const fEdges: GraphEdge[] = [
+    { source: 'domain-a:n1', target: 'domain-a:n2', type: 'references', domainId: DOMAIN_A },
+    { source: 'domain-a:n2', target: 'domain-b:n3', type: 'contradicts', domainId: DOMAIN_B },
+    { source: 'domain-a:n1', target: 'domain-b:n3', type: 'derived_from', domainId: DOMAIN_A },
+  ];
+  const ALL = new Set([DOMAIN_A, DOMAIN_B]);
+  const idsOf = (r: { nodes: { id: string }[] }) => r.nodes.map((n) => n.id).sort();
+
+  it('shows only pins and one-hop neighbours, excluding unconnected nodes [unit]', () => {
+    const result = buildGraphData(fNodes, fEdges, ALL, new Set(['domain-a:n2']));
+    expect(idsOf(result)).toEqual(['domain-a:n1', 'domain-a:n2', 'domain-b:n3']); // n4 hidden
+  });
+
+  it('keeps neighbour-to-neighbour edges when both endpoints are visible [unit]', () => {
+    const result = buildGraphData(fNodes, fEdges, ALL, new Set(['domain-a:n1']));
+    // n2 -> n3 has no pinned endpoint but both are visible.
+    expect(result.edges.some((e) => e.source === 'domain-a:n2' && e.target === 'domain-b:n3')).toBe(
+      true,
+    );
+  });
+
+  it('keeps returned edges clone-safe under forceLink mutation in focus mode [unit]', () => {
+    const first = buildGraphData(fNodes, fEdges, ALL, new Set(['domain-a:n1']));
+    simulateForceLinkMutation(first.edges);
+    const second = buildGraphData(fNodes, fEdges, ALL, new Set(['domain-a:n1']));
+    for (const e of second.edges) {
+      expect(typeof e.source).toBe('string');
+      expect(typeof e.target).toBe('string');
+    }
+  });
+
+  it('falls back to the full graph when no pin survives the domain filter [unit]', () => {
+    const focused = buildGraphData(fNodes, fEdges, new Set([DOMAIN_A]), new Set(['domain-b:n3']));
+    expect(focused).toEqual(buildGraphData(fNodes, fEdges, new Set([DOMAIN_A])));
+  });
+
+  it('does not pull in a neighbour whose domain is disabled [unit]', () => {
+    const result = buildGraphData(fNodes, fEdges, new Set([DOMAIN_A]), new Set(['domain-a:n1']));
+    expect(idsOf(result)).toEqual(['domain-a:n1', 'domain-a:n2']); // n3 stays hidden
+    expect(result.edges).toHaveLength(1);
+  });
+
+  it('keeps derived_from edges hidden while in focus mode [unit]', () => {
+    const result = buildGraphData(fNodes, fEdges, ALL, new Set(['domain-a:n1']));
+    expect(result.edges.some((e) => e.type === 'derived_from')).toBe(false);
+  });
+
+  it('computes edgeCount from the visible subgraph so radii scale to it [unit]', () => {
+    const result = buildGraphData(fNodes, fEdges, new Set([DOMAIN_A]), new Set(['domain-a:n1']));
+    const edgeCountById = new Map(result.nodes.map((n) => [n.id, n.edgeCount]));
+    expect(edgeCountById.get('domain-a:n1')).toBe(1); // derived_from to hidden n3 not counted
+    expect(edgeCountById.get('domain-a:n2')).toBe(1);
+  });
+
+  it('treats an empty focus set as no focus [unit]', () => {
+    expect(buildGraphData(fNodes, fEdges, ALL, new Set())).toEqual(
+      buildGraphData(fNodes, fEdges, ALL),
+    );
+  });
+});
+
 describe('nodeRadius', () => {
   it('returns the minimum radius for a node with no edges', () => {
     expect(nodeRadius(0, 5)).toBe(NODE_RADIUS_MIN);
