@@ -28,7 +28,12 @@ interface LooseOverflowError {
   code?: string | number | null;
   // OpenAI-SDK APIError keeps the response body's `error` object here,
   // including provider-specific extras such as llama.cpp's n_prompt_tokens.
-  error?: { type?: string; code?: string | number | null; n_prompt_tokens?: number; n_ctx?: number };
+  error?: {
+    type?: string;
+    code?: string | number | null;
+    n_prompt_tokens?: number;
+    n_ctx?: number;
+  };
   n_prompt_tokens?: number;
   n_ctx?: number;
   sourceError?: unknown;
