@@ -1,5 +1,6 @@
 import type { ChatErrorCategory } from '@tkottke90/llm-common-types/chat';
 import type { AnyProviderConfig } from '../config/env.js';
+import { isProviderOverflow } from './provider-overflow.js';
 
 // Maps a thrown turn-ending error to one of the user-facing categories the
 // chat UI renders instead of a generic "Something went wrong" message — see
@@ -170,6 +171,12 @@ export function classifyChatError(
   if (networkCategory) return { category: networkCategory, message };
   const contextBudgetCategory = classifyContextBudgetError(source);
   if (contextBudgetCategory) return { category: contextBudgetCategory, message };
+
+  // The provider itself rejected the request as too large (#520) — checked
+  // before the per-provider matchers because llama.cpp-style servers (Lemonade,
+  // any openai-compatible endpoint) signal it with a `type` the OpenAI matcher
+  // below doesn't know, which used to fall through to 'unknown'.
+  if (isProviderOverflow(source)) return { category: 'context_length', message };
 
   switch (providerType) {
     case 'anthropic':
